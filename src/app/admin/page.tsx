@@ -10,6 +10,7 @@ import { HomeTab } from "@/components/partner/home-tab";
 import { MenuTab } from "@/components/partner/menu-tab";
 import { SettingsTab } from "@/components/partner/settings-tab";
 import { StaffTab } from "@/components/partner/staff-tab";
+import { MenuItemWizard, type WizardResult } from "@/components/partner/menu-item-wizard";
 import {
   Trash2,
   Plus,
@@ -154,13 +155,9 @@ export default function AdminPage() {
 
   // Add Menu Item Modal
   const [showAddMenuModal, setShowAddMenuModal] = useState(false);
-  const [newItemName, setNewItemName] = useState("");
-  const [newItemPrice, setNewItemPrice] = useState("");
-  const [newItemCategory, setNewItemCategory] = useState<number | undefined>(undefined);
   const [selectedMenuCategory, setSelectedMenuCategory] = useState<number | "all">("all");
   const [showAddCategoryModal, setShowAddCategoryModal] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
-  const [newItemDescription, setNewItemDescription] = useState("");
   const [isSubmittingMenu, setIsSubmittingMenu] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<MenuItemListItem | null>(null);
 
@@ -690,71 +687,48 @@ export default function AdminPage() {
     }
   };
 
-  const handleAddMenuItem = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newItemName.trim() || !newItemPrice || !activeVenueId) {
-      showToast("Ma'lumotlarni to'liq kiriting!");
-      return;
-    }
-
+  // Taom qo'shish (Figma 4 bosqichli forma). Xato bo'lsa — haqiqiy xabar, yolg'on "qo'shildi" yo'q.
+  const handleAddMenuItem = async (r: WizardResult): Promise<boolean> => {
+    if (!activeVenueId) return false;
     const currentGroup = resolveGroupId();
-    if (!currentGroup) return;
+    if (!currentGroup) return false;
     setIsSubmittingMenu(true);
     try {
-      let targetCategoryId = newItemCategory;
-
-      // Agar kategoriya mavjud bo'lmasa, avtomatik birinchi toifa olinadi
-      if (!targetCategoryId) {
-        if (categories.length > 0) {
-          targetCategoryId = categories[0].id;
-        } else {
-          const defaultCat = await partnerService.createCategory(
-            { name: "Asosiy taomlar", sort_order: 1 },
-            currentGroup,
-            activeVenueId
-          );
-          targetCategoryId = defaultCat.id;
-          const updatedCats = await partnerService.listCategories(currentGroup, activeVenueId).catch(() => []);
-          setCategories(updatedCats);
-        }
-      }
-
-      const cleanPrice = Number(newItemPrice.replace(/\D/g, "")) || 50000;
-
-      // 1. Taom yaratish
-      await partnerService.createMenuItem(
+      const item = await partnerService.createMenuItem(
         {
           payload: {
-            menu_category_id: targetCategoryId,
-            name: newItemName.trim(),
-            description: newItemDescription.trim() || null,
-            base_price: cleanPrice,
+            menu_category_id: r.categoryId,
+            name: r.name,
+            description: r.description || null,
+            base_price: r.basePrice,
             currency: "UZS",
             sort_order: (allMenuItems.length || menuItems.length) + 1,
-            has_variants: false,
+            has_variants: r.hasVariants,
+            discount_percent: r.discount || null,
           },
+          variants: r.hasVariants ? r.variants.map((v, i) => ({ name: v.name, price: v.price, sort_order: i + 1 })) : null,
         },
         activeVenueId
-      ).catch(() => null);
+      );
+      await partnerService.attachMenuItemToBranches(
+        item.id,
+        { venue_ids: r.branchIds, ...(Object.keys(r.overrides).length ? { price_overrides: r.overrides } : {}) },
+        activeVenueId
+      );
 
-      showToast(`"${newItemName.trim()}" menyuga muvaffaqiyatli qo'shildi!`);
-      setShowAddMenuModal(false);
-      setNewItemName("");
-      setNewItemPrice("");
-      setNewItemDescription("");
-
-      // 2. Ro'yxatni yangilash
       const [updatedCats, updatedItems] = await Promise.all([
-        partnerService.listCategories(currentGroup, activeVenueId).catch(() => []),
-        partnerService.listMenuItems(activeVenueId).catch(() => []),
+        partnerService.listCategories(currentGroup, activeVenueId).catch(() => categories),
+        partnerService.listMenuItems(activeVenueId).catch(() => allMenuItems),
       ]);
       setCategories(updatedCats);
       setAllMenuItems(updatedItems);
       setTotalMenuCount(updatedItems.length);
       setMenuItems(updatedItems);
       setSelectedMenuCategory("all");
+      return true;
     } catch (err: any) {
       showToast(err?.message || "Taom qo'shishda xatolik yuz berdi");
+      return false;
     } finally {
       setIsSubmittingMenu(false);
     }
@@ -934,7 +908,7 @@ export default function AdminPage() {
 
           {/* Modal 1: Add Category Modal */}
           {showAddCategoryModal && (
-            <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end justify-center animate-fade-in">
+            <div className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-end justify-center animate-fade-in">
               <div className="absolute inset-0" onClick={() => setShowAddCategoryModal(false)} />
               <div
                 className={`w-full max-w-md rounded-t-[32px] px-6 pt-4 pb-8 flex flex-col gap-4 z-10 border-t relative text-left ${
@@ -1008,101 +982,17 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* Modal 2: Add Menu Item Modal */}
+          {/* Taom qo'shish — Figma 3197:9352 / 3197:9417 / 3199:10996 / 3199:11112 */}
           {showAddMenuModal && (
-            <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end justify-center animate-fade-in">
-              <div className="absolute inset-0" onClick={() => setShowAddMenuModal(false)} />
-              <div
-                className={`w-full max-w-md rounded-t-[32px] px-6 pt-4 pb-8 flex flex-col gap-4 z-10 border-t relative text-left ${
-                  isDark ? "bg-[#2C2C2E] border-white/10" : "bg-white border-zinc-200"
-                }`}
-              >
-                <div className={`w-12 h-1 rounded-full mx-auto mb-2 ${isDark ? "bg-white/20" : "bg-zinc-250"}`} />
-                <div className="flex justify-between items-center">
-                  <h3 className="font-black text-base">Yangi taom qo'shish</h3>
-                  <button
-                    onClick={() => setShowAddMenuModal(false)}
-                    className="p-1 rounded-full text-zinc-400 hover:text-zinc-600"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-                <form onSubmit={handleAddMenuItem} className="space-y-3.5">
-                  <div>
-                    <label className="text-xs font-bold opacity-70 block mb-1">Taom nomi</label>
-                    <input
-                      type="text"
-                      required
-                      value={newItemName}
-                      onChange={(e) => setNewItemName(e.target.value)}
-                      placeholder="Masalan: To'y Oshi, Qozon Kabob"
-                      className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
-                        isDark ? "border-white/10 bg-[#393939]" : "border-zinc-200 bg-zinc-50"
-                      }`}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-xs font-bold opacity-70 block mb-1">Kategoriya / Toifa</label>
-                    {categories.length > 0 ? (
-                      <select
-                        value={newItemCategory || categories[0]?.id}
-                        onChange={(e) => setNewItemCategory(Number(e.target.value))}
-                        className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none cursor-pointer ${
-                          isDark ? "border-white/10 bg-[#393939] text-white" : "border-zinc-200 bg-zinc-50 text-zinc-900"
-                        }`}
-                      >
-                        {categories.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <div className="flex items-center justify-between p-3 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 text-xs text-amber-500 font-semibold">
-                        <span>Hozircha toifalar yo'q ("Asosiy taomlar" avtomatik ochiladi)</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="text-xs font-bold opacity-70 block mb-1">Narxi (UZS)</label>
-                    <input
-                      type="text"
-                      required
-                      value={newItemPrice}
-                      onChange={(e) => setNewItemPrice(e.target.value)}
-                      placeholder="Masalan: 55 000"
-                      className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
-                        isDark ? "border-white/10 bg-[#393939]" : "border-zinc-200 bg-zinc-50"
-                      }`}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-xs font-bold opacity-70 block mb-1">Tarkibi yoki tavsif (ixtiyoriy)</label>
-                    <input
-                      type="text"
-                      value={newItemDescription}
-                      onChange={(e) => setNewItemDescription(e.target.value)}
-                      placeholder="Masalan: Go'sht, guruch, sabzi, zira"
-                      className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
-                        isDark ? "border-white/10 bg-[#393939]" : "border-zinc-200 bg-zinc-50"
-                      }`}
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={isSubmittingMenu}
-                    className="w-full py-3.5 bg-[#FF5A00] hover:bg-[#FF5A00]/90 text-white font-extrabold text-xs rounded-2xl shadow-lg mt-2 cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
-                  >
-                    {isSubmittingMenu && <Loader2 className="h-4 w-4 animate-spin" />}
-                    <span>Menyuga saqlash</span>
-                  </button>
-                </form>
-              </div>
-            </div>
+            <MenuItemWizard
+              categories={categories}
+              branches={venuesList.map((v) => ({ id: v.id, name: v.name }))}
+              activeVenueId={activeVenueId}
+              submitting={isSubmittingMenu}
+              onAddCategory={() => setShowAddCategoryModal(true)}
+              onSubmit={handleAddMenuItem}
+              onClose={() => setShowAddMenuModal(false)}
+            />
           )}
 
           {/* Modal 3: Delete Confirmation Modal */}
