@@ -136,3 +136,12 @@ export const ChartBadge = ({ className, tone = "green" }: P & { tone?: "green" |
     />
   </svg>
 );
+
+/* ---------- Hodimlar (Figma hamkor 3294:9489 / 3294:9364 / 3147:8308) — Material belgilari ---------- */
+export const MoreVertIcon = mat("M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z");
+export const CallFillIcon = mat("M20.01 15.38c-1.23 0-2.42-.2-3.53-.56-.35-.12-.74-.03-1.01.24l-1.57 1.97c-2.83-1.35-5.48-3.9-6.89-6.83l1.95-1.66c.27-.28.35-.67.24-1.02-.37-1.11-.56-2.3-.56-3.53 0-.54-.45-.99-.99-.99H4.19C3.65 3 3 3.24 3 3.99 3 13.28 10.73 21 20.01 21c.71 0 .99-.63.99-1.18v-3.45c0-.54-.45-.99-.99-.99z");
+export const BadgeIcon = mat("M20 7h-5V4c0-1.1-.9-2-2-2h-2c-1.1 0-2 .9-2 2v3H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zM9 12c.83 0 1.5.67 1.5 1.5S9.83 15 9 15s-1.5-.67-1.5-1.5S8.17 12 9 12zm3 6H6v-.75c0-1 2-1.5 3-1.5s3 .5 3 1.5V18zm1-9h-2V4h2v5zm5 7.5h-4V15h4v1.5zm0-3h-4V12h4v1.5z");
+export const ExpandMoreIcon = mat("M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z");
+export const InfoIcon = mat("M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z");
+export const BackIosIcon = mat("M17.77 3.77L16 2 6 12l10 10 1.77-1.77L9.54 12z");
+export const AddIcon = mat("M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z");
