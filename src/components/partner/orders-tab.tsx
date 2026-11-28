@@ -2,7 +2,7 @@
 
 // Figma (hamkor, telefon): "Buyurtmalar" 3318:13758 (Stollar) va 3188:8496 (Barcha buyurtmalar).
 // Ma'lumot backend'dan: bronlar (/venue/bookings) va stollar taxtasi (/venue/orders/table-board).
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2 } from "lucide-react";
 import type { BookingListItem, TableBoardRow, VenueZoneRead } from "@/lib/api";
@@ -52,6 +52,7 @@ export function OrdersTab({
   onGenerateTables,
   mode = "orders",
   onBack,
+  onDaysChange,
 }: {
   bookings: BookingListItem[];
   tableBoard: TableBoardRow[];
@@ -65,6 +66,8 @@ export function OrdersTab({
   /** "queue" — Asosiy'dagi "Hozirgi navbat"dan ochiladigan "Kutilayotgan mijozlar" (Figma 3150:10417) */
   mode?: "orders" | "queue";
   onBack?: () => void;
+  /** Tanlangan kunlar (backend bitta so'rovda bitta kun beradi; "Barchasi" — bugundan 7 kun) */
+  onDaysChange?: (days: string[]) => void;
 }) {
   const queue = mode === "queue";
   const [tab, setTab] = useState<Tab>(queue ? "kutilmoqda" : "stollar");
@@ -76,6 +79,11 @@ export function OrdersTab({
   const live = bookings.filter((b) => b.status !== "cancelled" && b.status !== "rejected" && b.status !== "no_show");
   const [pickerOpen, setPickerOpen] = useState(false);
   const dayIso = day === "barchasi" ? null : day === "bugun" ? today : day === "ertaga" ? tomorrow : day.date;
+  useEffect(() => {
+    const days = dayIso ? [dayIso] : Array.from({ length: 7 }, (_, i) => isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)));
+    onDaysChange?.(days);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dayIso]);
   const ofDay = live.filter((b) => (dayIso ? b.booking_date === dayIso : true));
   const allOfDay = bookings.filter((b) => (dayIso ? b.booking_date === dayIso : true));
   const lists: Record<Exclude<Tab, "stollar">, BookingListItem[]> = {
@@ -130,7 +138,7 @@ export function OrdersTab({
             const [y, m, dd] = dayIso.split("-").map(Number);
             const d = new Date(y, m - 1, dd);
             return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${WEEKDAYS[d.getDay()]}`;
-          })() : "Barcha kunlar"}
+          })() : "Bugundan boshlab 7 kun"}
         </p>
 
         {tab !== "stollar" && (

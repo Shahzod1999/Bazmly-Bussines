@@ -102,6 +102,11 @@ export default function AdminPage() {
   const [showVenueDropdown, setShowVenueDropdown] = useState(false);
   // Asosiy ichidagi ekranlar (Figma): "Kutilayotgan mijozlar" 3150:10417, "Filiallar" 3148:8941
   const [homeView, setHomeView] = useState<"main" | "queue" | "branches">("main");
+  // Bronlar qaysi kunlar uchun yuklanadi (backend: bitta so'rov — bitta kun). OrdersTab tanlovidan keladi.
+  const [bookingDays, setBookingDays] = useState<string[]>(() => {
+    const d = new Date();
+    return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`];
+  });
 
   // API Data
   const [analytics, setAnalytics] = useState<DashboardRead | null>(null);
@@ -327,6 +332,23 @@ export default function AdminPage() {
     return myGroupId || v?.venue_group_id || v?.group_id || null;
   };
 
+  const fetchBookings = useCallback(
+    async (venueId: number, days: string[]) => {
+      const lists = await Promise.all(days.map((d) => orderService.getVenueBookings(venueId, d).catch(() => null)));
+      if (lists.every((l) => l === null)) {
+        showToast("Bronlarni yuklab bo'lmadi");
+        return;
+      }
+      setBookings(
+        lists
+          .flatMap((l) => l ?? [])
+          .sort((a, b) => (a.booking_date + a.start_time).localeCompare(b.booking_date + b.start_time))
+      );
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
   // Load venue data whenever activeVenueId or tab changes
   const loadVenueData = useCallback(async () => {
     if (!activeVenueId) return;
@@ -348,13 +370,13 @@ export default function AdminPage() {
         setAllMenuItems(items);
         setTotalMenuCount(items.length);
         setStaff(staffList);
+        if (homeView === "queue") await fetchBookings(activeVenueId, bookingDays);
       } else if (activeTab === "bookings") {
-        const [bookList, tbList, zoneList] = await Promise.all([
-          orderService.getVenueBookings(activeVenueId).catch(() => []),
+        const [, tbList, zoneList] = await Promise.all([
+          fetchBookings(activeVenueId, bookingDays),
           orderService.getTableBoard(activeVenueId).catch(() => []),
           partnerService.listZones(activeVenueId).catch(() => []),
         ]);
-        setBookings(bookList);
         setTableBoard(tbList);
         setZones(zoneList);
       } else if (activeTab === "staff") {
@@ -387,7 +409,7 @@ export default function AdminPage() {
     } finally {
       setLoadingData(false);
     }
-  }, [activeVenueId, activeTab, myGroupId, selectedMenuCategory]);
+  }, [activeVenueId, activeTab, myGroupId, selectedMenuCategory, homeView, bookingDays, fetchBookings]);
 
   useEffect(() => {
     loadVenueData();
@@ -397,17 +419,6 @@ export default function AdminPage() {
     if (activeTab !== "home") setHomeView("main");
   }, [activeTab]);
 
-  useEffect(() => {
-    if (homeView !== "queue" || !activeVenueId) return;
-    const d = new Date();
-    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    setLoadingData(true);
-    orderService
-      .getVenueBookings(activeVenueId, today)
-      .then(setBookings)
-      .catch(() => showToast("Bronlarni yuklab bo'lmadi"))
-      .finally(() => setLoadingData(false));
-  }, [homeView, activeVenueId]);
 
   const handleLogout = async () => {
     try {
@@ -910,6 +921,7 @@ export default function AdminPage() {
           onCheckIn={() => setShowCheckInModal(true)}
           onCheckOut={(id) => handleCheckOut(id)}
           onGenerateTables={handleGenerateTables}
+          onDaysChange={(days) => setBookingDays((p) => (p.join() === days.join() ? p : days))}
         />
       )}
 
@@ -958,6 +970,7 @@ export default function AdminPage() {
           onCheckIn={() => setShowCheckInModal(true)}
           onCheckOut={(id) => handleCheckOut(id)}
           onGenerateTables={handleGenerateTables}
+          onDaysChange={(days) => setBookingDays((p) => (p.join() === days.join() ? p : days))}
         />
       )}
 

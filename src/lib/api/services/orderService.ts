@@ -123,12 +123,15 @@ export const orderService = {
     day?: string | null,
     status?: string | null
   ): Promise<BookingListItem[]> {
-    const targetDay = day || new Date().toISOString().split("T")[0];
+    // Backend "day" ni majburiy so'raydi (bitta kun). Standart — mahalliy bugungi sana (toISOString UTC beradi).
+    const now = new Date();
+    const targetDay =
+      day || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     return apiFetch<BookingListItem[]>("/api/v1/venue/bookings", {
       params: {
         venue_id: venueId,
         day: targetDay,
-        status: status || undefined,
+        statuses: status || undefined,
       },
     });
   },
