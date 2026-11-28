@@ -4,6 +4,8 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "@/components/theme-provider";
 import { useAuth } from "@/contexts/AuthContext";
+import { PanelBottomNav, PanelTopBar } from "@/components/partner/chrome";
+import { OrdersTab } from "@/components/partner/orders-tab";
 import {
   LogOut,
   Trash2,
@@ -869,31 +871,14 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* TAB 1: ASOSIY (HOME VIEW) */}
-      {activeTab === "home" && (
-        <div className="flex flex-col flex-1 animate-fade-in pb-20">
-          {/* Header */}
-          <header className="px-6 pt-6 pb-2.5 flex items-center justify-between relative z-30">
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setShowVenueDropdown(!showVenueDropdown)}
-                className="flex items-center gap-3 text-left group cursor-pointer"
-              >
-                <div className="w-10 h-10 rounded-full overflow-hidden border border-zinc-200 dark:border-white/10 shadow-sm bg-zinc-100 flex items-center justify-center">
-                  <Building2 className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <h2 className="font-extrabold text-sm tracking-tight">{partnerName}</h2>
-                    <ChevronDown className="h-3.5 w-3.5 text-zinc-400 group-hover:text-primary dark:group-hover:text-white transition-colors" />
-                  </div>
-                  <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">
-                    Filialni almashtirish
-                  </span>
-                </div>
-              </button>
-
+      {/* Yuqori panel — Figma (hamkor): avatar, muassasa nomi, qo'ng'iroqcha */}
+      {(activeTab === "home" || activeTab === "bookings") && (
+        <PanelTopBar
+          name={partnerName}
+          hasNotice={pendingCount > 0}
+          onNameClick={() => setShowVenueDropdown(!showVenueDropdown)}
+          onBellClick={() => setActiveTab("bookings")}
+        >
               {/* Venue Switcher Dropdown */}
               {showVenueDropdown && (
                 <div className="absolute top-12 left-0 w-64 rounded-2xl bg-[#2C2C2E] border border-white/10 shadow-2xl p-2 z-50 animate-scale-up text-left">
@@ -935,32 +920,12 @@ export default function AdminPage() {
                   </div>
                 </div>
               )}
-            </div>
+        </PanelTopBar>
+      )}
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowCheckInModal(true)}
-                className="px-3 py-1.5 rounded-full bg-[#FF6B00]/10 border border-[#FF6B00]/20 text-[#FF6B00] hover:bg-[#FF6B00]/20 text-xs font-black flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shadow-sm"
-              >
-                <QrCode className="h-4 w-4" />
-                <span>QR Check-in</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab("bookings")}
-                className={`w-9 h-9 rounded-full flex items-center justify-center relative transition-all active:scale-95 ${
-                  isDark ? "bg-[#2C2C2E]/60 text-white hover:bg-[#3A3A3C]" : "bg-zinc-100 text-zinc-800 hover:bg-zinc-150"
-                }`}
-              >
-                <Bell className="h-4.5 w-4.5" />
-                {pendingCount > 0 && (
-                  <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                )}
-              </button>
-            </div>
-          </header>
-
+      {/* TAB 1: ASOSIY (HOME VIEW) */}
+      {activeTab === "home" && (
+        <div className="flex flex-col flex-1 animate-fade-in pb-20">
           {/* Time & State Badge */}
           <div className="px-6 py-2 flex items-center gap-2 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
             <Clock className="h-4 w-4 text-zinc-400" />
@@ -1142,254 +1107,18 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* TAB 2: BUYURTMALAR (ORDERS VIEW) */}
+      {/* TAB 2: BUYURTMALAR — Figma (hamkor) "Buyurtmalar" 3318:13758 / 3188:8496 */}
       {activeTab === "bookings" && (
-        <div className="flex flex-col flex-1 animate-fade-in pb-20">
-          <header className="px-6 py-5 border-b border-zinc-100 dark:border-white/5 flex items-center justify-between">
-            <div>
-              <h1 className="text-xl font-black">Bron va Stollar</h1>
-              <p className="text-xs text-zinc-400 font-semibold">{partnerName}</p>
-            </div>
-            <button
-              onClick={() => setShowCheckInModal(true)}
-              className="px-3.5 py-2 rounded-xl bg-[#FF6B00] text-white text-xs font-black flex items-center gap-1.5 shadow-md shadow-[#FF6B00]/20 active:scale-95 cursor-pointer"
-            >
-              <QrCode className="h-4 w-4" />
-              <span>QR Check-in</span>
-            </button>
-          </header>
-
-          {/* Sub-tab switcher */}
-          <div className="px-6 pt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={() => setBookingsSubTab("list")}
-              className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer border ${
-                bookingsSubTab === "list"
-                  ? "bg-primary text-white shadow-md shadow-primary/25 border-primary"
-                  : "bg-zinc-100 dark:bg-white/5 border-zinc-200/80 dark:border-white/5 text-zinc-700 dark:text-zinc-400 hover:text-primary dark:hover:text-white hover:bg-zinc-200/80 dark:hover:bg-white/10"
-              }`}
-            >
-              Buyurtmalar ({bookings.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setBookingsSubTab("table-board")}
-              className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 cursor-pointer border ${
-                bookingsSubTab === "table-board"
-                  ? "bg-primary text-white shadow-md shadow-primary/25 border-primary"
-                  : "bg-zinc-100 dark:bg-white/5 border-zinc-200/80 dark:border-white/5 text-zinc-700 dark:text-zinc-400 hover:text-primary dark:hover:text-white hover:bg-zinc-200/80 dark:hover:bg-white/10"
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5" />
-              <span>Stollar taxtasi ({tableBoard.length > 0 ? tableBoard.length : 8})</span>
-            </button>
-          </div>
-
-          <main className="flex-1 overflow-y-auto px-6 py-4 space-y-4 text-left">
-            {loadingData ? (
-              <div className="py-12 flex justify-center">
-                <Loader2 className="h-8 w-8 text-primary animate-spin" />
-              </div>
-            ) : bookingsSubTab === "table-board" ? (
-              tableBoard.length > 0 ? (
-                <div className="grid grid-cols-2 gap-3 animate-fade-in">
-                  {tableBoard.map((row, idx) => {
-                    const tableNum = row.number || idx + 1;
-                    const isOccupied = !!row.order;
-                    const hasBooking = bookings.find(
-                      (b) => b.table_number === tableNum && b.status !== "cancelled" && b.status !== "rejected"
-                    );
-                    const isCheckedIn = isOccupied || hasBooking?.status === "checked_in";
-                    const isConfirmed = !isCheckedIn && hasBooking?.status === "confirmed";
-
-                    return (
-                      <div
-                        key={row.table_id || idx}
-                        className={`p-4 rounded-2xl border flex flex-col justify-between transition-all ${
-                          isCheckedIn
-                            ? "bg-blue-500/10 border-blue-500/30"
-                            : isConfirmed
-                            ? "bg-amber-500/10 border-amber-500/30"
-                            : isDark
-                            ? "bg-[#393939]/30 border-white/5"
-                            : "bg-white border-zinc-200"
-                        }`}
-                      >
-                        <div className="flex justify-between items-start">
-                          <div>
-                            <h4 className="font-black text-sm">{tableNum}-stol</h4>
-                            <span className="text-[10px] text-zinc-400 font-bold">{row.seats || 4} kishilik</span>
-                          </div>
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider ${
-                              isCheckedIn
-                                ? "bg-blue-500/20 text-blue-400"
-                                : isConfirmed
-                                ? "bg-amber-500/20 text-amber-400"
-                                : "bg-emerald-500/10 text-emerald-500"
-                            }`}
-                          >
-                            {isCheckedIn ? "Mijoz bor" : isConfirmed ? "Band qilingan" : "Bo'sh"}
-                          </span>
-                        </div>
-
-                        <div className="mt-3 pt-2 border-t border-white/5 flex items-center justify-between text-xs">
-                          {isCheckedIn ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (hasBooking?.id) {
-                                  handleCheckOut(hasBooking.id);
-                                } else {
-                                  showToast(`${tableNum}-stol bo'shatildi (Check-out)`);
-                                }
-                              }}
-                              className="w-full py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-bold transition-all cursor-pointer active:scale-95"
-                            >
-                              Check-out
-                            </button>
-                          ) : isConfirmed ? (
-                            <button
-                              type="button"
-                              onClick={() => setShowCheckInModal(true)}
-                              className="w-full py-1.5 rounded-lg bg-[#FF6B00] text-white text-[10px] font-bold transition-all cursor-pointer active:scale-95"
-                            >
-                              Check-in qilish
-                            </button>
-                          ) : (
-                            <span className="text-[10px] text-zinc-500 font-semibold mx-auto">
-                              Rezervatsiyaga tayyor
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                /* Empty table board state with auto-generate button */
-                <div className={`py-12 px-6 text-center rounded-3xl border border-dashed space-y-4 ${
-                  isDark ? "border-white/10 bg-white/[0.02]" : "border-zinc-200 bg-zinc-50"
-                }`}>
-                  <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mx-auto">
-                    <Layers className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold">Stollar hali kiritilmagan</h3>
-                    <p className="text-xs text-zinc-400 mt-1 max-w-xs mx-auto">
-                      Stollar taxtasini boshqarish uchun 8 ta stolni avtomatik generatsiya qiling.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleGenerateTables}
-                    className="px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover text-white text-xs font-black shadow-md shadow-primary/25 cursor-pointer active:scale-95 transition-all"
-                  >
-                    8 ta stol yaratish (Auto-generate)
-                  </button>
-                </div>
-              )
-            ) : bookings.length === 0 ? (
-              <div className={`py-12 px-6 text-center rounded-3xl border border-dashed space-y-3 ${
-                isDark ? "border-white/10 bg-white/[0.02]" : "border-zinc-200 bg-zinc-50"
-              }`}>
-                <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mx-auto">
-                  <Calendar className="h-6 w-6" />
-                </div>
-                <h3 className="text-sm font-bold">Bugun uchun bron buyurtmalari yo'q</h3>
-                <p className="text-xs text-zinc-400 max-w-xs mx-auto">
-                  Mijozlar ilova orqali joy band qilganda yangi buyurtmalar shu yerda paydo bo'ladi.
-                </p>
-              </div>
-            ) : (
-              bookings.map((booking) => (
-                <div
-                  key={booking.id}
-                  className={`p-5 rounded-2xl border flex flex-col gap-3.5 transition-all ${
-                    isDark ? "bg-[#393939]/30 border-white/5" : "bg-white border-zinc-150 shadow-sm"
-                  }`}
-                >
-                  <div className="flex justify-between items-start">
-                    <div className="space-y-0.5">
-                      <h3 className="font-extrabold text-sm">{booking.venue_name || partnerName}</h3>
-                      <p className="text-[10px] font-mono text-zinc-400">Bron #{booking.id}</p>
-                    </div>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
-                        booking.status === "confirmed"
-                          ? "bg-green-500/10 text-green-500"
-                          : booking.status === "rejected" || booking.status === "cancelled"
-                          ? "bg-red-500/10 text-red-500"
-                          : booking.status === "checked_in"
-                          ? "bg-blue-500/10 text-blue-500"
-                          : "bg-amber-500/10 text-amber-500"
-                      }`}
-                    >
-                      {booking.status === "confirmed"
-                        ? "Tasdiqlangan"
-                        : booking.status === "pending"
-                        ? "Kutilmoqda"
-                        : booking.status === "checked_in"
-                        ? "Zalda (Check-in)"
-                        : booking.status}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs font-medium border-t border-zinc-100 dark:border-white/5 pt-3">
-                    <div>
-                      <span className="text-[10px] opacity-40 block">Joy:</span>
-                      <span className="font-bold">{booking.table_number ? `${booking.table_number}-stol` : (booking.kind === "hall" ? "Butun zal" : "Stol")}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] opacity-40 block">Sana / Vaqt:</span>
-                      <span>{booking.booking_date} • {booking.start_time}</span>
-                    </div>
-                  </div>
-
-                  {booking.status === "pending" && (
-                    <div className="flex gap-2 pt-1 border-t border-zinc-100 dark:border-white/5 mt-1">
-                      <button
-                        onClick={() => handleBookingAction(booking.id, "confirmed")}
-                        className="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-95"
-                      >
-                        <Check className="h-4 w-4" /> Tasdiqlash
-                      </button>
-                      <button
-                        onClick={() => handleBookingAction(booking.id, "rejected")}
-                        className="py-2 px-3 rounded-xl border border-red-500/20 text-red-500 hover:bg-red-500/10 font-bold text-xs flex items-center justify-center transition-colors cursor-pointer active:scale-95"
-                      >
-                        <X className="h-4 w-4" /> Rad etish
-                      </button>
-                    </div>
-                  )}
-
-                  {booking.status === "confirmed" && (
-                    <div className="flex gap-2 pt-1 border-t border-zinc-100 dark:border-white/5 mt-1">
-                      <button
-                        onClick={() => setShowCheckInModal(true)}
-                        className="flex-1 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-95"
-                      >
-                        <QrCode className="h-4 w-4" /> QR Check-in
-                      </button>
-                    </div>
-                  )}
-
-                  {booking.status === "checked_in" && (
-                    <div className="flex gap-2 pt-1 border-t border-zinc-100 dark:border-white/5 mt-1">
-                      <button
-                        onClick={() => handleCheckOut(booking.id)}
-                        className="flex-1 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-95"
-                      >
-                        Tashrifni yakunlash (Check-out)
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
-          </main>
-        </div>
+        <OrdersTab
+          bookings={bookings}
+          tableBoard={tableBoard}
+          loading={loadingData}
+          onConfirm={(id) => handleBookingAction(id, "confirmed")}
+          onReject={(id) => handleBookingAction(id, "rejected")}
+          onCheckIn={() => setShowCheckInModal(true)}
+          onCheckOut={(id) => handleCheckOut(id)}
+          onGenerateTables={handleGenerateTables}
+        />
       )}
 
       {/* TAB 3: MENYU (MENU ITEMS & CATEGORIES) */}
@@ -2165,56 +1894,8 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* PARTNER BOTTOM NAVIGATION BAR */}
-      <div
-        className={`fixed bottom-0 left-0 right-0 z-50 h-[72px] max-w-md mx-auto border-t flex justify-between items-center px-4 transition-all duration-300 ${
-          isDark
-            ? "bg-[#1E1E1E] border-white/10 shadow-[0_-4px_15px_rgba(0,0,0,0.5)]"
-            : "bg-white border-zinc-200 shadow-[0_-4px_10px_rgba(0,0,0,0.04)]"
-        }`}
-      >
-        {[
-          { key: "home", label: "Asosiy", icon: "/logo-loading.png", isCustomIcon: true },
-          { key: "bookings", label: "Buyurtmalar", icon: Calendar, isCustomIcon: false },
-          { key: "menu", label: "Menyu", icon: Utensils, isCustomIcon: false },
-          { key: "staff", label: "Xodimlar", icon: Users, isCustomIcon: false },
-          { key: "settings", label: "Sozlamalar", icon: Settings, isCustomIcon: false },
-        ].map((item) => {
-          const isActive = activeTab === item.key;
-          const IconComponent = item.icon as any;
-
-          return (
-            <button
-              key={item.key}
-              onClick={() => setActiveTab(item.key as any)}
-              className="flex-1 flex flex-col items-center justify-center gap-1 h-full py-1 cursor-pointer group transition-all"
-            >
-              {item.isCustomIcon ? (
-                <img
-                  src={item.icon as string}
-                  alt={item.label}
-                  className={`h-5 w-5 object-contain transition-all duration-200 ${
-                    isActive ? "filter-primary opacity-100 scale-105" : "brightness-0 opacity-40"
-                  }`}
-                />
-              ) : (
-                <IconComponent
-                  className={`h-5 w-5 transition-all duration-200 ${
-                    isActive ? "text-[#FF5A00] scale-105" : "text-[#8E8E93]"
-                  }`}
-                />
-              )}
-              <span
-                className={`text-[10px] font-bold tracking-tight transition-colors duration-250 ${
-                  isActive ? "text-[#FF5A00]" : "text-[#8E8E93]"
-                }`}
-              >
-                {item.label}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Pastki menyu — Figma (hamkor) "Botton navigation" */}
+      <PanelBottomNav active={activeTab} onChange={setActiveTab} dark={isDark} />
 
       {/* QR Check-in Modal */}
       {showCheckInModal && (
