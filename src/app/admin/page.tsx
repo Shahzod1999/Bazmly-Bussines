@@ -10,31 +10,20 @@ import {
   LogOut,
   Trash2,
   Plus,
-  Star,
   MapPin,
   Users,
-  DollarSign,
-  Calendar,
   Check,
   X,
   TrendingUp,
   Building2,
   Clock,
-  Bell,
   ChevronRight,
-  ChevronLeft,
-  ChevronDown,
   QrCode,
-  Layers,
-  Settings,
   Utensils,
-  User,
   CheckCircle2,
   Moon,
   Sun,
   Loader2,
-  PlusCircle,
-  Sparkles,
   Copy,
 } from "lucide-react";
 import {
@@ -104,8 +93,13 @@ export default function AdminPage() {
   const [activeVenueId, setActiveVenueId] = useState<number | null>(null);
   const [venuesList, setVenuesList] = useState<VenueRead[]>([]);
   const [partnerName, setPartnerName] = useState("Tinchlik Plaza");
-  const [venueHours, setVenueHours] = useState("09:00 - 23:00");
-  const [partnerLocation, setPartnerLocation] = useState("Samarqand, Pastdarg'om");
+  // Muassasa ma'lumotlari backend'dan (/venues/{id}) — qo'lda yozilgan qiymatlarsiz
+  const [venueHours, setVenueHours] = useState("");
+  const [partnerLocation, setPartnerLocation] = useState("");
+  const [venuePhoto, setVenuePhoto] = useState<string | null>(null);
+  const [savedVenueName, setSavedVenueName] = useState("");
+  const [savedVenueHours, setSavedVenueHours] = useState("");
+  const [savingSettings, setSavingSettings] = useState(false);
   const [showVenueDropdown, setShowVenueDropdown] = useState(false);
 
   // API Data
@@ -174,7 +168,6 @@ export default function AdminPage() {
   const [newItemDescription, setNewItemDescription] = useState("");
   const [isSubmittingMenu, setIsSubmittingMenu] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<MenuItemListItem | null>(null);
-  const [isSeedingMenu, setIsSeedingMenu] = useState(false);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -243,6 +236,67 @@ export default function AdminPage() {
     geoService.getDistricts(newVenueRegionId).then(setVenueDistricts).catch(() => setVenueDistricts([]));
   }, [newVenueRegionId]);
 
+  // Tanlangan filial: manzil, ish vaqti va rasm
+  useEffect(() => {
+    if (!activeVenueId) return;
+    let alive = true;
+    venueService
+      .getVenueDetail(activeVenueId)
+      .then((d) => {
+        if (!alive) return;
+        const v = d.venue;
+        setPartnerLocation([v.street, v.house_number].filter(Boolean).join(", "));
+        setVenuePhoto(d.photos.find((p) => p.is_cover)?.url ?? d.photos[0]?.url ?? null);
+        const todayApi = (new Date().getDay() + 6) % 7; // API: 0 = dushanba
+        const day = d.working_hours.find((h) => h.weekday === todayApi && !h.is_closed) ?? d.working_hours.find((h) => !h.is_closed);
+        const hours = day?.opens_at && day?.closes_at ? `${day.opens_at.slice(0, 5)} - ${day.closes_at.slice(0, 5)}` : "";
+        setVenueHours(hours);
+        setSavedVenueHours(hours);
+        setSavedVenueName(v.name);
+      })
+      .catch(() => {
+        if (alive) setPartnerLocation("");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [activeVenueId]);
+
+  const settingsDirty = partnerName.trim() !== savedVenueName || venueHours.trim() !== savedVenueHours;
+
+  /** Nom va ish vaqtini backend'ga saqlash (ish vaqti — haftaning barcha kunlari uchun) */
+  const handleSaveSettings = async () => {
+    if (!activeVenueId) return;
+    const name = partnerName.trim();
+    if (!name) return showToast("Muassasa nomini kiriting");
+    const m = venueHours.trim().match(/^(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$/);
+    if (venueHours.trim() && !m) return showToast("Ish vaqtini 09:00 - 23:00 ko'rinishida kiriting");
+    setSavingSettings(true);
+    try {
+      if (name !== savedVenueName) {
+        await partnerService.updateVenue(activeVenueId, { name });
+        setSavedVenueName(name);
+        setVenuesList((prev) => prev.map((v) => (v.id === activeVenueId ? { ...v, name } : v)));
+      }
+      if (m && venueHours.trim() !== savedVenueHours) {
+        const pad = (h: string) => h.padStart(2, "0");
+        const opens_at = `${pad(m[1])}:${m[2]}:00`;
+        const closes_at = `${pad(m[3])}:${m[4]}:00`;
+        await partnerService.updateWorkingHours(activeVenueId, {
+          days: Array.from({ length: 7 }, (_, weekday) => ({ weekday, opens_at, closes_at, is_closed: false })),
+        });
+        const normalized = `${opens_at.slice(0, 5)} - ${closes_at.slice(0, 5)}`;
+        setVenueHours(normalized);
+        setSavedVenueHours(normalized);
+      }
+      showToast("Sozlamalar saqlandi");
+    } catch (err: any) {
+      showToast(err?.message || "Sozlamalarni saqlab bo'lmadi");
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
   const initDoneRef = React.useRef(false);
 
   // Auth check and initial load - run ONLY once on mount
@@ -253,7 +307,7 @@ export default function AdminPage() {
     if (initDoneRef.current) return;
     initDoneRef.current = true;
 
-    const name = localStorage.getItem("fullName") || user?.first_name || "";
+    const name = user?.first_name || "";
     setPartnerName(name);
 
     ensurePartnerSession()
@@ -261,16 +315,19 @@ export default function AdminPage() {
       .catch((e) => console.error("Partner session init error:", e));
   }, [ensurePartnerSession, user, refreshUser]);
 
+  /** Joriy hamkor guruhi ID'si; noma'lum bo'lsa null (avval 1 ga — boshqa hamkorning guruhiga — tushib qolardi) */
+  const resolveGroupId = (): number | null => {
+    const v = venuesList.find((x) => x.id === activeVenueId) as any;
+    return myGroupId || v?.venue_group_id || v?.group_id || null;
+  };
+
   // Load venue data whenever activeVenueId or tab changes
   const loadVenueData = useCallback(async () => {
     if (!activeVenueId) return;
     setLoadingData(true);
     try {
-      const currentGroup =
-        myGroupId ||
-        (venuesList.find((v) => v.id === activeVenueId) as any)?.venue_group_id ||
-        (venuesList.find((v) => v.id === activeVenueId) as any)?.group_id ||
-        1;
+      const currentGroup = resolveGroupId();
+    if (!currentGroup) return;
 
       if (activeTab === "home") {
         const [ana, items, staffList] = await Promise.all([
@@ -304,19 +361,6 @@ export default function AdminPage() {
           partnerService.listCategories(currentGroup, activeVenueId).catch(() => []),
           partnerService.listMenuItems(activeVenueId).catch(() => []),
         ]);
-
-        // Agar guruhda toifalar hali bo'lmasa, standart toifalarni yaratamiz
-        if (cats.length === 0) {
-          const defaultCatNames = ["Asosiy taomlar", "Salatlar & Gazaklar", "Ichimliklar"];
-          for (let i = 0; i < defaultCatNames.length; i++) {
-            await partnerService.createCategory(
-              { name: defaultCatNames[i], sort_order: i + 1 },
-              currentGroup,
-              activeVenueId
-            ).catch(() => null);
-          }
-          cats = await partnerService.listCategories(currentGroup, activeVenueId).catch(() => []);
-        }
 
         setCategories(cats);
         setAllMenuItems(allVenueItems);
@@ -516,11 +560,8 @@ export default function AdminPage() {
 
   const handleToggleStaffActive = async (staffId: number, currentActive: boolean) => {
     if (!activeVenueId) return;
-    const currentGroup =
-      myGroupId ||
-      (venuesList.find((v) => v.id === activeVenueId) as any)?.venue_group_id ||
-      (venuesList.find((v) => v.id === activeVenueId) as any)?.group_id ||
-      1;
+    const currentGroup = resolveGroupId();
+    if (!currentGroup) return;
 
     try {
       await partnerService.setStaffActive(staffId, activeVenueId, !currentActive);
@@ -540,11 +581,8 @@ export default function AdminPage() {
       showToast("Barcha maydonlarni to'ldiring!");
       return;
     }
-    const currentGroup =
-      myGroupId ||
-      (venuesList.find((v) => v.id === activeVenueId) as any)?.venue_group_id ||
-      (venuesList.find((v) => v.id === activeVenueId) as any)?.group_id ||
-      1;
+    const currentGroup = resolveGroupId();
+    if (!currentGroup) return;
 
     setIsSubmittingStaff(true);
     try {
@@ -624,7 +662,8 @@ export default function AdminPage() {
       showToast("Kategoriya nomini kiriting!");
       return;
     }
-    const currentGroup = myGroupId || 1;
+    const currentGroup = resolveGroupId();
+    if (!currentGroup) return;
     try {
       setIsSubmittingMenu(true);
       const newCat = await partnerService.createCategory(
@@ -653,7 +692,8 @@ export default function AdminPage() {
       return;
     }
 
-    const currentGroup = myGroupId || 1;
+    const currentGroup = resolveGroupId();
+    if (!currentGroup) return;
     setIsSubmittingMenu(true);
     try {
       let targetCategoryId = newItemCategory;
@@ -724,7 +764,10 @@ export default function AdminPage() {
       showToast("Taom filial menyusidan o'chirildi!");
       setItemToDelete(null);
       const [updatedCats, allItems] = await Promise.all([
-        partnerService.listCategories(myGroupId || 1, activeVenueId).catch(() => []),
+        (() => {
+          const g = resolveGroupId();
+          return g ? partnerService.listCategories(g, activeVenueId).catch(() => []) : Promise.resolve(categories);
+        })(),
         partnerService.listMenuItems(activeVenueId).catch(() => []),
       ]);
       setCategories(updatedCats);
@@ -740,49 +783,6 @@ export default function AdminPage() {
       showToast(err?.message || "O'chirishda xatolik");
     } finally {
       setIsSubmittingMenu(false);
-    }
-  };
-
-  const handleSeedDefaultMenu = async () => {
-    if (!activeVenueId) return;
-    const currentGroup = myGroupId || 1;
-    setIsSeedingMenu(true);
-    try {
-      // 1. Agar filialda allaqachon taomlar bo'lsa, ularni to'g'ridan-to'g'ri ko'rsatamiz
-      const currentItems = await partnerService.listMenuItems(activeVenueId).catch(() => []);
-      if (currentItems.length > 0) {
-        setAllMenuItems(currentItems);
-        setMenuItems(currentItems);
-        setTotalMenuCount(currentItems.length);
-        setSelectedMenuCategory("all");
-        showToast(`Filialingizda mavjud ${currentItems.length} ta taom menyuga yuklandi!`);
-        return;
-      }
-
-      // 2. Agar filialda taomlar bo'sh bo'lsa, bazada mavjud taomlarni (1..19) filialga biriktiramiz
-      showToast("Bazadan taomlar menyuga yuklanmoqda...");
-      const knownIds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
-      await Promise.all(
-        knownIds.map((id) =>
-          partnerService.attachMenuItemToBranches(id, { venue_ids: [activeVenueId] }, activeVenueId).catch(() => null)
-        )
-      );
-
-      // 3. Yangilangan ro'yxatni olish
-      const [newCats, newItems] = await Promise.all([
-        partnerService.listCategories(currentGroup, activeVenueId).catch(() => []),
-        partnerService.listMenuItems(activeVenueId).catch(() => []),
-      ]);
-      setCategories(newCats);
-      setAllMenuItems(newItems);
-      setMenuItems(newItems);
-      setTotalMenuCount(newItems.length);
-      setSelectedMenuCategory("all");
-      showToast("Namunaviy taomlar muvaffaqiyatli yuklandi!");
-    } catch (err: any) {
-      showToast(err?.message || "Namunaviy menyuni yuklashda xatolik");
-    } finally {
-      setIsSeedingMenu(false);
     }
   };
 
@@ -886,7 +886,7 @@ export default function AdminPage() {
             <Clock className="h-4 w-4 text-zinc-400" />
             <span>Ish vaqti:</span>
             <span className={`px-2.5 py-1 rounded-xl font-bold ${isDark ? "bg-white/5 text-white" : "bg-zinc-100 text-zinc-800"}`}>
-              {venueHours}
+              {venueHours || "—"}
             </span>
             <span className={`px-2.5 py-1 rounded-xl font-extrabold ${
               analytics?.is_open_now !== false ? "bg-emerald-500/10 text-emerald-500" : "bg-amber-500/10 text-amber-500"
@@ -906,11 +906,9 @@ export default function AdminPage() {
             </div>
             <div className="mt-2.5 flex items-baseline gap-2">
               <span className="text-3xl font-black tracking-tight">
-                {analytics?.queue_count !== undefined && analytics.queue_count > 0
+                {analytics?.queue_count !== undefined
                   ? `${analytics.queue_count} ta`
-                  : bookings.length > 0
-                  ? `${bookings.length} ta`
-                  : "0 ta"}
+                  : `${bookings.filter((b) => b.status === "pending" || b.status === "confirmed").length} ta`}
               </span>
               <span className="text-[10px] font-bold bg-white/15 px-1.5 py-0.5 rounded flex items-center gap-0.5">
                 Faol
@@ -931,19 +929,12 @@ export default function AdminPage() {
           >
             {(() => {
               const dayLabels = ["Dush", "Sesh", "Chor", "Pay", "Jum", "Shan", "Yak"];
-              // Map backend week bars or use smooth realistic baseline if no stats yet
+              // Faqat backend ma'lumoti; statistika bo'lmasa — 7 kun nol (avval soxta raqamlar ko'rsatilardi)
               const weekData =
                 analytics?.week && analytics.week.length > 0
                   ? analytics.week
-                  : [
-                      { weekday: 0, bookings_count: 13 },
-                      { weekday: 1, bookings_count: 75 },
-                      { weekday: 2, bookings_count: 68 },
-                      { weekday: 3, bookings_count: 12 },
-                      { weekday: 4, bookings_count: 74 },
-                      { weekday: 5, bookings_count: 120 },
-                      { weekday: 6, bookings_count: 200 },
-                    ];
+                  : dayLabels.map((_, weekday) => ({ weekday, bookings_count: 0 }));
+              const hasWeekData = weekData.some((d) => (Number(d.bookings_count) || 0) > 0);
 
               const maxCount = Math.max(...weekData.map((d) => Number(d.bookings_count) || 0), 1);
               const peakDay = weekData.reduce(
@@ -955,7 +946,7 @@ export default function AdminPage() {
                 ? Number(analytics.comparison.revenue_delta_percent) >= 0
                   ? `+${analytics.comparison.revenue_delta_percent}%`
                   : `${analytics.comparison.revenue_delta_percent}%`
-                : "+12%";
+                : null;
 
               return (
                 <>
@@ -965,11 +956,11 @@ export default function AdminPage() {
                         1 haftalik band qilishlar
                       </span>
                       <h3 className="text-xl font-black tracking-tight text-black dark:text-white">
-                        {dayLabels[peakDay.weekday] || "Yak"} / {peakDay.bookings_count} ta
+                        {hasWeekData ? `${dayLabels[peakDay.weekday] ?? ""} / ${peakDay.bookings_count} ta` : "Hali bronlar yo\u2018q"}
                       </h3>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    {deltaStr && <div className="flex items-center gap-1.5">
                       <span className={`text-xs font-black ${isDark ? "text-white" : "text-zinc-800"}`}>
                         {deltaStr}
                       </span>
@@ -980,7 +971,7 @@ export default function AdminPage() {
                       >
                         <TrendingUp className="w-3.5 h-3.5" />
                       </div>
-                    </div>
+                    </div>}
                   </div>
 
                   <div className="mt-8 flex justify-between items-end h-[148px] px-0.5 gap-2">
@@ -1185,18 +1176,6 @@ export default function AdminPage() {
                   </button>
                 ) : (
                   <div className="flex flex-col sm:flex-row gap-2 w-full max-w-xs mt-2">
-                    <button
-                      onClick={handleSeedDefaultMenu}
-                      disabled={isSeedingMenu}
-                      className="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all cursor-pointer disabled:opacity-50"
-                    >
-                      {isSeedingMenu ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Sparkles className="h-4 w-4" />
-                      )}
-                      <span>Namunaviy menyu (19 ta)</span>
-                    </button>
                     <button
                       onClick={() => setShowAddMenuModal(true)}
                       className="flex-1 py-3 px-4 rounded-xl bg-[#FF5A00] hover:bg-[#FF5A00]/90 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all cursor-pointer"
@@ -1805,11 +1784,15 @@ export default function AdminPage() {
           <main className="flex-1 overflow-y-auto px-6 py-6 space-y-6 text-left">
             <div className="flex items-center gap-4 border-b border-zinc-100 dark:border-white/5 pb-5">
               <div className="w-16 h-16 rounded-full overflow-hidden border bg-zinc-100 shadow-md">
-                <img src="/images/restaurant.png" alt="Profile" className="w-full h-full object-cover" />
+                {venuePhoto ? (
+                  <img src={venuePhoto} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <span className="w-full h-full flex items-center justify-center"><Building2 className="w-7 h-7 text-[#FF6A00]" /></span>
+                )}
               </div>
               <div className="space-y-0.5">
                 <h3 className="font-extrabold text-base">{partnerName}</h3>
-                <p className="text-xs text-zinc-400 font-bold uppercase tracking-wider">{partnerLocation}</p>
+                {partnerLocation && <p className="text-xs text-zinc-400 font-bold uppercase tracking-wider">{partnerLocation}</p>}
               </div>
             </div>
 
@@ -1819,10 +1802,7 @@ export default function AdminPage() {
                 <input
                   type="text"
                   value={partnerName}
-                  onChange={(e) => {
-                    setPartnerName(e.target.value);
-                    localStorage.setItem("fullName", e.target.value);
-                  }}
+                  onChange={(e) => setPartnerName(e.target.value)}
                   className={`w-full px-4 py-3.5 rounded-xl border text-sm font-bold outline-none ${
                     isDark ? "border-white/10 bg-[#393939]" : "border-zinc-200 bg-zinc-50"
                   }`}
@@ -1834,16 +1814,22 @@ export default function AdminPage() {
                 <input
                   type="text"
                   value={venueHours}
-                  onChange={(e) => {
-                    setVenueHours(e.target.value);
-                    localStorage.setItem("venueHours", e.target.value);
-                  }}
+                  onChange={(e) => setVenueHours(e.target.value)}
                   placeholder="09:00 - 23:00"
                   className={`w-full px-4 py-3.5 rounded-xl border text-sm font-bold outline-none ${
                     isDark ? "border-white/10 bg-[#393939]" : "border-zinc-200 bg-zinc-50"
                   }`}
                 />
               </div>
+
+              <button
+                type="button"
+                onClick={handleSaveSettings}
+                disabled={!settingsDirty || savingSettings}
+                className="w-full h-12 rounded-xl bg-[#FF6A00] text-white text-sm font-bold disabled:opacity-40 active:scale-[0.99] transition-all"
+              >
+                {savingSettings ? "Saqlanmoqda..." : "Saqlash"}
+              </button>
 
               <div className="pt-2">
                 <label className="text-xs font-bold opacity-60 block mb-2">Ilova mavzusi</label>

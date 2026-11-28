@@ -2559,17 +2559,6 @@ export default function LoginPage() {
                       </p>
 
                       <div className="space-y-3.5">
-                        {/* Customer Account Button */}
-                        <button
-                          onClick={() => {
-                            setAccountType("customer");
-                            setStep("register_customer");
-                          }}
-                          className="w-full py-3.5 rounded-[20px] border border-[#FF5A00] hover:bg-[#FF5A00]/5 text-[#FF5A00] font-bold text-sm transition-all active:scale-[0.99] cursor-pointer bg-transparent"
-                        >
-                          Mijoz uchun akkaunt
-                        </button>
-
                         {/* Restaurant Account Button */}
                         <button
                           onClick={() => {
