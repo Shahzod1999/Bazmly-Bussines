@@ -3,27 +3,28 @@
 // Figma (hamkor, telefon): "Buyurtmalar" 3318:13758 (Stollar) va 3188:8496 (Barcha buyurtmalar).
 // Ma'lumot backend'dan: bronlar (/venue/bookings) va stollar taxtasi (/venue/orders/table-board).
 import { useMemo, useState } from "react";
-import { Loader2, QrCode } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Loader2 } from "lucide-react";
 import type { BookingListItem, TableBoardRow, VenueZoneRead } from "@/lib/api";
-import { CheckCircleIcon, GroupIcon, PaymentsIcon, PersonIcon, ScheduleIcon, TableIcon } from "./icons";
+import { CheckCircleIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, FilterListIcon, GroupIcon, PaymentsIcon, PersonIcon, ScheduleIcon, TableIcon } from "./icons";
 
 type Tab = "stollar" | "barcha" | "kutilmoqda" | "jarayonda" | "yakunlandi";
-type Day = "bugun" | "ertaga" | "barchasi";
+type Day = "bugun" | "ertaga" | "barchasi" | { date: string };
 
-const MONTHS = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr"];
+const MONTHS = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentyabr", "Oktyabr", "Noyabr", "Dekabr"];
 const WEEKDAYS = ["Yakshanba", "Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba"];
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hhmm = (t: string) => t.slice(0, 5);
 const uzs = (v: string | number) => {
   const n = Math.round(Number(v) || 0);
-  return n ? `${n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} UZS` : "—";
+  return `${n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} UZS`;
 };
 
-const BOOKING_CHIP: Record<string, { label: string; cls: string; circle: string }> = {
-  pending: { label: "Yangi", cls: "bg-[#FEF3C7] text-[#D97706]", circle: "bg-[#FEF3C7] text-[#D97706]" },
-  confirmed: { label: "Tasdiqlangan", cls: "bg-[#FFF0E5] text-[#FF6A00]", circle: "bg-[#FFF0E5] text-[#FF6A00]" },
-  checked_in: { label: "Keldi", cls: "bg-[#DCFCE7] text-[#16A34A]", circle: "bg-[#DCFCE7] text-[#16A34A]" },
-  completed: { label: "Yakunlandi", cls: "bg-[#EFF6FF] text-[#2563EB]", circle: "bg-[#EFF6FF] text-[#2563EB]" },
+const BOOKING_CHIP: Record<string, { label: string; cls: string }> = {
+  pending: { label: "Yangi", cls: "border border-[#FDE68A] bg-[#FEF3C7] text-[#D97706]" },
+  confirmed: { label: "Kutilmoqda", cls: "border border-[#FFEDD5] bg-[#FFF7ED] text-[#FF6A00]" },
+  checked_in: { label: "Jarayonda", cls: "bg-[#FFF0E5] text-[#FF6A00]" },
+  completed: { label: "Yakunlandi", cls: "bg-[#EFF6FF] text-[#3B82F6]" },
 };
 
 const chip = (on: boolean, blue = false) =>
@@ -62,7 +63,9 @@ export function OrdersTab({
   const tomorrow = isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
 
   const live = bookings.filter((b) => b.status !== "cancelled" && b.status !== "rejected" && b.status !== "no_show");
-  const ofDay = live.filter((b) => (day === "barchasi" ? true : b.booking_date === (day === "bugun" ? today : tomorrow)));
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const dayIso = day === "barchasi" ? null : day === "bugun" ? today : day === "ertaga" ? tomorrow : day.date;
+  const ofDay = live.filter((b) => (dayIso ? b.booking_date === dayIso : true));
   const lists: Record<Exclude<Tab, "stollar">, BookingListItem[]> = {
     barcha: ofDay,
     kutilmoqda: ofDay.filter((b) => b.status === "pending" || b.status === "confirmed"),
@@ -85,29 +88,30 @@ export function OrdersTab({
           <h1 className="text-[20px] font-bold text-[#0F172A] dark:text-white">Buyurtmalar</h1>
           <button
             type="button"
-            onClick={onCheckIn}
-            aria-label="QR check-in"
+            onClick={() => setPickerOpen(true)}
+            aria-label="Sana bo‘yicha filtr"
             className="grid h-[49px] w-[42px] place-items-center rounded-full border border-[#F1F5F9] bg-white text-[#FF6A00] active:scale-95 dark:border-white/10 dark:bg-white/5"
           >
-            <QrCode className="size-6" />
+            <FilterListIcon className="size-6" />
           </button>
         </div>
         <p className="text-[14px] font-medium text-[#64748B]">
-          {day === "barchasi" ? "Barcha kunlar" : (() => {
-            const d = day === "bugun" ? now : new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+          {dayIso ? (() => {
+            const [y, m, dd] = dayIso.split("-").map(Number);
+            const d = new Date(y, m - 1, dd);
             return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${WEEKDAYS[d.getDay()]}`;
-          })()}
+          })() : "Barcha kunlar"}
         </p>
 
         {tab !== "stollar" && (
           <div role="group" aria-label="Kun" className="flex h-[46px] rounded-xl border border-[#F1F5F9] bg-white p-1 dark:border-white/10 dark:bg-white/5">
-            {(["bugun", "ertaga", "barchasi"] as Day[]).map((d) => (
+            {(["bugun", "ertaga", "barchasi"] as const).map((d) => (
               <button
                 key={d}
                 type="button"
                 aria-pressed={day === d}
                 onClick={() => setDay(d)}
-                className={`h-9 flex-1 rounded-lg text-[14px] capitalize transition-colors ${day === d ? "bg-[#FF6A00] text-white" : "font-medium text-[#64748B]"}`}
+                className={`h-9 flex-1 rounded-lg text-[14px] transition-colors ${day === d ? "bg-[#FF6A00] text-white" : "font-medium text-[#64748B]"}`}
               >
                 {d === "bugun" ? "Bugun" : d === "ertaga" ? "Ertaga" : "Barchasi"}
               </button>
@@ -117,7 +121,7 @@ export function OrdersTab({
 
         <div role="tablist" aria-label="Bo‘lim" className="-mx-5 flex gap-3 overflow-x-auto px-5 scrollbar-none">
           {TABS.map((t) => (
-            <button key={t.id} role="tab" type="button" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={chip(tab === t.id, t.blue)}>
+            <button key={t.id} role="tab" type="button" aria-selected={tab === t.id} onClick={(e) => { setTab(t.id); e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); }} className={chip(tab === t.id, t.blue)}>
               {t.label}
               {t.n !== undefined && <Count n={t.n} blue={t.blue} />}
             </button>
@@ -132,15 +136,36 @@ export function OrdersTab({
       ) : tab === "stollar" ? (
         <TablesView board={tableBoard} zones={zones} onGenerate={onGenerateTables} />
       ) : (
-        <div className="mt-[10px] flex flex-col gap-[10px] px-[19px]">
+        <div className="mt-[10px] flex flex-col gap-4 px-[19px]">
           {lists[tab].length === 0 ? (
             <p className="py-10 text-center text-[14px] text-[#94A3B8]">Bu bo‘limda buyurtmalar yo‘q</p>
           ) : (
-            lists[tab].map((b) => (
-              <BookingCard key={b.id} b={b} onConfirm={onConfirm} onReject={onReject} onCheckIn={onCheckIn} onCheckOut={onCheckOut} />
-            ))
+            <>
+              {lists[tab].map((b) =>
+                tab === "kutilmoqda" ? (
+                  <WaitingCard key={b.id} b={b} onConfirm={onConfirm} onReject={onReject} onCheckIn={onCheckIn} />
+                ) : tab === "jarayonda" ? (
+                  <InProgressCard key={b.id} b={b} onCheckOut={onCheckOut} />
+                ) : (
+                  <SummaryCard key={b.id} b={b} withTable={tab === "barcha"} />
+                )
+              )}
+              <p className="flex h-8 items-center justify-center text-[14px] text-[#94A3B8]">Barcha buyurtmalar ko‘rsatildi</p>
+            </>
           )}
         </div>
+      )}
+
+      {pickerOpen && (
+        <DatePickerSheet
+          initial={dayIso ?? today}
+          onClose={() => setPickerOpen(false)}
+          onPick={(iso) => {
+            setDay(iso === today ? "bugun" : iso === tomorrow ? "ertaga" : { date: iso });
+            if (tab === "stollar") setTab("barcha");
+            setPickerOpen(false);
+          }}
+        />
       )}
     </div>
   );
@@ -229,76 +254,185 @@ function TablesView({ board, zones, onGenerate }: { board: TableBoardRow[]; zone
   );
 }
 
-function BookingCard({
+const tableLabel = (b: BookingListItem) => (b.table_number ? `Stol ${String(b.table_number).padStart(2, "0")}` : b.kind === "hall" ? "Zal" : "Stol");
+
+/** Stol doirasi + "Stol N" + izoh, o'ngda vaqt belgisi (Figma 3188:8496 / 3317:13240 kartasi tepasi) */
+function TableHead({ b, border = false }: { b: BookingListItem; border?: boolean }) {
+  return (
+    <div className={`flex items-center justify-between p-4 ${border ? "border-b border-[#F1F5F9] dark:border-white/10" : ""}`}>
+      <div className="flex items-center gap-3">
+        <span className="grid size-10 place-items-center rounded-full bg-[#FFF0E5] text-[18px] font-bold text-[#FF6A00]">{b.table_number ?? "—"}</span>
+        <div className="flex flex-col">
+          <span className="text-[16px] leading-5 font-bold text-[#0F172A] dark:text-white">{b.table_number ? `Stol ${b.table_number}` : tableLabel(b)}</span>
+          <span className="text-[12px] leading-5 text-[#64748B]">Bron #{b.id}</span>
+        </div>
+      </div>
+      <span className="flex items-center gap-1 rounded bg-[#FFF0E5] px-2 py-1 text-[12px] text-[#FF6A00] tabular-nums">
+        <ScheduleIcon className="size-4" />
+        {hhmm(b.start_time)}
+      </span>
+    </div>
+  );
+}
+
+const Total = ({ b, inset }: { b: BookingListItem; inset: boolean }) => (
+  <div className={`flex items-center justify-between border-t border-[#E2E8F0] pt-3 dark:border-white/10 ${inset ? "px-4" : ""}`}>
+    <span className="text-[14px] font-medium text-[#64748B]">Jami summa:</span>
+    <span className="text-[20px] font-bold text-[#0F172A] dark:text-white">{uzs(b.total_amount)}</span>
+  </div>
+);
+
+/** Barcha / Yakunlandi (Figma 3188:8496, 3317:12935) */
+function SummaryCard({ b, withTable }: { b: BookingListItem; withTable: boolean }) {
+  const c = BOOKING_CHIP[b.status] ?? BOOKING_CHIP.pending;
+  return (
+    <article className={`flex flex-col gap-3 rounded-2xl border border-[#F4F7FA] bg-[#F9FBFD] pb-4 dark:border-white/5 dark:bg-white/5 ${withTable ? "" : "pt-4"}`}>
+      {withTable && <TableHead b={b} />}
+      <div className="flex items-start justify-between pl-6 pr-4">
+        <div className="flex flex-col gap-1">
+          <span className="text-[18px] leading-7 font-bold text-[#334155] dark:text-white">{b.guests_count} kishilik bron</span>
+          <span className="flex h-6 items-center gap-2 text-[14px] text-[#475569] dark:text-white/70">
+            <ScheduleIcon className="size-4 text-black dark:text-white" />
+            <span className="tabular-nums">{hhmm(b.start_time)}</span>
+            <span className="text-[#94A3B8]">· {b.booking_date.split("-").reverse().join(".")}</span>
+          </span>
+        </div>
+        <span className={`rounded-lg px-2.5 py-1 text-[12px] font-bold ${c.cls}`}>{c.label}</span>
+      </div>
+      <div className="flex h-7 items-center gap-4 pl-6 text-[14px] text-[#64748B]">
+        <span className="flex items-center gap-1.5"><GroupIcon className="size-[18px]" />{b.guests_count} kishi</span>
+        {b.table_number && <span className="flex items-center gap-1.5"><TableIcon className="size-[18px]" />{tableLabel(b)}</span>}
+      </div>
+      <Total b={b} inset />
+    </article>
+  );
+}
+
+/** Kelishi kutilmoqda (Figma 3197:8614) */
+function WaitingCard({
   b,
   onConfirm,
   onReject,
   onCheckIn,
-  onCheckOut,
 }: {
   b: BookingListItem;
   onConfirm: (id: number) => void;
   onReject: (id: number) => void;
   onCheckIn: () => void;
-  onCheckOut: (id: number) => void;
 }) {
   const c = BOOKING_CHIP[b.status] ?? BOOKING_CHIP.pending;
   return (
-    <article className="relative overflow-hidden rounded-2xl border border-[#F4F7FA] bg-[#F9FBFD] dark:border-white/5 dark:bg-white/5">
-      {b.status === "checked_in" && <span className="absolute left-0 top-[73px] h-32 w-1 bg-[#22C55E]" aria-hidden="true" />}
-      <div className="flex items-center justify-between p-4">
-        <div className="flex items-center gap-3">
-          <span className={`grid size-10 place-items-center rounded-full text-[18px] font-bold ${c.circle}`}>{b.table_number ?? "—"}</span>
-          <div className="leading-tight">
-            <p className="text-[16px] font-bold text-[#0F172A] dark:text-white">{b.table_number ? `Stol ${b.table_number}` : b.kind === "hall" ? "Zal" : "Stol"}</p>
-            <p className="text-[12px] text-[#64748B]">Bron #{b.id}</p>
-          </div>
+    <article className="flex flex-col gap-5 rounded-2xl border border-[#F1F5F9] bg-white p-4 dark:border-white/10 dark:bg-white/5">
+      <div className="flex items-start justify-between pl-2">
+        <div className="flex flex-col gap-1">
+          <span className="text-[18px] leading-7 font-bold text-[#0F172A] dark:text-white">Bron #{b.id}</span>
+          <span className="flex h-6 items-center gap-2 text-[14px] text-[#334155] dark:text-white/70">
+            <ScheduleIcon className="size-4 text-[#FF6A00]" />
+            <span className="tabular-nums">{hhmm(b.start_time)}</span>
+            <span className="text-[#94A3B8]">· {b.booking_date.split("-").reverse().join(".")}</span>
+          </span>
         </div>
-        <span className={`rounded px-2 py-1 text-[12px] font-medium ${c.cls}`}>{c.label}</span>
+        <span className={`rounded-lg px-2.5 py-1 text-[12px] font-bold ${c.cls}`}>{c.label}</span>
       </div>
-
-      <div className="flex flex-col gap-1 px-4 pl-6">
-        <p className="text-[20px] font-bold text-[#1E293B] dark:text-white">{b.guests_count} kishilik bron</p>
-        <p className="flex items-center gap-2 text-[14px] text-[#475569] dark:text-white/70">
-          <ScheduleIcon className="size-4 text-black dark:text-white" />
-          <span className="tabular-nums">{hhmm(b.start_time)}</span>
-          <span className="text-[#94A3B8]">· {b.booking_date.split("-").reverse().join(".")}</span>
-        </p>
+      <div className="flex gap-4">
+        <span className="flex h-10 items-center gap-1.5 rounded-lg bg-[#F8FAFC] px-3 text-[14px] text-[#475569] dark:bg-white/5 dark:text-white/70">
+          <GroupIcon className="size-[18px] text-[#94A3B8]" />{b.guests_count} kishi
+        </span>
+        {b.table_number && (
+          <span className="flex h-10 items-center gap-1.5 rounded-lg bg-[#F8FAFC] px-3 text-[14px] text-[#475569] dark:bg-white/5 dark:text-white/70">
+            <TableIcon className="size-[18px] text-[#94A3B8]" />{tableLabel(b)}
+          </span>
+        )}
       </div>
-      <div className="mt-3 flex items-center gap-4 px-4 pl-6 text-[14px] text-[#64748B]">
-        <span className="flex items-center gap-1.5"><GroupIcon className="size-[18px]" />{b.guests_count} kishi</span>
-        {b.table_number && <span className="flex items-center gap-1.5"><TableIcon className="size-[18px]" />Stol {String(b.table_number).padStart(2, "0")}</span>}
+      <div className="flex gap-3">
+        {b.status === "pending" ? (
+          <button type="button" onClick={() => onConfirm(b.id)} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#FF6A00] text-[14px] text-white active:scale-[0.98]">
+            Tasdiqlash <CheckIcon className="size-[18px]" />
+          </button>
+        ) : (
+          <button type="button" onClick={onCheckIn} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#FF6A00] text-[14px] text-white active:scale-[0.98]">
+            Keldi <CheckCircleIcon className="size-[18px]" />
+          </button>
+        )}
+        {b.status === "pending" && (
+          <button type="button" onClick={() => onReject(b.id)} className="h-12 flex-1 rounded-xl border border-[#E2E8F0] bg-white text-[14px] font-medium text-[#475569] active:scale-[0.98] dark:bg-white/5 dark:text-white/80">
+            Bekor qilish
+          </button>
+        )}
       </div>
-
-      <div className="mt-3 flex items-center justify-between border-t border-[#E2E8F0] px-4 pt-3 pb-4 dark:border-white/10">
-        <span className="text-[14px] font-medium text-[#64748B]">Jami summa:</span>
-        <span className="text-[20px] font-bold text-[#0F172A] dark:text-white">{uzs(b.total_amount)}</span>
-      </div>
-
-      {(b.status === "pending" || b.status === "confirmed" || b.status === "checked_in") && (
-        <div className="flex gap-2.5 px-4 pb-4">
-          {b.status === "pending" && (
-            <>
-              <button type="button" onClick={() => onReject(b.id)} className="h-11 flex-1 rounded-lg border border-[#FF6A00] bg-white text-[15px] text-[#FF6A00] active:scale-[0.98]">
-                Rad etish
-              </button>
-              <button type="button" onClick={() => onConfirm(b.id)} className="h-11 flex-1 rounded-lg bg-[#FF6A00] text-[15px] text-white active:scale-[0.98]">
-                Tasdiqlash
-              </button>
-            </>
-          )}
-          {b.status === "confirmed" && (
-            <button type="button" onClick={onCheckIn} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-[#FF6A00] bg-white text-[15px] text-[#FF6A00] active:scale-[0.98]">
-              <QrCode className="size-4" /> QR orqali kiritish
-            </button>
-          )}
-          {b.status === "checked_in" && (
-            <button type="button" onClick={() => onCheckOut(b.id)} className="h-11 flex-1 rounded-lg bg-[#FF6A00] text-[15px] text-white active:scale-[0.98]">
-              Tashrifni yakunlash
-            </button>
-          )}
-        </div>
-      )}
     </article>
+  );
+}
+
+/** Buyurtma jarayonda (Figma 3317:13240) */
+function InProgressCard({ b, onCheckOut }: { b: BookingListItem; onCheckOut: (id: number) => void }) {
+  return (
+    <article className="overflow-hidden rounded-xl border border-[#F1F5F9] bg-white dark:border-white/10 dark:bg-white/5">
+      <TableHead b={b} border />
+      <div className="flex flex-col gap-4 p-4">
+        <p className="flex items-center gap-4 text-[14px] text-[#334155] dark:text-white/70">
+          <span className="flex items-center gap-1.5"><GroupIcon className="size-[18px] text-[#94A3B8]" />{b.guests_count} kishi</span>
+          <span className="text-[#94A3B8]">{b.booking_date.split("-").reverse().join(".")}</span>
+        </p>
+        <Total b={b} inset={false} />
+        <button type="button" onClick={() => onCheckOut(b.id)} className="flex h-12 items-center justify-center gap-2 rounded-lg bg-[#FF6A00] text-[14px] text-white active:scale-[0.98]">
+          Yakunlash <CheckIcon className="size-[18px]" />
+        </button>
+      </div>
+    </article>
+  );
+}
+
+/** Sana tanlash (Figma 3223:9156): qoraytirilgan fon, oq kalendar, pastda "Izlash" */
+const MON_SHORT = ["Yan", "Fev", "Mar", "Apr", "May", "Iyun", "Iyul", "Avg", "Sen", "Okt", "Noy", "Dek"];
+const WD_SHORT = ["YAK", "DU", "SE", "CHO", "PAY", "JU", "SHA"];
+function DatePickerSheet({ initial, onClose, onPick }: { initial: string; onClose: () => void; onPick: (iso: string) => void }) {
+  const [y0, m0] = initial.split("-").map(Number);
+  const [view, setView] = useState({ y: y0, m: m0 - 1 });
+  const [sel, setSel] = useState(initial);
+  const first = new Date(view.y, view.m, 1);
+  const start = new Date(view.y, view.m, 1 - first.getDay());
+  const cells = Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+  const rows = cells[35].getMonth() === view.m ? 6 : 5;
+  const today = isoDay(new Date());
+  const shift = (k: number) => setView((v) => ({ y: new Date(v.y, v.m + k, 1).getFullYear(), m: new Date(v.y, v.m + k, 1).getMonth() }));
+  return createPortal(
+    <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-black/60 px-[10px] animate-fade-in" onClick={onClose}>
+      <div role="dialog" aria-label="Sana tanlash" className="w-full max-w-[373px] rounded-[17px] bg-white p-[14px] shadow-xl dark:bg-[#2C2C2E]" onClick={(e) => e.stopPropagation()}>
+        <div className="flex h-[51px] items-center justify-between">
+          <span className="text-[18px] font-medium text-[#FF6A00]">{MON_SHORT[view.m]} {view.y}</span>
+          <span className="flex gap-2 text-[#FF6A00]">
+            <button type="button" aria-label="Oldingi oy" onClick={() => shift(-1)} className="grid size-[35px] place-items-center"><ChevronLeftIcon className="size-6" /></button>
+            <button type="button" aria-label="Keyingi oy" onClick={() => shift(1)} className="grid size-[35px] place-items-center"><ChevronRightIcon className="size-6" /></button>
+          </span>
+        </div>
+        <div className="grid grid-cols-7 text-center text-[13px] font-medium text-[#C6C6C6]">
+          {WD_SHORT.map((w) => <span key={w}>{w}</span>)}
+        </div>
+        <div className="mt-1 grid grid-cols-7 gap-y-[9px] py-[9px]">
+          {cells.slice(0, rows * 7).map((d) => {
+            const iso = isoDay(d);
+            const out = d.getMonth() !== view.m;
+            const on = iso === sel;
+            return (
+              <button
+                key={iso}
+                type="button"
+                onClick={() => setSel(iso)}
+                className={`mx-auto grid size-[37px] place-items-center rounded-full text-[18px] tabular-nums ${
+                  on ? "bg-[#FF6A00] font-medium text-white" : out ? "text-[#919191]" : iso === today ? "font-semibold text-[#FF6A00]" : "text-black dark:text-white"
+                }`}
+              >
+                {d.getDate()}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <button type="button" onClick={(e) => { e.stopPropagation(); onPick(sel); }} className="mt-6 h-14 w-full max-w-[357px] rounded-[20px] bg-[#E85102] text-[24px] font-semibold text-[#FCFCFD] active:scale-[0.98]">
+        Izlash
+      </button>
+    </div>,
+    document.body
   );
 }
