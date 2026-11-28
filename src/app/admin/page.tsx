@@ -10,15 +10,14 @@ import { HomeTab } from "@/components/partner/home-tab";
 import { MenuTab } from "@/components/partner/menu-tab";
 import { SettingsTab, type VenueSettings } from "@/components/partner/settings-tab";
 import { StaffTab } from "@/components/partner/staff-tab";
+import { BranchesScreen } from "@/components/partner/branches-screen";
 import { MenuItemWizard, type WizardResult } from "@/components/partner/menu-item-wizard";
 import {
   Trash2,
   Plus,
-  MapPin,
   Users,
   Check,
   X,
-  Building2,
   QrCode,
   CheckCircle2,
   Loader2,
@@ -101,6 +100,8 @@ export default function AdminPage() {
   const [venueSettings, setVenueSettings] = useState<VenueSettings | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [showVenueDropdown, setShowVenueDropdown] = useState(false);
+  // Asosiy ichidagi ekranlar (Figma): "Kutilayotgan mijozlar" 3150:10417, "Filiallar" 3148:8941
+  const [homeView, setHomeView] = useState<"main" | "queue" | "branches">("main");
 
   // API Data
   const [analytics, setAnalytics] = useState<DashboardRead | null>(null);
@@ -136,7 +137,9 @@ export default function AdminPage() {
   const [newVenueName, setNewVenueName] = useState("");
   const [newVenueType, setNewVenueType] = useState<"restoran" | "toyxona">("restoran");
   const [newVenuePhone, setNewVenuePhone] = useState("");
-  const [newVenueSeats, setNewVenueSeats] = useState("100");
+  const [newVenueSeats, setNewVenueSeats] = useState("");
+  const [newVenueOpens, setNewVenueOpens] = useState("09:00");
+  const [newVenueCloses, setNewVenueCloses] = useState("23:00");
   const [newVenueStreet, setNewVenueStreet] = useState("");
   const [newVenueHouse, setNewVenueHouse] = useState("");
   const [newVenueRegionId, setNewVenueRegionId] = useState<number | null>(null);
@@ -390,6 +393,22 @@ export default function AdminPage() {
     loadVenueData();
   }, [loadVenueData]);
 
+  useEffect(() => {
+    if (activeTab !== "home") setHomeView("main");
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (homeView !== "queue" || !activeVenueId) return;
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    setLoadingData(true);
+    orderService
+      .getVenueBookings(activeVenueId, today)
+      .then(setBookings)
+      .catch(() => showToast("Bronlarni yuklab bo'lmadi"))
+      .finally(() => setLoadingData(false));
+  }, [homeView, activeVenueId]);
+
   const handleLogout = async () => {
     try {
       await logout();
@@ -488,12 +507,14 @@ export default function AdminPage() {
   const handleAddVenue = async (e: React.FormEvent) => {
     e.preventDefault();
     const name = newVenueName.trim();
-    const phone = newVenuePhone.trim();
+    const digitsPhone = newVenuePhone.replace(/\D/g, "").replace(/^998/, "");
+    const phone = digitsPhone ? `+998${digitsPhone}` : "";
     if (!name) return showToast("Filial nomini kiriting");
     if (!newVenueDistrictId) return showToast("Viloyat va tumanni tanlang");
     if (!newVenueStreet.trim() || !newVenueHouse.trim()) return showToast("Ko'cha va uy raqamini kiriting");
     if (!newVenueCoords) return showToast("Joylashuvni aniqlang");
-    if (!phone) return showToast("Telefon raqamini kiriting");
+    if (digitsPhone.length !== 9) return showToast("Telefon raqamini to'liq kiriting");
+    if (!newVenueOpens || !newVenueCloses) return showToast("Ish vaqtini kiriting");
 
     const branch = {
       district_id: newVenueDistrictId,
@@ -528,6 +549,13 @@ export default function AdminPage() {
         setMyGroupId(groupRes.group.id);
         createdVenue = groupRes.branches[0];
       }
+
+      // Ish vaqti (Figma: Boshlanish — Tugash) — har kuni bir xil
+      await partnerService
+        .updateWorkingHours(createdVenue.id, {
+          days: Array.from({ length: 7 }, (_, weekday) => ({ weekday, opens_at: `${newVenueOpens}:00`, closes_at: `${newVenueCloses}:00`, is_closed: false })),
+        })
+        .catch(() => showToast("Filial qo'shildi, lekin ish vaqtini saqlab bo'lmadi — Sozlamalardan kiriting"));
 
       setVenuesList((prev) => [createdVenue, ...prev]);
       setActiveVenueId(createdVenue.id);
@@ -817,7 +845,7 @@ export default function AdminPage() {
       )}
 
       {/* Yuqori panel — Figma (hamkor): avatar, muassasa nomi, qo'ng'iroqcha */}
-      {(activeTab === "home" || activeTab === "bookings") && (
+      {((activeTab === "home" && homeView === "main") || activeTab === "bookings") && (
         <PanelTopBar
           name={partnerName}
           hasNotice={pendingCount > 0}
@@ -869,7 +897,40 @@ export default function AdminPage() {
       )}
 
       {/* TAB 1: ASOSIY — Figma (hamkor) "Homepage" 3122:9801 */}
-      {activeTab === "home" && (
+      {activeTab === "home" && homeView === "queue" && (
+        <OrdersTab
+          mode="queue"
+          onBack={() => setHomeView("main")}
+          bookings={bookings}
+          tableBoard={tableBoard}
+          zones={zones}
+          loading={loadingData}
+          onConfirm={(id) => handleBookingAction(id, "confirmed")}
+          onReject={(id) => handleBookingAction(id, "rejected")}
+          onCheckIn={() => setShowCheckInModal(true)}
+          onCheckOut={(id) => handleCheckOut(id)}
+          onGenerateTables={handleGenerateTables}
+        />
+      )}
+
+      {activeTab === "home" && homeView === "branches" && (
+        <BranchesScreen
+          branches={venuesList.map((v) => ({ id: v.id, name: v.name, street: v.street, house_number: v.house_number, venue_type: v.venue_type }))}
+          activeId={activeVenueId}
+          onBack={() => setHomeView("main")}
+          onAdd={() => setShowAddVenueModal(true)}
+          onManage={(id) => {
+            if (id !== activeVenueId) {
+              const v = venuesList.find((x) => x.id === id);
+              setActiveVenueId(id);
+              if (v) setPartnerName(v.name);
+            }
+            setHomeView("main");
+          }}
+        />
+      )}
+
+      {activeTab === "home" && homeView === "main" && (
         <HomeTab
           hours={venueHours}
           isOpen={analytics?.is_open_now ?? null}
@@ -879,8 +940,8 @@ export default function AdminPage() {
           bookingsDelta={analytics?.comparison?.bookings_delta_percent}
           branchesTotal={analytics?.branches_total ?? venuesList.length}
           staffTotal={analytics?.staff_total ?? staff.length}
-          onQueue={() => setActiveTab("bookings")}
-          onBranches={() => setShowVenueDropdown(true)}
+          onQueue={() => setHomeView("queue")}
+          onBranches={() => setHomeView("branches")}
           onStaff={() => setActiveTab("staff")}
         />
       )}
@@ -1322,182 +1383,145 @@ export default function AdminPage() {
       )}
 
       {/* Add Venue Modal */}
+      {/* Yangi filial qo'shish — Figma 3149:9390 (to'liq ekran) */}
       {showAddVenueModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center animate-fade-in p-4">
-          <div className="absolute inset-0" onClick={() => setShowAddVenueModal(false)} />
-          <div
-            className={`w-full max-w-md rounded-[32px] p-6 flex flex-col gap-4 z-10 border relative text-left shadow-2xl ${
-              isDark ? "bg-[#2C2C2E] border-white/10" : "bg-white border-zinc-200"
-            }`}
-          >
-            <div className="flex justify-between items-center">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-primary/10 text-primary">
-                  <Building2 className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-black text-base">Yangi Filial Qo'shish</h3>
-                  <p className="text-[11px] text-zinc-400 font-bold">Hamkorlik tarmog'ingiz</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowAddVenueModal(false)}
-                className="p-2 rounded-full bg-white/5 hover:bg-white/10 text-zinc-400 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+        <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col bg-white text-left animate-fade-in dark:bg-[#1E1E1E]">
+          <header className="relative flex h-[75px] shrink-0 items-center justify-center border-b border-[#E5E7EB] px-4 pt-[env(safe-area-inset-top)] box-content dark:border-white/10">
+            <button type="button" onClick={() => setShowAddVenueModal(false)} aria-label="Orqaga" className="absolute left-4 grid h-[51px] w-10 place-items-center text-[#FF6A00]">
+              <svg viewBox="0 0 24 24" className="size-6" fill="currentColor" aria-hidden="true"><path d="M17.77 3.77L16 2 6 12l10 10 1.77-1.77L9.54 12z" /></svg>
+            </button>
+            <h3 className="text-[16px] font-bold text-[#111827] dark:text-white">Yangi filial qo‘shish</h3>
+          </header>
 
-            <form onSubmit={handleAddVenue} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-xs font-bold opacity-60">Filial nomi</label>
-                <input
-                  type="text"
-                  required
-                  value={newVenueName}
-                  onChange={(e) => setNewVenueName(e.target.value)}
-                  placeholder="Masalan: Rayhon Chilonzor filiali"
-                  className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
-                    isDark ? "border-white/10 bg-[#1E1E1E]" : "border-zinc-200 bg-zinc-50"
-                  }`}
-                />
-              </div>
+          <form onSubmit={handleAddVenue} className="flex flex-1 flex-col gap-6 overflow-y-auto px-5 pt-4 pb-8 [&>*]:shrink-0">
+            {(() => {
+              const label = "text-[14px] font-medium text-[#374151] dark:text-white/80";
+              const inp = "h-[52px] w-full rounded-[12px] border border-[#C6C6C6] bg-white px-4 text-[16px] text-[#111827] outline-none placeholder:text-[#888B93] focus:border-[#FF6A00] dark:border-white/15 dark:bg-white/5 dark:text-white";
+              return (
+                <>
+                  <label className="flex flex-col gap-1.5">
+                    <span className={label}>Filial nomi</span>
+                    <input required value={newVenueName} onChange={(e) => setNewVenueName(e.target.value)} placeholder="Masalan: Tashkent City filiali" className={inp} />
+                  </label>
 
-              <div className="space-y-1">
-                <label className="text-xs font-bold opacity-60">Muassasa turi</label>
-                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex flex-col gap-1.5">
+                    <span className={label}>Faoliyat turi</span>
+                    <div className="flex gap-3">
+                      {([["restoran", "Restoran"], ["toyxona", "To‘yxona"]] as const).map(([id, l]) => (
+                        <button key={id} type="button" onClick={() => setNewVenueType(id)} className={`h-[42px] flex-1 rounded-[20px] text-[16px] font-medium ${newVenueType === id ? "bg-[#E85102] text-white" : "border border-[#D0D5DD] bg-white text-[#2C2C2C] dark:bg-white/5 dark:text-white"}`}>
+                          {l}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="flex flex-col gap-1.5">
+                      <span className={label}>Viloyat</span>
+                      <select
+                        required
+                        value={newVenueRegionId ?? ""}
+                        onChange={(e) => {
+                          setNewVenueRegionId(Number(e.target.value) || null);
+                          setNewVenueDistrictId(null);
+                          setVenueDistricts([]);
+                        }}
+                        className={inp}
+                      >
+                        <option value="">Tanlang</option>
+                        {venueRegions.map((r) => (
+                          <option key={r.id} value={r.id}>{r.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                      <span className={label}>Tuman</span>
+                      <select required disabled={!newVenueRegionId} value={newVenueDistrictId ?? ""} onChange={(e) => setNewVenueDistrictId(Number(e.target.value) || null)} className={`${inp} disabled:opacity-50`}>
+                        <option value="">Tanlang</option>
+                        {venueDistricts.map((d) => (
+                          <option key={d.id} value={d.id}>{d.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className={label}>Manzil</span>
+                    <div className="grid grid-cols-[1fr_88px] gap-3">
+                      <span className="relative">
+                        <svg viewBox="0 0 24 24" className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-[#9CA3AF]" fill="currentColor" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z" /></svg>
+                        <input required value={newVenueStreet} onChange={(e) => setNewVenueStreet(e.target.value)} placeholder="Ko‘cha" className={`${inp} pl-11`} />
+                      </span>
+                      <input required value={newVenueHouse} onChange={(e) => setNewVenueHouse(e.target.value)} placeholder="Uy" aria-label="Uy raqami" className={inp} />
+                    </div>
+                  </div>
+
+                  {/* Xarita o'rniga: joylashuvni aniqlash (Figma'dagi my_location tugmasi) */}
                   <button
                     type="button"
-                    onClick={() => setNewVenueType("restoran")}
-                    className={`py-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                      newVenueType === "restoran"
-                        ? "bg-primary text-white border-primary"
-                        : "border-white/10 text-zinc-400"
-                    }`}
+                    onClick={detectVenueLocation}
+                    disabled={locatingVenue}
+                    className={`relative flex h-[144px] flex-col items-center justify-center gap-2 overflow-hidden rounded-[12px] border text-center ${newVenueCoords ? "border-[#22C55E] bg-[#F0FDF4]" : "border-[#E5E7EB] bg-[#F8F7F5] dark:border-white/10 dark:bg-white/5"}`}
                   >
-                    Restoran / Kafe
+                    {locatingVenue ? (
+                      <Loader2 className="size-9 animate-spin text-[#FF6A00]" />
+                    ) : (
+                      <svg viewBox="0 0 24 24" className={`size-9 ${newVenueCoords ? "text-[#22C55E]" : "text-[#FF6A00]"}`} fill="currentColor" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z" /></svg>
+                    )}
+                    <span className="rounded-md bg-white px-2 py-1 text-[12px] font-medium text-[#111827] shadow-sm">
+                      {newVenueCoords ? `Joylashuv aniqlandi (${newVenueCoords.lat.toFixed(4)}, ${newVenueCoords.lng.toFixed(4)})` : "Joylashuvni aniqlash — filialda turib bosing"}
+                    </span>
                   </button>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className={label}>Ish vaqti</span>
+                    <div className="flex items-start gap-3">
+                      <label className="flex flex-1 flex-col gap-1">
+                        <input type="time" required value={newVenueOpens} onChange={(e) => setNewVenueOpens(e.target.value)} className={inp} />
+                        <span className="text-[12px] text-[#6B7280]">Boshlanish</span>
+                      </label>
+                      <span className="flex h-[52px] items-center text-[16px] text-[#9CA3AF]">-</span>
+                      <label className="flex flex-1 flex-col gap-1">
+                        <input type="time" required value={newVenueCloses} onChange={(e) => setNewVenueCloses(e.target.value)} className={inp} />
+                        <span className="text-[12px] text-[#6B7280]">Tugash</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <label className="flex flex-col gap-1.5">
+                    <span className={label}>Telefon</span>
+                    <span className="flex h-[52px] items-center rounded-[12px] border border-[#C6C6C6] bg-white focus-within:border-[#FF6A00] dark:border-white/15 dark:bg-white/5">
+                      <span className="flex items-center gap-2 pr-2 pl-4 text-[14px] font-medium text-[#6B7280]">+998<i className="h-4 w-px bg-[#D1D5DB]" /></span>
+                      <input
+                        type="tel"
+                        required
+                        inputMode="numeric"
+                        value={newVenuePhone}
+                        onChange={(e) => setNewVenuePhone(e.target.value.replace(/[^\d ]/g, "").slice(0, 12))}
+                        placeholder="90 123 45 67"
+                        className="h-full min-w-0 flex-1 bg-transparent pr-4 text-[16px] text-[#111827] outline-none placeholder:text-[#888B93] dark:text-white"
+                      />
+                    </span>
+                  </label>
+
+                  <label className="flex flex-col gap-1.5">
+                    <span className={label}>Umumiy joylar soni (ixtiyoriy)</span>
+                    <input inputMode="numeric" value={newVenueSeats} onChange={(e) => setNewVenueSeats(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="Masalan: 120" className={inp} />
+                  </label>
+
                   <button
-                    type="button"
-                    onClick={() => setNewVenueType("toyxona")}
-                    className={`py-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                      newVenueType === "toyxona"
-                        ? "bg-primary text-white border-primary"
-                        : "border-white/10 text-zinc-400"
-                    }`}
+                    type="submit"
+                    disabled={isAddingVenue}
+                    className="mt-2 flex h-14 shrink-0 items-center justify-center gap-2 rounded-[64px] bg-[#FF6A00] text-[18px] font-bold text-white disabled:opacity-60 active:scale-[0.99]"
                   >
-                    To'yxona / Zal
+                    {isAddingVenue && <Loader2 className="size-5 animate-spin" />}
+                    Filialni qo‘shish
                   </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold opacity-60">Viloyat</label>
-                  <select
-                    required
-                    value={newVenueRegionId ?? ""}
-                    onChange={(e) => {
-                      setNewVenueRegionId(Number(e.target.value) || null);
-                      setNewVenueDistrictId(null);
-                      setVenueDistricts([]);
-                    }}
-                    className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
-                    isDark ? "border-white/10 bg-[#1E1E1E]" : "border-zinc-200 bg-zinc-50"
-                  }`}
-                  >
-                    <option value="">Tanlang</option>
-                    {venueRegions.map((r) => (
-                      <option key={r.id} value={r.id}>{r.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold opacity-60">Tuman</label>
-                  <select
-                    required
-                    disabled={!newVenueRegionId}
-                    value={newVenueDistrictId ?? ""}
-                    onChange={(e) => setNewVenueDistrictId(Number(e.target.value) || null)}
-                    className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
-                    isDark ? "border-white/10 bg-[#1E1E1E]" : "border-zinc-200 bg-zinc-50"
-                  }`}
-                  >
-                    <option value="">Tanlang</option>
-                    {venueDistricts.map((d) => (
-                      <option key={d.id} value={d.id}>{d.name}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-[1fr_96px] gap-2">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold opacity-60">Ko&apos;cha</label>
-                  <input type="text" required value={newVenueStreet} onChange={(e) => setNewVenueStreet(e.target.value)} placeholder="Ko'cha nomi"
-                    className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
-                    isDark ? "border-white/10 bg-[#1E1E1E]" : "border-zinc-200 bg-zinc-50"
-                  }`} />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold opacity-60">Uy</label>
-                  <input type="text" required value={newVenueHouse} onChange={(e) => setNewVenueHouse(e.target.value)} placeholder="12A"
-                    className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
-                    isDark ? "border-white/10 bg-[#1E1E1E]" : "border-zinc-200 bg-zinc-50"
-                  }`} />
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={detectVenueLocation}
-                disabled={locatingVenue}
-                className={`w-full px-4 py-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 ${
-                  newVenueCoords ? "border-emerald-500/40 text-emerald-600" : isDark ? "border-white/10" : "border-zinc-200"
-                }`}
-              >
-                {locatingVenue ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
-                {newVenueCoords
-                  ? `Joylashuv aniqlandi (${newVenueCoords.lat.toFixed(4)}, ${newVenueCoords.lng.toFixed(4)})`
-                  : "Joylashuvni aniqlash (filialda turib bosing)"}
-              </button>
-
-              <div className="space-y-1">
-                <label className="text-xs font-bold opacity-60">Telefon raqam</label>
-                <input
-                  type="tel"
-                  required
-                  value={newVenuePhone}
-                  onChange={(e) => setNewVenuePhone(e.target.value)}
-                  placeholder="+998 90 123 45 67"
-                  className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
-                    isDark ? "border-white/10 bg-[#1E1E1E]" : "border-zinc-200 bg-zinc-50"
-                  }`}
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-bold opacity-60">Umumiy o'rinlar soni (sig'im)</label>
-                <input
-                  type="number"
-                  value={newVenueSeats}
-                  onChange={(e) => setNewVenueSeats(e.target.value)}
-                  placeholder="100"
-                  className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
-                    isDark ? "border-white/10 bg-[#1E1E1E]" : "border-zinc-200 bg-zinc-50"
-                  }`}
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={isAddingVenue}
-                className="w-full py-4 bg-[#FF5A00] text-white font-extrabold text-xs tracking-wider rounded-2xl shadow-lg mt-2 cursor-pointer transition-all active:scale-[0.98] disabled:opacity-60"
-              >
-                {isAddingVenue ? "Saqlanmoqda..." : "Filialni ro'yxatdan o'tkazish"}
-              </button>
-            </form>
-          </div>
+                  <p className="text-center text-[12px] text-[#6B7280]">Filial moderatsiyadan so‘ng katalogda ko‘rinadi.</p>
+                </>
+              );
+            })()}
+          </form>
         </div>
       )}
     </div>

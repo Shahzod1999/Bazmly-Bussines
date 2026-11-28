@@ -6,9 +6,9 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2 } from "lucide-react";
 import type { BookingListItem, TableBoardRow, VenueZoneRead } from "@/lib/api";
-import { CheckCircleIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, FilterListIcon, GroupIcon, PaymentsIcon, PersonIcon, ScheduleIcon, TableIcon } from "./icons";
+import { BackIosIcon, CheckCircleIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, FilterListIcon, GroupIcon, PaymentsIcon, PersonIcon, ScheduleIcon, TableIcon } from "./icons";
 
-type Tab = "stollar" | "barcha" | "kutilmoqda" | "jarayonda" | "yakunlandi";
+type Tab = "stollar" | "barcha" | "kutilmoqda" | "jarayonda" | "yakunlandi" | "keldi" | "bekor";
 type Day = "bugun" | "ertaga" | "barchasi" | { date: string };
 
 const MONTHS = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentyabr", "Oktyabr", "Noyabr", "Dekabr"];
@@ -25,7 +25,12 @@ const BOOKING_CHIP: Record<string, { label: string; cls: string }> = {
   confirmed: { label: "Kutilmoqda", cls: "border border-[#FFEDD5] bg-[#FFF7ED] text-[#FF6A00]" },
   checked_in: { label: "Jarayonda", cls: "bg-[#FFF0E5] text-[#FF6A00]" },
   completed: { label: "Yakunlandi", cls: "bg-[#EFF6FF] text-[#3B82F6]" },
+  cancelled: { label: "Bekor qilindi", cls: "bg-[#FEE2E2] text-[#EF4444]" },
+  rejected: { label: "Rad etildi", cls: "bg-[#FEE2E2] text-[#EF4444]" },
+  no_show: { label: "Kelmadi", cls: "bg-[#F3F4F6] text-[#6B7280]" },
 };
+/** "Kutilayotgan mijozlar" (Figma 3150:10417): kelgan mijoz — yashil "Keldi" */
+const KELDI_CHIP = { label: "Keldi", cls: "bg-[#22C55E] text-white" };
 
 const chip = (on: boolean, blue = false) =>
   `flex h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-5 text-[14px] font-medium transition-colors ${
@@ -45,6 +50,8 @@ export function OrdersTab({
   onCheckIn,
   onCheckOut,
   onGenerateTables,
+  mode = "orders",
+  onBack,
 }: {
   bookings: BookingListItem[];
   tableBoard: TableBoardRow[];
@@ -55,8 +62,12 @@ export function OrdersTab({
   onCheckIn: () => void;
   onCheckOut: (id: number) => void;
   onGenerateTables: () => void;
+  /** "queue" — Asosiy'dagi "Hozirgi navbat"dan ochiladigan "Kutilayotgan mijozlar" (Figma 3150:10417) */
+  mode?: "orders" | "queue";
+  onBack?: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>("stollar");
+  const queue = mode === "queue";
+  const [tab, setTab] = useState<Tab>(queue ? "kutilmoqda" : "stollar");
   const [day, setDay] = useState<Day>("bugun");
   const now = useMemo(() => new Date(), []);
   const today = isoDay(now);
@@ -66,26 +77,45 @@ export function OrdersTab({
   const [pickerOpen, setPickerOpen] = useState(false);
   const dayIso = day === "barchasi" ? null : day === "bugun" ? today : day === "ertaga" ? tomorrow : day.date;
   const ofDay = live.filter((b) => (dayIso ? b.booking_date === dayIso : true));
+  const allOfDay = bookings.filter((b) => (dayIso ? b.booking_date === dayIso : true));
   const lists: Record<Exclude<Tab, "stollar">, BookingListItem[]> = {
-    barcha: ofDay,
+    barcha: queue ? allOfDay : ofDay,
+    keldi: ofDay.filter((b) => b.status === "checked_in"),
+    bekor: allOfDay.filter((b) => b.status === "cancelled" || b.status === "rejected" || b.status === "no_show"),
     kutilmoqda: ofDay.filter((b) => b.status === "pending" || b.status === "confirmed"),
     jarayonda: ofDay.filter((b) => b.status === "checked_in"),
     yakunlandi: ofDay.filter((b) => b.status === "completed"),
   };
-  const TABS: { id: Tab; label: string; n?: number; blue?: boolean }[] = [
+  const QUEUE_TABS: { id: Tab; label: string; n?: number; blue?: boolean }[] = [
+    { id: "barcha", label: "Hammasi" },
+    { id: "kutilmoqda", label: "Kutilmoqda", n: lists.kutilmoqda.length },
+    { id: "keldi", label: "Keldi" },
+    { id: "bekor", label: "Bekor qilindi" },
+  ];
+  const ORDER_TABS: { id: Tab; label: string; n?: number; blue?: boolean }[] = [
     { id: "stollar", label: "Stollar" },
     { id: "barcha", label: "Barcha Buyurtmalar", n: lists.barcha.length },
     { id: "kutilmoqda", label: "Kelishi kutilmoqda", n: lists.kutilmoqda.length },
     { id: "jarayonda", label: "Buyurtma Jarayonda", n: lists.jarayonda.length },
     { id: "yakunlandi", label: "Yakunlandi", n: lists.yakunlandi.length, blue: true },
   ];
+  const TABS = queue ? QUEUE_TABS : ORDER_TABS;
 
   return (
     <div className="flex flex-col pb-[calc(110px+env(safe-area-inset-bottom))] font-sans text-left animate-fade-in">
       {/* Sarlavha (Figma "header": p8/20, oraliq 16) */}
       <div className="flex flex-col gap-4 px-5 pt-[22px]">
         <div className="flex h-[49px] items-center justify-between">
-          <h1 className="text-[20px] font-bold text-[#0F172A] dark:text-white">Buyurtmalar</h1>
+          {queue ? (
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={onBack} aria-label="Orqaga" className="-ml-2 grid h-[49px] w-10 place-items-center text-[#FF6A00]">
+                <BackIosIcon className="size-6" />
+              </button>
+              <h1 className="text-[18px] font-bold text-[#0F172A] dark:text-white">Kutilayotgan mijozlar</h1>
+            </div>
+          ) : (
+            <h1 className="text-[20px] font-bold text-[#0F172A] dark:text-white">Buyurtmalar</h1>
+          )}
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
@@ -142,7 +172,13 @@ export function OrdersTab({
           ) : (
             <>
               {lists[tab].map((b) =>
-                tab === "kutilmoqda" ? (
+                queue && b.status === "checked_in" ? (
+                  <SummaryCard key={b.id} b={b} withTable={false} chip={KELDI_CHIP} />
+                ) : queue && (b.status === "pending" || b.status === "confirmed") ? (
+                  <WaitingCard key={b.id} b={b} onConfirm={onConfirm} onReject={onReject} onCheckIn={onCheckIn} />
+                ) : queue ? (
+                  <SummaryCard key={b.id} b={b} withTable={false} />
+                ) : tab === "kutilmoqda" ? (
                   <WaitingCard key={b.id} b={b} onConfirm={onConfirm} onReject={onReject} onCheckIn={onCheckIn} />
                 ) : tab === "jarayonda" ? (
                   <InProgressCard key={b.id} b={b} onCheckOut={onCheckOut} />
@@ -150,7 +186,7 @@ export function OrdersTab({
                   <SummaryCard key={b.id} b={b} withTable={tab === "barcha"} />
                 )
               )}
-              <p className="flex h-8 items-center justify-center text-[14px] text-[#94A3B8]">Barcha buyurtmalar ko‘rsatildi</p>
+              <p className="flex h-8 items-center justify-center text-[14px] text-[#94A3B8]">{queue ? "Barcha mijozlar ko‘rsatildi" : "Barcha buyurtmalar ko‘rsatildi"}</p>
             </>
           )}
         </div>
@@ -283,8 +319,8 @@ const Total = ({ b, inset }: { b: BookingListItem; inset: boolean }) => (
 );
 
 /** Barcha / Yakunlandi (Figma 3188:8496, 3317:12935) */
-function SummaryCard({ b, withTable }: { b: BookingListItem; withTable: boolean }) {
-  const c = BOOKING_CHIP[b.status] ?? BOOKING_CHIP.pending;
+function SummaryCard({ b, withTable, chip }: { b: BookingListItem; withTable: boolean; chip?: { label: string; cls: string } }) {
+  const c = chip ?? BOOKING_CHIP[b.status] ?? BOOKING_CHIP.pending;
   return (
     <article className={`flex flex-col gap-3 rounded-2xl border border-[#F4F7FA] bg-[#F9FBFD] pb-4 dark:border-white/5 dark:bg-white/5 ${withTable ? "" : "pt-4"}`}>
       {withTable && <TableHead b={b} />}
