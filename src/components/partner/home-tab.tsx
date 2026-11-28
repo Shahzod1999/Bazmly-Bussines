@@ -1,0 +1,167 @@
+"use client";
+
+// Figma (hamkor, telefon) "Homepage" 3122:9801 — ish vaqti, hozirgi navbat, haftalik grafik,
+// restoranlar / hodimlar soni, oylik band qilishlar. Faqat backend ma'lumoti (soxta raqamlarsiz).
+import { ChartBadge, ChevronIcon, ProfileUsersIcon, StoreIcon, TimeIcon } from "./icons";
+
+const DAYS = ["Dush", "Sesh", "Chor", "Pay", "Jum", "Shan", "Yak"];
+const MONTHS = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr"];
+
+function Delta({ value, tone }: { value: string | null | undefined; tone: "green" | "white" }) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className={`text-[14px] ${tone === "white" ? "font-semibold text-white" : "font-medium text-black dark:text-white"}`}>
+        {n > 0 ? "+" : ""}
+        {Math.round(n)}%
+      </span>
+      <ChartBadge className="size-5" tone={tone} />
+    </span>
+  );
+}
+
+export function HomeTab({
+  hours,
+  isOpen,
+  queueCount,
+  week,
+  monthBookings,
+  bookingsDelta,
+  branchesTotal,
+  staffTotal,
+  onQueue,
+  onBranches,
+  onStaff,
+}: {
+  /** "10:00 - 22:30" yoki bo'sh */
+  hours: string;
+  isOpen: boolean | null;
+  queueCount: number;
+  week: { weekday: number; bookings_count: number }[];
+  monthBookings: number | null;
+  bookingsDelta: string | null | undefined;
+  branchesTotal: number;
+  staffTotal: number;
+  onQueue: () => void;
+  onBranches: () => void;
+  onStaff: () => void;
+}) {
+  const [opens, closes] = hours ? hours.split(/\s*[-–]\s*/) : ["", ""];
+  const bars = DAYS.map((_, weekday) => Number(week.find((w) => w.weekday === weekday)?.bookings_count ?? 0));
+  const max = Math.max(...bars, 1);
+  const peak = bars.some((b) => b > 0) ? bars.indexOf(Math.max(...bars)) : -1;
+  const month = MONTHS[new Date().getMonth()];
+
+  return (
+    <div className="flex flex-col gap-[26px] px-[18px] pt-[26px] pb-[calc(110px+env(safe-area-inset-bottom))] text-left animate-fade-in">
+      {/* Ish vaqti */}
+      <div className="flex flex-col gap-3.5">
+        <div className="flex items-center gap-3 text-black dark:text-white">
+          <TimeIcon className="size-5" />
+          <span className="text-[16px] font-medium">Ish vaqti:</span>
+        </div>
+        <div className="flex gap-2.5">
+          {opens ? (
+            <>
+              <span className="grid h-10 min-w-[70px] place-items-center rounded-[10px] bg-[#F0F0F0] px-2.5 text-[16px] font-semibold text-black dark:bg-white/10 dark:text-white">{opens.replace(/^0/, "")}</span>
+              <span className="grid h-10 min-w-[70px] place-items-center rounded-[10px] bg-[#F0F0F0] px-2.5 text-[16px] font-semibold text-black dark:bg-white/10 dark:text-white">{closes}</span>
+            </>
+          ) : (
+            <span className="grid h-10 place-items-center rounded-[10px] bg-[#F0F0F0] px-2.5 text-[16px] font-semibold text-[#8D8D8D] dark:bg-white/10">Belgilanmagan</span>
+          )}
+          {isOpen !== null && (
+            <span className={`grid h-10 place-items-center rounded-[10px] px-5 text-[16px] font-semibold ${isOpen ? "bg-[#DCFCE7] text-[#2DCD47]" : "bg-[#FEE2E2] text-[#EF4444]"}`}>
+              {isOpen ? "Ochiq" : "Yopiq"}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        {/* Hozirgi navbat */}
+        <button type="button" onClick={onQueue} className="flex h-[127px] items-center justify-between rounded-[20px] border border-[#FF6A00] bg-[#FF6A00] px-[25px] text-left text-white active:scale-[0.99]">
+          <span className="flex flex-col gap-2.5">
+            <span className="flex items-center gap-2.5 text-[16px] font-medium">
+              Hozirgi navbat <ChevronIcon className="size-[18px]" />
+            </span>
+            <span className="flex flex-col gap-1">
+              <span className="text-[28px] leading-none font-semibold">{queueCount} ta</span>
+              <span className="text-[14px]">mijoz band qilgan</span>
+            </span>
+          </span>
+        </button>
+
+        {/* 1 haftalik band qilishlar */}
+        <div className="rounded-[20px] bg-[#F8EBE2] dark:bg-[#2C2520]">
+          <div className="flex items-start justify-between p-[25px] pb-0">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[16px] font-medium text-black dark:text-white">1 haftalik band qilishlar</span>
+              <span className="text-[28px] leading-[35px] text-black dark:text-white">
+                {peak >= 0 ? (
+                  <>
+                    {DAYS[peak]}/<span className="font-semibold">{bars[peak]} ta</span>
+                  </>
+                ) : (
+                  <span className="font-semibold">0 ta</span>
+                )}
+              </span>
+            </div>
+          </div>
+          <div className="p-2.5 pt-[30px]">
+            <div className="flex h-[131px] items-end justify-between gap-2.5">
+              {bars.map((count, i) => (
+                <div
+                  key={i}
+                  style={{ height: `${Math.max(30, Math.round((count / max) * 131))}px` }}
+                  className={`flex flex-1 justify-center rounded-lg p-1.5 text-[12px] ${i === peak ? "bg-[#FF6A00] font-semibold text-white" : "bg-white font-medium text-black dark:bg-white/10 dark:text-white"}`}
+                >
+                  {count}
+                </div>
+              ))}
+            </div>
+            <div className="mt-0.5 flex justify-between gap-2.5">
+              {DAYS.map((d) => (
+                <span key={d} className="flex-1 text-center text-[12px] leading-[22px] font-medium text-black dark:text-white">{d}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Restoranlar va hodimlar soni */}
+        <div className="grid grid-cols-2 gap-[15px]">
+          {[
+            { title: "Restoranlar soni", value: branchesTotal, icon: <StoreIcon className="size-[25px]" />, onClick: onBranches },
+            { title: "Hodimlar soni", value: staffTotal, icon: <ProfileUsersIcon className="size-[25px]" />, onClick: onStaff },
+          ].map((c) => (
+            <button key={c.title} type="button" onClick={c.onClick} className="flex h-[91px] flex-col gap-2.5 rounded-[20px] bg-[#F0F0F0] p-3.5 text-left text-black active:scale-[0.99] dark:bg-white/10 dark:text-white">
+              <span className="flex items-center justify-between text-[14px] font-medium">
+                {c.title} <ChevronIcon className="size-[18px]" />
+              </span>
+              <span className="flex items-center gap-5">
+                {c.icon}
+                <span className="text-[28px] leading-[35px] font-semibold">{c.value} ta</span>
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {/* 1 oylik band qilishlar */}
+        <div className="flex h-[116px] justify-between rounded-[20px] bg-[#F0F0F0] p-3.5 text-black dark:bg-white/10 dark:text-white">
+          <div className="flex flex-col gap-2.5">
+            <span className="text-[16px] font-medium">1 oylik band qilishlar</span>
+            <span className="flex flex-col">
+              <span className="text-[32px] leading-10 font-semibold">{monthBookings ?? 0} ta</span>
+              <span className="text-[14px]">mijoz band qildi</span>
+            </span>
+          </div>
+          <div className="flex flex-col items-end justify-between">
+            <span className="text-[16px] font-medium">{month}</span>
+            <Delta value={bookingsDelta} tone="green" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

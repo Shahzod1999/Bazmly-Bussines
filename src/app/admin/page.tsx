@@ -6,23 +6,19 @@ import { useTheme } from "@/components/theme-provider";
 import { useAuth } from "@/contexts/AuthContext";
 import { PanelBottomNav, PanelTopBar } from "@/components/partner/chrome";
 import { OrdersTab } from "@/components/partner/orders-tab";
+import { HomeTab } from "@/components/partner/home-tab";
+import { MenuTab } from "@/components/partner/menu-tab";
+import { SettingsTab } from "@/components/partner/settings-tab";
 import {
-  LogOut,
   Trash2,
   Plus,
   MapPin,
   Users,
   Check,
   X,
-  TrendingUp,
   Building2,
-  Clock,
-  ChevronRight,
   QrCode,
-  Utensils,
   CheckCircle2,
-  Moon,
-  Sun,
   Loader2,
   Copy,
 } from "lucide-react";
@@ -41,6 +37,7 @@ import {
   MenuCategoryRead,
   DashboardRead,
   TableBoardRow,
+  VenueZoneRead,
   StaffCountsRead,
   StaffInvitationCreated,
   getAccessToken,
@@ -106,6 +103,7 @@ export default function AdminPage() {
   const [analytics, setAnalytics] = useState<DashboardRead | null>(null);
   const [bookings, setBookings] = useState<BookingListItem[]>([]);
   const [tableBoard, setTableBoard] = useState<TableBoardRow[]>([]);
+  const [zones, setZones] = useState<VenueZoneRead[]>([]);
   const [bookingsSubTab, setBookingsSubTab] = useState<"list" | "table-board">("list");
   const [staff, setStaff] = useState<VenueStaffListItem[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItemListItem[]>([]);
@@ -343,12 +341,14 @@ export default function AdminPage() {
         setTotalMenuCount(items.length);
         setStaff(staffList);
       } else if (activeTab === "bookings") {
-        const [bookList, tbList] = await Promise.all([
+        const [bookList, tbList, zoneList] = await Promise.all([
           orderService.getVenueBookings(activeVenueId).catch(() => []),
           orderService.getTableBoard(activeVenueId).catch(() => []),
+          partnerService.listZones(activeVenueId).catch(() => []),
         ]);
         setBookings(bookList);
         setTableBoard(tbList);
+        setZones(zoneList);
       } else if (activeTab === "staff") {
         const [staffList, counts] = await Promise.all([
           partnerService.listStaff(currentGroup).catch(() => []),
@@ -878,179 +878,21 @@ export default function AdminPage() {
         </PanelTopBar>
       )}
 
-      {/* TAB 1: ASOSIY (HOME VIEW) */}
+      {/* TAB 1: ASOSIY — Figma (hamkor) "Homepage" 3122:9801 */}
       {activeTab === "home" && (
-        <div className="flex flex-col flex-1 animate-fade-in pb-20">
-          {/* Time & State Badge */}
-          <div className="px-6 py-2 flex items-center gap-2 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-            <Clock className="h-4 w-4 text-zinc-400" />
-            <span>Ish vaqti:</span>
-            <span className={`px-2.5 py-1 rounded-xl font-bold ${isDark ? "bg-white/5 text-white" : "bg-zinc-100 text-zinc-800"}`}>
-              {venueHours || "—"}
-            </span>
-            <span className={`px-2.5 py-1 rounded-xl font-extrabold ${
-              analytics?.is_open_now !== false ? "bg-emerald-500/10 text-emerald-500" : "bg-amber-500/10 text-amber-500"
-            }`}>
-              {analytics?.is_open_now !== false ? "Ochiq" : "Yopiq"}
-            </span>
-          </div>
-
-          {/* Hozirgi navbat Orange Card */}
-          <div
-            onClick={() => setActiveTab("bookings")}
-            className="mx-6 mt-4 p-5 rounded-[24px] bg-[#FF5A00] text-white shadow-lg shadow-[#FF5A00]/25 relative overflow-hidden transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
-          >
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-extrabold tracking-wide uppercase opacity-90">Kutilayotgan buyurtmalar</span>
-              <ChevronRight className="h-4 w-4 opacity-80" />
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-3xl font-black tracking-tight">
-                {analytics?.queue_count !== undefined
-                  ? `${analytics.queue_count} ta`
-                  : `${bookings.filter((b) => b.status === "pending" || b.status === "confirmed").length} ta`}
-              </span>
-              <span className="text-[10px] font-bold bg-white/15 px-1.5 py-0.5 rounded flex items-center gap-0.5">
-                Faol
-              </span>
-            </div>
-            <p className="mt-1 text-[11px] font-semibold opacity-75">
-              {analytics?.month_bookings && analytics.month_bookings > 0
-                ? `shu oy ${analytics.month_bookings} ta bron qilingan`
-                : "mijoz bron qilgan"}
-            </p>
-          </div>
-
-          {/* 1 haftalik band qilishlar Chart Card */}
-          <div
-            className={`mx-6 mt-4 p-5 rounded-[28px] border transition-all ${
-              isDark ? "bg-[#2C2520] border-[#FF5A00]/10" : "bg-[#FAF5F0] border-[#FF5A00]/5"
-            }`}
-          >
-            {(() => {
-              const dayLabels = ["Dush", "Sesh", "Chor", "Pay", "Jum", "Shan", "Yak"];
-              // Faqat backend ma'lumoti; statistika bo'lmasa — 7 kun nol (avval soxta raqamlar ko'rsatilardi)
-              const weekData =
-                analytics?.week && analytics.week.length > 0
-                  ? analytics.week
-                  : dayLabels.map((_, weekday) => ({ weekday, bookings_count: 0 }));
-              const hasWeekData = weekData.some((d) => (Number(d.bookings_count) || 0) > 0);
-
-              const maxCount = Math.max(...weekData.map((d) => Number(d.bookings_count) || 0), 1);
-              const peakDay = weekData.reduce(
-                (prev, curr) =>
-                  (Number(curr.bookings_count) || 0) > (Number(prev.bookings_count) || 0) ? curr : prev,
-                weekData[0]
-              );
-              const deltaStr = analytics?.comparison?.revenue_delta_percent
-                ? Number(analytics.comparison.revenue_delta_percent) >= 0
-                  ? `+${analytics.comparison.revenue_delta_percent}%`
-                  : `${analytics.comparison.revenue_delta_percent}%`
-                : null;
-
-              return (
-                <>
-                  <div className="flex justify-between items-start">
-                    <div className="space-y-0.5 text-left">
-                      <span className="text-[11px] font-bold tracking-wide text-black/55 dark:text-white/60 uppercase">
-                        1 haftalik band qilishlar
-                      </span>
-                      <h3 className="text-xl font-black tracking-tight text-black dark:text-white">
-                        {hasWeekData ? `${dayLabels[peakDay.weekday] ?? ""} / ${peakDay.bookings_count} ta` : "Hali bronlar yo\u2018q"}
-                      </h3>
-                    </div>
-
-                    {deltaStr && <div className="flex items-center gap-1.5">
-                      <span className={`text-xs font-black ${isDark ? "text-white" : "text-zinc-800"}`}>
-                        {deltaStr}
-                      </span>
-                      <div
-                        className={`w-6 h-6 rounded-lg flex items-center justify-center ${
-                          isDark ? "bg-emerald-500/10 text-emerald-500" : "bg-[#E2FBE9] text-[#10B981]"
-                        }`}
-                      >
-                        <TrendingUp className="w-3.5 h-3.5" />
-                      </div>
-                    </div>}
-                  </div>
-
-                  <div className="mt-8 flex justify-between items-end h-[148px] px-0.5 gap-2">
-                    {weekData.map((bar, i) => {
-                      const count = Number(bar.bookings_count) || 0;
-                      const isPeak = bar.weekday === peakDay.weekday && count > 0;
-                      const heightPx = Math.max(34, Math.round((count / maxCount) * 140));
-
-                      return (
-                        <div key={i} className="flex flex-col items-center gap-2.5 flex-1">
-                          <div className="w-full flex items-end justify-center">
-                            <div
-                              style={{ height: `${heightPx}px` }}
-                              className={`w-full rounded-[14px] flex flex-col justify-start items-center pt-2 transition-all duration-300 relative ${
-                                isPeak
-                                  ? "bg-[#FF5A00] text-white shadow-md shadow-[#FF5A00]/25"
-                                  : isDark
-                                  ? "bg-[#3A3A3C] text-white/90 hover:bg-[#4A4A4C]"
-                                  : "bg-white text-zinc-800 shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:bg-zinc-50"
-                              }`}
-                            >
-                              <span className="text-[10px] font-bold tracking-tight">{count}</span>
-                            </div>
-                          </div>
-                          <span className="text-[10px] font-bold opacity-60 leading-none">
-                            {dayLabels[bar.weekday] || `Kun ${bar.weekday}`}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-
-          {/* Stats Row */}
-          <div className="mx-6 mt-4 grid grid-cols-2 gap-4">
-            <div
-              onClick={() => setActiveTab("menu")}
-              className={`p-4 rounded-[20px] border flex flex-col justify-between h-24 text-left transition-all active:scale-98 cursor-pointer ${
-                isDark ? "bg-[#393939]/30 border-white/5 hover:border-white/10" : "bg-white border-zinc-200 shadow-sm"
-              }`}
-            >
-              <div className="flex justify-between items-center">
-                <span className="text-[10px] font-extrabold opacity-60 uppercase tracking-wide">Menyu taomlari</span>
-                <ChevronRight className="h-3.5 w-3.5 opacity-55" />
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-500">
-                  <Utensils className="h-4.5 w-4.5" />
-                </div>
-                <span className="text-lg font-black">{menuItems.length} ta</span>
-              </div>
-            </div>
-
-            <div
-              onClick={() => setActiveTab("staff")}
-              className={`p-4 rounded-[20px] border flex flex-col justify-between h-24 text-left transition-all active:scale-98 cursor-pointer ${
-                isDark ? "bg-[#393939]/30 border-white/5 hover:border-white/10" : "bg-white border-zinc-200 shadow-sm"
-              }`}
-            >
-              <div className="flex justify-between items-center">
-                <span className="text-[10px] font-extrabold opacity-60 uppercase tracking-wide">Xodimlar soni</span>
-                <ChevronRight className="h-3.5 w-3.5 opacity-55" />
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-500">
-                  <Users className="h-4.5 w-4.5" />
-                </div>
-                <span className="text-lg font-black">
-                  {analytics?.staff_total !== undefined && analytics.staff_total > 0
-                    ? `${analytics.staff_total} ta`
-                    : `${staff.length} ta`}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
+        <HomeTab
+          hours={venueHours}
+          isOpen={analytics?.is_open_now ?? null}
+          queueCount={analytics?.queue_count ?? bookings.filter((b) => b.status === "pending" || b.status === "confirmed").length}
+          week={(analytics?.week ?? []).map((w) => ({ weekday: w.weekday, bookings_count: Number(w.bookings_count) || 0 }))}
+          monthBookings={analytics?.month_bookings ?? null}
+          bookingsDelta={analytics?.comparison?.bookings_delta_percent}
+          branchesTotal={analytics?.branches_total ?? venuesList.length}
+          staffTotal={analytics?.staff_total ?? staff.length}
+          onQueue={() => setActiveTab("bookings")}
+          onBranches={() => setShowVenueDropdown(true)}
+          onStaff={() => setActiveTab("staff")}
+        />
       )}
 
       {/* TAB 2: BUYURTMALAR — Figma (hamkor) "Buyurtmalar" 3318:13758 / 3188:8496 */}
@@ -1058,6 +900,7 @@ export default function AdminPage() {
         <OrdersTab
           bookings={bookings}
           tableBoard={tableBoard}
+          zones={zones}
           loading={loadingData}
           onConfirm={(id) => handleBookingAction(id, "confirmed")}
           onReject={(id) => handleBookingAction(id, "rejected")}
@@ -1067,170 +910,22 @@ export default function AdminPage() {
         />
       )}
 
-      {/* TAB 3: MENYU (MENU ITEMS & CATEGORIES) */}
+      {/* TAB 3: MENYU — Figma (hamkor) "Menyu" 3318:14454 / 3197:9246 */}
       {activeTab === "menu" && (
-        <div className="flex flex-col flex-1 animate-fade-in pb-24">
-          {/* Header */}
-          <header className="px-6 py-4 border-b border-zinc-150 dark:border-white/5 flex items-center justify-between">
-            <div className="text-left">
-              <h1 className="text-lg font-black">Menyu boshqaruvi</h1>
-              <p className="text-[11px] text-zinc-400 font-medium">
-                {partnerName} • {totalMenuCount} ta taom
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowAddCategoryModal(true)}
-                className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border ${
-                  isDark ? "bg-[#393939]/60 border-white/10 text-white" : "bg-zinc-100 border-zinc-200 text-zinc-800"
-                }`}
-                title="Yangi toifa qo'shish"
-              >
-                <Plus className="h-3.5 w-3.5 stroke-[2.5px]" />
-                <span>Toifa</span>
-              </button>
-              <button
-                onClick={() => setShowAddMenuModal(true)}
-                className="px-3 py-2 rounded-xl bg-[#FF5A00] text-white text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-all shadow-md shadow-[#FF5A00]/20 cursor-pointer"
-                title="Yangi taom qo'shish"
-              >
-                <Plus className="h-3.5 w-3.5 stroke-[2.5px]" />
-                <span>Taom</span>
-              </button>
-            </div>
-          </header>
-
-          {/* Category Filter Pills */}
-          <div className="px-6 py-3 border-b border-zinc-100 dark:border-white/5 flex items-center gap-2 overflow-x-auto no-scrollbar">
-            <button
-              onClick={() => handleSelectCategory("all")}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                selectedMenuCategory === "all"
-                  ? "bg-[#FF5A00] text-white shadow-sm"
-                  : isDark
-                  ? "bg-white/5 text-zinc-400 hover:text-white"
-                  : "bg-zinc-100 text-zinc-600 hover:text-zinc-900"
-              }`}
-            >
-              Barchasi ({totalMenuCount})
-            </button>
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => handleSelectCategory(cat.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                  selectedMenuCategory === cat.id
-                    ? "bg-[#FF5A00] text-white shadow-sm"
-                    : isDark
-                    ? "bg-white/5 text-zinc-400 hover:text-white"
-                    : "bg-zinc-100 text-zinc-600 hover:text-zinc-900"
-                }`}
-              >
-                {cat.name} {cat.item_count !== undefined && cat.item_count > 0 ? `(${cat.item_count})` : ""}
-              </button>
-            ))}
-            <button
-              onClick={() => setShowAddCategoryModal(true)}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap flex items-center gap-1 border border-dashed cursor-pointer transition-colors ${
-                isDark ? "border-white/20 text-zinc-400 hover:text-white" : "border-zinc-300 text-zinc-500 hover:text-zinc-900"
-              }`}
-            >
-              <Plus className="h-3 w-3" /> Toifa qo'shish
-            </button>
-          </div>
-
-          {/* Dishes List */}
-          <main className="flex-1 overflow-y-auto px-6 py-4 space-y-3 text-left">
-            {loadingData ? (
-              <div className="py-12 flex flex-col items-center justify-center space-y-3 text-zinc-400">
-                <Loader2 className="animate-spin h-7 w-7 text-[#FF5A00]" />
-                <p className="text-xs font-semibold">Taomlar yuklanmoqda...</p>
-              </div>
-            ) : menuItems.length === 0 ? (
-              <div
-                className={`py-12 px-6 rounded-3xl border text-center flex flex-col items-center gap-3 ${
-                  isDark ? "bg-[#393939]/20 border-white/5" : "bg-zinc-50 border-zinc-200"
-                }`}
-              >
-                <div className="w-14 h-14 rounded-2xl bg-[#FF5A00]/10 flex items-center justify-center text-[#FF5A00]">
-                  <Utensils className="h-7 w-7" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-sm font-bold">
-                    {selectedMenuCategory === "all"
-                      ? "Hozircha taomlar mavjud emas"
-                      : "Ushbu toifada taomlar mavjud emas"}
-                  </h3>
-                  <p className="text-xs text-zinc-400 max-w-xs mx-auto">
-                    {selectedMenuCategory === "all"
-                      ? "Ushbu filial menyusiga yangi taom qo'shing yoki tayyor namunaviy menyuni bir marta bosish bilan yuklang."
-                      : "Boshqa toifani tanlang yoki barcha mavjud taomlarni ko'rish uchun quyidagi tugmani bosing."}
-                  </p>
-                </div>
-                {selectedMenuCategory !== "all" ? (
-                  <button
-                    onClick={() => handleSelectCategory("all")}
-                    className="py-2.5 px-5 rounded-xl bg-[#FF5A00] text-white font-bold text-xs flex items-center gap-2 shadow-md hover:bg-[#FF5A00]/90 transition-all cursor-pointer mt-2"
-                  >
-                    <span>Barcha taomlarni ko'rish ({totalMenuCount})</span>
-                  </button>
-                ) : (
-                  <div className="flex flex-col sm:flex-row gap-2 w-full max-w-xs mt-2">
-                    <button
-                      onClick={() => setShowAddMenuModal(true)}
-                      className="flex-1 py-3 px-4 rounded-xl bg-[#FF5A00] hover:bg-[#FF5A00]/90 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all cursor-pointer"
-                    >
-                      <Plus className="h-4 w-4" />
-                      <span>Taom qo'shish</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              menuItems.map((item) => (
-                <div
-                  key={item.id}
-                  className={`p-4 rounded-2xl border flex items-center justify-between gap-3 transition-all ${
-                    isDark ? "bg-[#393939]/30 border-white/5 hover:border-white/15" : "bg-white border-zinc-150 shadow-sm hover:border-zinc-250"
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-12 h-12 rounded-xl bg-[#FF5A00]/10 flex items-center justify-center text-xl shrink-0">
-                      {getFoodEmoji(item.name)}
-                    </div>
-                    <div className="space-y-0.5 truncate">
-                      <h3 className="font-bold text-sm truncate">{item.name}</h3>
-                      <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/10 text-emerald-500">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          Mavjud
-                        </span>
-                        {item.discount_percent && Number(item.discount_percent) > 0 && (
-                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/10 text-rose-500">
-                            -{Number(item.discount_percent)}%
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <div className="text-right">
-                      <span className="text-xs font-black text-[#FF5A00] block">
-                        {Number(item.effective_price || 0).toLocaleString()} {item.currency}
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => setItemToDelete(item)}
-                      className="p-2 rounded-xl text-zinc-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
-                      title="Filial menyusidan o'chirish"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </main>
+        <div className="flex flex-col flex-1">
+          <MenuTab
+            categories={categories}
+            items={menuItems}
+            totalCount={totalMenuCount}
+            selected={selectedMenuCategory}
+            loading={loadingData}
+            hasNotice={pendingCount > 0}
+            onSelectCategory={handleSelectCategory}
+            onAddCategory={() => setShowAddCategoryModal(true)}
+            onAddItem={() => setShowAddMenuModal(true)}
+            onDeleteItem={(item) => setItemToDelete(item)}
+            onBell={() => setActiveTab("bookings")}
+          />
 
           {/* Modal 1: Add Category Modal */}
           {showAddCategoryModal && (
@@ -1774,94 +1469,26 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* TAB 5: SOZLAMALAR (SETTINGS VIEW) */}
+      {/* TAB 5: SOZLAMALAR — Figma (hamkor) "Settings" 3299:10567 */}
       {activeTab === "settings" && (
-        <div className="flex flex-col flex-1 animate-fade-in pb-20">
-          <header className="px-6 py-5 border-b border-zinc-100 dark:border-white/5 flex items-center justify-between">
-            <h1 className="text-xl font-black">Profil sozlamalari</h1>
-          </header>
-
-          <main className="flex-1 overflow-y-auto px-6 py-6 space-y-6 text-left">
-            <div className="flex items-center gap-4 border-b border-zinc-100 dark:border-white/5 pb-5">
-              <div className="w-16 h-16 rounded-full overflow-hidden border bg-zinc-100 shadow-md">
-                {venuePhoto ? (
-                  <img src={venuePhoto} alt="" className="w-full h-full object-cover" />
-                ) : (
-                  <span className="w-full h-full flex items-center justify-center"><Building2 className="w-7 h-7 text-[#FF6A00]" /></span>
-                )}
-              </div>
-              <div className="space-y-0.5">
-                <h3 className="font-extrabold text-base">{partnerName}</h3>
-                {partnerLocation && <p className="text-xs text-zinc-400 font-bold uppercase tracking-wider">{partnerLocation}</p>}
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold opacity-60">Muassasa nomi</label>
-                <input
-                  type="text"
-                  value={partnerName}
-                  onChange={(e) => setPartnerName(e.target.value)}
-                  className={`w-full px-4 py-3.5 rounded-xl border text-sm font-bold outline-none ${
-                    isDark ? "border-white/10 bg-[#393939]" : "border-zinc-200 bg-zinc-50"
-                  }`}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold opacity-60">Ish soatlari</label>
-                <input
-                  type="text"
-                  value={venueHours}
-                  onChange={(e) => setVenueHours(e.target.value)}
-                  placeholder="09:00 - 23:00"
-                  className={`w-full px-4 py-3.5 rounded-xl border text-sm font-bold outline-none ${
-                    isDark ? "border-white/10 bg-[#393939]" : "border-zinc-200 bg-zinc-50"
-                  }`}
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSaveSettings}
-                disabled={!settingsDirty || savingSettings}
-                className="w-full h-12 rounded-xl bg-[#FF6A00] text-white text-sm font-bold disabled:opacity-40 active:scale-[0.99] transition-all"
-              >
-                {savingSettings ? "Saqlanmoqda..." : "Saqlash"}
-              </button>
-
-              <div className="pt-2">
-                <label className="text-xs font-bold opacity-60 block mb-2">Ilova mavzusi</label>
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className={`w-full flex items-center justify-between p-4 rounded-xl border transition-all ${
-                    isDark ? "bg-[#393939] border-white/10" : "bg-zinc-50 border-zinc-200 hover:bg-zinc-100"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    {isDark ? <Moon className="h-4.5 w-4.5 text-[#FF5A00]" /> : <Sun className="h-4.5 w-4.5 text-[#FF5A00]" />}
-                    <span className="text-xs font-extrabold">{isDark ? "Tungi rejim" : "Kunduzgi rejim"}</span>
-                  </div>
-                  <span className="text-[10px] font-black uppercase bg-[#FF5A00]/10 text-[#FF5A00] px-2 py-0.5 rounded">
-                    O'zgartirish
-                  </span>
-                </button>
-              </div>
-
-              <div className="pt-6">
-                <button
-                  onClick={handleLogout}
-                  className="w-full py-4 border border-red-500/20 bg-red-500/10 hover:bg-red-500/20 text-red-500 font-black text-xs tracking-wider rounded-2xl flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer"
-                >
-                  <LogOut className="w-4.5 h-4.5" />
-                  <span>AKKAUNTDAN CHIQISH</span>
-                </button>
-              </div>
-            </div>
-          </main>
-        </div>
+        <SettingsTab
+          name={partnerName}
+          location={partnerLocation}
+          photo={venuePhoto}
+          hours={venueHours}
+          dark={isDark}
+          saving={savingSettings}
+          dirty={settingsDirty}
+          onNameChange={setPartnerName}
+          onHoursChange={setVenueHours}
+          onSave={handleSaveSettings}
+          onAddBranch={() => setShowAddVenueModal(true)}
+          onMessages={() => setActiveTab("bookings")}
+          onToggleTheme={toggleTheme}
+          onLanguages={() => showToast("Hozircha faqat o'zbek tili")}
+          onHelp={() => showToast("Yordam bo'limi tez orada")}
+          onLogout={handleLogout}
+        />
       )}
 
       {/* Pastki menyu — Figma (hamkor) "Botton navigation" */}

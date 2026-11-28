@@ -4,7 +4,7 @@
 // Ma'lumot backend'dan: bronlar (/venue/bookings) va stollar taxtasi (/venue/orders/table-board).
 import { useMemo, useState } from "react";
 import { Loader2, QrCode } from "lucide-react";
-import type { BookingListItem, TableBoardRow } from "@/lib/api";
+import type { BookingListItem, TableBoardRow, VenueZoneRead } from "@/lib/api";
 import { CheckCircleIcon, GroupIcon, PaymentsIcon, PersonIcon, ScheduleIcon, TableIcon } from "./icons";
 
 type Tab = "stollar" | "barcha" | "kutilmoqda" | "jarayonda" | "yakunlandi";
@@ -37,6 +37,7 @@ const Count = ({ n, blue = false }: { n: number; blue?: boolean }) => (
 export function OrdersTab({
   bookings,
   tableBoard,
+  zones,
   loading,
   onConfirm,
   onReject,
@@ -46,6 +47,7 @@ export function OrdersTab({
 }: {
   bookings: BookingListItem[];
   tableBoard: TableBoardRow[];
+  zones: VenueZoneRead[];
   loading: boolean;
   onConfirm: (id: number) => void;
   onReject: (id: number) => void;
@@ -128,7 +130,7 @@ export function OrdersTab({
           <Loader2 className="size-8 animate-spin text-[#FF6A00]" />
         </div>
       ) : tab === "stollar" ? (
-        <TablesView board={tableBoard} onGenerate={onGenerateTables} />
+        <TablesView board={tableBoard} zones={zones} onGenerate={onGenerateTables} />
       ) : (
         <div className="mt-[10px] flex flex-col gap-[10px] px-[19px]">
           {lists[tab].length === 0 ? (
@@ -152,7 +154,11 @@ const TABLE_STYLE: Record<TableState, { label: string; card: string; chip: strin
   yakunlangan: { label: "Yakunlangan", card: "border border-[#F1F5F9] border-l-4 border-l-[#4CCAA0]", chip: "bg-[#ECFDF5] text-[#10B981]", foot: "text-[#64748B]", num: "text-[#0F172A]" },
 };
 
-function TablesView({ board, onGenerate }: { board: TableBoardRow[]; onGenerate: () => void }) {
+function TablesView({ board, zones, onGenerate }: { board: TableBoardRow[]; zones: VenueZoneRead[]; onGenerate: () => void }) {
+  // Figma: "Umumiy" + muassasa zonalari (Tashqari / Ichkari ...); faol — #FFF0E5, chegara #FFE1CC
+  const [zone, setZone] = useState<number | "all">("all");
+  const shown = zone === "all" ? board : board.filter((r) => r.zone_id === zone);
+  const zoneChips: { id: number | "all"; name: string }[] = [{ id: "all", name: "Umumiy" }, ...[...zones].sort((a, b) => a.sort_order - b.sort_order)];
   return (
     <div className="mt-5 px-6">
       {/* Izoh: bitta qator, 8px nuqtalar, 14/Medium */}
@@ -161,6 +167,24 @@ function TablesView({ board, onGenerate }: { board: TableBoardRow[]; onGenerate:
         <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#696969]" />Bo‘sh</span>
         <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#39CC3F]" />Buyurtma yetkazildi</span>
       </p>
+
+      {zones.length > 0 && (
+        <div role="group" aria-label="Zona" className="-mx-6 mt-5 flex gap-3 overflow-x-auto px-6 scrollbar-none">
+          {zoneChips.map((z) => (
+            <button
+              key={z.id}
+              type="button"
+              aria-pressed={zone === z.id}
+              onClick={() => setZone(z.id)}
+              className={`h-[38px] shrink-0 rounded-full border px-5 text-[14px] font-medium transition-colors ${
+                zone === z.id ? "border-[#FFE1CC] bg-[#FFF0E5] text-[#FF6A00]" : "border-[#E2E8F0] bg-white text-black dark:bg-white/5 dark:text-white"
+              }`}
+            >
+              {z.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {board.length === 0 ? (
         <div className="mt-5 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[#E2E8F0] px-6 py-10 text-center">
@@ -172,7 +196,7 @@ function TablesView({ board, onGenerate }: { board: TableBoardRow[]; onGenerate:
         </div>
       ) : (
         <ul className="mt-5 grid grid-cols-2 gap-x-[28px] gap-y-5">
-          {board.map((row) => {
+          {shown.map((row) => {
             const st: TableState = !row.order ? "bosh" : row.order.status === "open" ? "jarayonda" : row.order.status === "paid" ? "tolov" : row.order.status === "closed" ? "yakunlangan" : "bosh";
             const s = TABLE_STYLE[st];
             const opened = row.order ? new Date(row.order.opened_at) : null;

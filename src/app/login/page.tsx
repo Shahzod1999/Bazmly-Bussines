@@ -1157,37 +1157,37 @@ export default function LoginPage() {
 
                 {/* Step 2: Welcome Screen Options */}
                 {step === 2 && (
-                  <div className="space-y-6 flex-1 flex flex-col justify-center animate-scale-up py-4">
+                  <div className="flex-1 flex flex-col justify-center gap-[30px] px-[15px] min-h-[calc(100svh-140px)] animate-scale-up">
                     {/* Section 1: Existing Account */}
-                    <div className="space-y-4">
-                      <p className={`text-center text-sm font-bold ${isDark ? "text-white/95" : "text-zinc-800"}`}>
+                    <div className="flex flex-col gap-4">
+                      <p className={`text-center text-base font-semibold ${isDark ? "text-white" : "text-black"}`}>
                         Akkauntingiz allaqachon mavjudmi?
                       </p>
                       <button
                         onClick={() => setStep("login")}
-                        className="w-full py-3.5 rounded-[20px] bg-[#FF5A00] hover:bg-[#E04F00] text-white font-bold text-sm shadow-md transition-all active:scale-[0.99] cursor-pointer"
+                        className="w-full h-[55px] rounded-[20px] bg-[#FF6A00] text-white text-lg font-semibold transition-all active:scale-[0.99] cursor-pointer"
                       >
                         Sign In
                       </button>
                     </div>
 
                     {/* Divider Line */}
-                    <div className="border-b border-zinc-200 dark:border-white/10 my-2" />
+                    <div className="border-b border-[#B6B6B6] dark:border-white/20" />
 
                     {/* Section 2: Create Account */}
-                    <div className="space-y-4">
-                      <p className={`text-center text-sm font-bold ${isDark ? "text-white/95" : "text-zinc-800"}`}>
+                    <div className="flex flex-col gap-5">
+                      <p className={`text-center text-base font-semibold ${isDark ? "text-white" : "text-black"}`}>
                         Akkaunt ochmoqchimisiz?
                       </p>
 
-                      <div className="space-y-3.5">
+                      <div className="flex flex-col gap-5">
                         {/* Restaurant Account Button */}
                         <button
                           onClick={() => {
                             setAccountType("restaurant");
                             setStep(3);
                           }}
-                          className="w-full py-3.5 rounded-[20px] border border-[#FF5A00] hover:bg-[#FF5A00]/5 text-[#FF5A00] font-bold text-sm transition-all active:scale-[0.99] cursor-pointer bg-transparent"
+                          className="w-full h-[55px] rounded-[20px] border-2 border-[#FF6A00] text-[#FF6A00] text-lg font-semibold transition-all active:scale-[0.99] cursor-pointer bg-transparent"
                         >
                           Restoran uchun akkaunt
                         </button>
@@ -1198,7 +1198,7 @@ export default function LoginPage() {
                             setAccountType("toyxona");
                             setStep(3);
                           }}
-                          className="w-full py-3.5 rounded-[20px] border border-[#FF5A00] hover:bg-[#FF5A00]/5 text-[#FF5A00] font-bold text-sm transition-all active:scale-[0.99] cursor-pointer bg-transparent"
+                          className="w-full h-[55px] rounded-[20px] border-2 border-[#FF6A00] text-[#FF6A00] text-lg font-semibold transition-all active:scale-[0.99] cursor-pointer bg-transparent"
                         >
                           To'yxona uchun akkaunt
                         </button>
@@ -1613,10 +1613,10 @@ export default function LoginPage() {
 
                  {/* Step 3: Venue Basic Info Details */}
                 {step === 3 && (
-                  <div className="space-y-4 flex-1 flex flex-col justify-between animate-scale-up">
-                    <div className="space-y-4">
+                  <div className="flex-1 flex flex-col justify-between min-h-[calc(100svh-120px)] animate-scale-up">
+                    <div className="flex flex-col gap-10">
                       {/* Title & Subtitle */}
-                      <div className="space-y-1.5 text-left">
+                      <div className="flex flex-col gap-2.5 text-left">
                         <div className="flex items-center gap-1.5 -ml-2">
                           <button
                             type="button"
@@ -1625,11 +1625,11 @@ export default function LoginPage() {
                           >
                             <ChevronLeft className="h-7 w-7 stroke-[2.5px]" />
                           </button>
-                          <h2 className={`text-2xl font-extrabold ${isDark ? "text-white" : "text-black"}`}>
-                            Restoraningizni kiritish
+                          <h2 className={`text-2xl leading-[30px] font-bold ${isDark ? "text-white" : "text-black"}`}>
+                            Restoraningizni kiriting
                           </h2>
                         </div>
-                        <p className={`text-xs ${isDark ? "text-white/60" : "text-zinc-500"} pl-7`}>
+                        <p className={`text-base leading-5 font-medium max-w-[240px] ${isDark ? "text-white/80" : "text-black"}`}>
                           Ma'lumotlarni to'g'ri kiritilishiga e'tiborli bo'ling!
                         </p>
                       </div>
@@ -1640,31 +1640,27 @@ export default function LoginPage() {
                         </div>
                       )}
 
-                      <div className="space-y-4 text-left">
+                      <div className="flex flex-col gap-5 text-left">
                         {/* 1. Venue Name Input */}
-                        <div className="space-y-2">
-                          <label className={`block text-xs font-bold ${isDark ? "text-white/80" : "text-zinc-750"}`}>
-                            Joyingiz nomini kiritish
+                        <div className="flex flex-col gap-3.5">
+                          <label className={`block text-base font-semibold ${isDark ? "text-white" : "text-black"}`}>
+                            Joyingiz nomini kiriting
                           </label>
                           <input 
                             type="text"
                             value={venueName}
                             onChange={(e) => setVenueName(e.target.value)}
                             placeholder="Yozish"
-                            className={`w-full px-4 py-3.5 rounded-2xl border transition-all outline-none ${
-                              isDark 
-                                ? "bg-[#2C2C2E]/60 border-white/10 text-white focus:border-[#FF5A00]" 
-                                : "bg-white border-zinc-200 text-black focus:border-[#FF5A00]"
-                            } text-sm font-bold tracking-wide`}
+                            className={`w-full h-[55px] px-4 rounded-[20px] border transition-all outline-none text-xl font-medium placeholder:text-[#98A2B3] ${isDark ? "bg-white/5 border-white/10 text-white focus:border-[#FF6A00]" : "bg-white border-[#D0D5DD] text-black focus:border-[#FF6A00]"}`}
                           />
                         </div>
 
                         {/* 2. Activity Category selector */}
-                        <div className="space-y-2">
-                          <label className={`block text-xs font-bold ${isDark ? "text-white/80" : "text-zinc-750"}`}>
+                        <div className="flex flex-col gap-3.5">
+                          <label className={`block text-base font-semibold ${isDark ? "text-white" : "text-black"}`}>
                             Faoliyat turini tanlang
                           </label>
-                          <div className="flex gap-2.5 flex-wrap">
+                          <div className="flex gap-4">
                             {/* Restoran Pill */}
                             <button
                               type="button"
@@ -1672,21 +1668,19 @@ export default function LoginPage() {
                                 setAccountType("restaurant");
                                 setVenueType("restaurant");
                               }}
-                              className={`py-2 px-4 rounded-full border flex items-center gap-2 text-sm font-bold transition-all cursor-pointer ${
+                              className={`w-[144px] h-[42px] pl-4 pr-2.5 rounded-[20px] border flex items-center justify-between text-base font-medium transition-all cursor-pointer ${
                                 accountType === "restaurant"
-                                  ? "bg-[#FF5A00] border-[#FF5A00] text-white shadow-md shadow-[#FF5A00]/15"
+                                  ? "bg-white border-[#E85102] text-black dark:bg-white/5 dark:text-white"
                                   : isDark
-                                    ? "bg-transparent border-white/25 text-white/80 hover:bg-white/5"
-                                    : "bg-white border-zinc-200 text-zinc-800 hover:bg-zinc-50"
+                                    ? "bg-transparent border-white/25 text-white/80"
+                                    : "bg-white border-[#D0D5DD] text-black"
                               }`}
                             >
                               <span>Restoran</span>
                               {accountType === "restaurant" ? (
-                                <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center shrink-0">
-                                  <X className="h-3 w-3 text-[#FF5A00] stroke-[3px]" />
-                                </div>
+                                <div className="w-5 h-5 rounded-full border-[6px] border-[#E85102] bg-white shrink-0" />
                               ) : (
-                                <div className="w-5 h-5 rounded-full border border-zinc-350 dark:border-white/25 bg-transparent shrink-0" />
+                                <div className="w-5 h-5 rounded-full border border-[#D0D5DD] dark:border-white/25 bg-transparent shrink-0" />
                               )}
                             </button>
 
@@ -1697,42 +1691,40 @@ export default function LoginPage() {
                                 setAccountType("toyxona");
                                 setVenueType("toyxona");
                               }}
-                              className={`py-2 px-4 rounded-full border flex items-center gap-2 text-sm font-bold transition-all cursor-pointer ${
+                              className={`w-[144px] h-[42px] pl-4 pr-2.5 rounded-[20px] border flex items-center justify-between text-base font-medium transition-all cursor-pointer ${
                                 accountType === "toyxona"
-                                  ? "bg-[#FF5A00] border-[#FF5A00] text-white shadow-md shadow-[#FF5A00]/15"
+                                  ? "bg-white border-[#E85102] text-black dark:bg-white/5 dark:text-white"
                                   : isDark
-                                    ? "bg-transparent border-white/25 text-white/80 hover:bg-white/5"
-                                    : "bg-white border-zinc-200 text-zinc-800 hover:bg-zinc-50"
+                                    ? "bg-transparent border-white/25 text-white/80"
+                                    : "bg-white border-[#D0D5DD] text-black"
                               }`}
                             >
                               <span>To'yxona</span>
                               {accountType === "toyxona" ? (
-                                <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center shrink-0">
-                                  <X className="h-3 w-3 text-[#FF5A00] stroke-[3px]" />
-                                </div>
+                                <div className="w-5 h-5 rounded-full border-[6px] border-[#E85102] bg-white shrink-0" />
                               ) : (
-                                <div className="w-5 h-5 rounded-full border border-zinc-350 dark:border-white/25 bg-transparent shrink-0" />
+                                <div className="w-5 h-5 rounded-full border border-[#D0D5DD] dark:border-white/25 bg-transparent shrink-0" />
                               )}
                             </button>
                           </div>
                         </div>
 
                         {/* 3. Address select trigger */}
-                        <div className="space-y-2">
-                          <label className={`block text-xs font-bold ${isDark ? "text-white/80" : "text-zinc-750"}`}>
+                        <div className="flex flex-col gap-3.5">
+                          <label className={`block text-base font-semibold ${isDark ? "text-white" : "text-black"}`}>
                             Manzilni kiritish
                           </label>
                           <button
                             type="button"
                             onClick={() => setStep("region")}
-                            className={`w-full flex items-center justify-between px-4 py-3.5 rounded-2xl border transition-all text-left cursor-pointer ${
-                              isDark ? "bg-[#2C2C2E]/60 border-white/10 text-white" : "bg-white border-zinc-200 text-zinc-800"
+                            className={`w-full h-[55px] flex items-center justify-between px-4 rounded-[20px] border transition-all text-left cursor-pointer ${
+                              isDark ? "bg-white/5 border-white/10 text-white" : "bg-white border-[#D0D5DD] text-black"
                             }`}
                           >
-                            <span className={`text-sm font-bold ${reg && dist ? "" : isDark ? "text-white/20" : "text-zinc-350"}`}>
+                            <span className="text-xl font-medium truncate">
                               {reg && dist ? `${reg}, ${dist}` : "Manzilni kiriting"}
                             </span>
-                            <ChevronRight className="h-4.5 w-4.5 opacity-60 text-zinc-400" />
+                            <ChevronRight className="h-6 w-6 shrink-0" />
                           </button>
                         </div>
                       </div>
@@ -1754,9 +1746,10 @@ export default function LoginPage() {
                           setError("");
                           handleNextStep();
                         }}
-                        className="w-full py-4 rounded-full bg-[#FF5A00] hover:bg-[#E04F00] text-white font-bold text-sm shadow-lg shadow-[#FF5A00]/15 transition-all active:scale-[0.99] cursor-pointer"
+                        disabled={!venueName.trim() || !reg || !dist}
+                        className="w-full h-[55px] rounded-[20px] bg-[#E85102] disabled:bg-[#FADCCC] text-[#FCFCFD] text-2xl font-semibold transition-all active:scale-[0.99] cursor-pointer"
                       >
-                        Tasdiqlash
+                        Keyingisi
                       </button>
                     </div>
                   </div>
