@@ -51,7 +51,6 @@ import {
   TableBoardRow,
   StaffCountsRead,
   StaffInvitationCreated,
-  authService,
   getAccessToken,
   clearTokens,
 } from "@/lib/api";
@@ -109,6 +108,7 @@ export default function AdminPage() {
   const [totalMenuCount, setTotalMenuCount] = useState<number>(0);
   const [categories, setCategories] = useState<MenuCategoryRead[]>([]);
   const [loadingData, setLoadingData] = useState(false);
+  const [noVenue, setNoVenue] = useState(false);
 
   // Tab State: "home" | "bookings" | "menu" | "staff" | "settings"
   const [activeTab, setActiveTab] = useState<"home" | "bookings" | "menu" | "staff" | "settings">("home");
@@ -160,102 +160,57 @@ export default function AdminPage() {
     setTimeout(() => setToastMessage(""), 3000);
   };
 
-  // Ensure real partner session with valid token & venue ownership
-  const ensurePartnerSession = useCallback(async () => {
-    let token = getAccessToken();
-
-    // 1. If token exists, verify if it's still valid by calling getMyGroup
-    if (token) {
-      try {
-        const myGrp = await partnerService.getMyGroup();
-        if (myGrp?.id) {
-          setMyGroupId(myGrp.id);
-          const branchesRes = await partnerService.getGroupBranches(myGrp.id);
-          const branches = branchesRes?.branches || [];
-          if (branches.length > 0) {
-            const mappedBranches: any[] = branches.map((b: any) => ({
-              id: b.id,
-              group_id: myGrp.id,
-              name: b.name,
-              slug: b.name.toLowerCase().replace(/\s+/g, "-"),
-              venue_type: myGrp.primary_venue_type || "toyxona",
-              phone: b.phone || "+998 90 123 45 67",
-              street: b.street || "Toshkent",
-              house_number: b.house_number || "1",
-              status: b.status,
-              total_seats: b.total_seats || 500,
-            }));
-            setVenuesList(mappedBranches);
-            const targetId = mappedBranches[0].id;
-            setActiveVenueId(targetId);
-            setPartnerName(mappedBranches[0].name);
-            return { token, venueId: targetId };
-          }
-        }
-      } catch (err: any) {
-        // If token is invalid or expired (401), clear and re-register
-        if (err?.status === 401) {
-          clearTokens();
-          token = null;
-        }
+  // Hamkor sessiyasi: faqat mavjud token va backend'dagi muassasa bilan ishlaydi.
+  // Token yo'q yoki yaroqsiz bo'lsa — /login. Muassasa topilmasa — "muassasa yo'q" holati
+  // (avval bu yerda soxta akkaunt va muassasa avtomatik yaratilar edi — olib tashlandi).
+  const ensurePartnerSession = useCallback(async (): Promise<{ venueId: number } | null> => {
+    if (!getAccessToken()) {
+      router.replace("/login");
+      return null;
+    }
+    try {
+      const myGrp = await partnerService.getMyGroup();
+      if (!myGrp?.id) {
+        setNoVenue(true);
+        return null;
       }
+      setMyGroupId(myGrp.id);
+      const branchesRes = await partnerService.getGroupBranches(myGrp.id);
+      const branches = branchesRes?.branches || [];
+      if (branches.length === 0) {
+        setNoVenue(true);
+        return null;
+      }
+      const mappedBranches: any[] = branches.map((b: any) => ({
+        id: b.id,
+        group_id: myGrp.id,
+        name: b.name,
+        slug: b.name.toLowerCase().replace(/\s+/g, "-"),
+        venue_type: myGrp.primary_venue_type || "restoran",
+        phone: b.phone || "",
+        street: b.street || "",
+        house_number: b.house_number || "",
+        status: b.status,
+        total_seats: b.total_seats ?? null,
+      }));
+      setVenuesList(mappedBranches);
+      setNoVenue(false);
+      setActiveVenueId(mappedBranches[0].id);
+      setPartnerName(mappedBranches[0].name);
+      return { venueId: mappedBranches[0].id };
+    } catch (err: any) {
+      if (err?.status === 401 || err?.status === 403) {
+        clearTokens();
+        router.replace("/login");
+        return null;
+      }
+      if (err?.status === 404) {
+        setNoVenue(true);
+        return null;
+      }
+      throw err;
     }
-
-    // 2. If no token or token was invalid/cleared, auto-register partner session
-    if (!token) {
-      const randomDigits = Math.floor(1000000 + Math.random() * 9000000);
-      const regRes = await authService.register({
-        phone: `+99890${randomDigits}`,
-        password: "Password123!",
-        first_name: partnerName || "Hamkor",
-        last_name: "Admin",
-      });
-      token = regRes.access_token;
-    }
-
-    // 3. Create group and branch for this partner
-    const groupRes = await partnerService.createGroupWithBranch({
-      group: {
-        name: partnerName || "Mumtoz Saroyi",
-        primary_venue_type: "restoran",
-      },
-      branch: {
-        district_id: 1,
-        street: "Amir Temur shoh ko'chasi",
-        house_number: "12",
-        latitude: 41.311081,
-        longitude: 69.279737,
-        name: partnerName || "Mumtoz Chilonzor",
-        venue_type: "restoran",
-        phone: "+998901234567",
-        total_seats: 120,
-      },
-    });
-
-    const newGroupId = groupRes.group.id;
-    const newBranch: any = groupRes.branches[0];
-    setMyGroupId(newGroupId);
-    setActiveVenueId(newBranch.id);
-    setPartnerName(newBranch.name);
-    setVenuesList([
-      {
-        id: newBranch.id,
-        group_id: newGroupId,
-        name: newBranch.name,
-        slug: newBranch.name.toLowerCase().replace(/\s+/g, "-"),
-        venue_type: "restoran",
-        phone: newBranch.phone || "+998 90 123 45 67",
-        street: newBranch.street || "Toshkent",
-        house_number: newBranch.house_number || "1",
-        status: newBranch.status,
-        total_seats: newBranch.total_seats || 120,
-      } as any,
-    ]);
-
-    await partnerService.updateVenue(newBranch.id, { status: "active" }).catch(() => null);
-
-    return { token, venueId: newBranch.id };
-  }, [partnerName]);
+  }, [router]);
 
   const initDoneRef = React.useRef(false);
 
@@ -267,7 +222,7 @@ export default function AdminPage() {
     if (initDoneRef.current) return;
     initDoneRef.current = true;
 
-    const name = localStorage.getItem("fullName") || user?.first_name || "Mumtoz Saroyi";
+    const name = localStorage.getItem("fullName") || user?.first_name || "";
     setPartnerName(name);
 
     ensurePartnerSession()
@@ -444,8 +399,9 @@ export default function AdminPage() {
     setLoadingData(true);
     try {
       showToast("Stollar generatsiya qilinmoqda...");
-      const { venueId } = await ensurePartnerSession();
-      await partnerService.createTablesBulk(venueId, {
+      const session = await ensurePartnerSession();
+      if (!session) return;
+      await partnerService.createTablesBulk(session.venueId, {
         counts: { "4": 4, "6": 4 },
       });
       showToast("8 ta stol muvaffaqiyatli yaratildi!");
@@ -842,31 +798,17 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* Quick Partner Session Banner if unauthenticated */}
-      {mounted && !getAccessToken() && (
-        <div className="mx-6 mt-3 px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between gap-3 text-xs text-amber-700 dark:text-amber-300 animate-fade-in">
-          <div className="flex items-center gap-2">
-            <span className="text-base">⚡</span>
-            <span className="font-semibold">Backend amallari uchun Hamkor hisobini faollashtiring</span>
-          </div>
+      {/* Akkauntda muassasa yo'q — ro'yxatdan o'tishni yakunlash kerak */}
+      {mounted && noVenue && (
+        <div role="alert" className="mx-[18px] mt-3 rounded-2xl border border-[#FFE1CC] bg-[#FFF0E5] px-4 py-3 text-[14px] text-[#0F172A]">
+          <p className="font-semibold">Muassasa topilmadi</p>
+          <p className="mt-1 text-[#64748B]">Panelni ishlatish uchun hamkor sifatida ro&apos;yxatdan o&apos;tib, muassasangizni qo&apos;shing.</p>
           <button
             type="button"
-            onClick={async () => {
-              setLoadingData(true);
-              try {
-                showToast("Hamkor hisobi faollashtirilmoqda...");
-                await ensurePartnerSession();
-                showToast("Hamkor hisobi muvaffaqiyatli faollashtirildi!");
-                loadVenueData();
-              } catch {
-                showToast("Xatolik yuz berdi");
-              } finally {
-                setLoadingData(false);
-              }
-            }}
-            className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px] whitespace-nowrap shadow-sm cursor-pointer active:scale-95 transition-all"
+            onClick={() => router.push("/login")}
+            className="mt-3 h-10 rounded-lg bg-[#FF6A00] px-4 text-[14px] font-medium text-white active:scale-95"
           >
-            Faollashtirish
+            Ro&apos;yxatdan o&apos;tish
           </button>
         </div>
       )}
