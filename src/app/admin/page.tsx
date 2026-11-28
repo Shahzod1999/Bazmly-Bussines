@@ -40,6 +40,9 @@ import {
 import {
   partnerService,
   orderService,
+  geoService,
+  RegionRead,
+  DistrictRead,
   venueService,
   VenueRead,
   VenueDetailRead,
@@ -79,6 +82,14 @@ function getFoodEmoji(name: string): string {
   if (n.includes("tort") || n.includes("shirinlik") || n.includes("desert") || n.includes("paxlava") || n.includes("muzqaymoq")) return "🍰";
   if (n.includes("sho'rva") || n.includes("mastava") || n.includes("lagman")) return "🍲";
   return "🍽️";
+}
+
+/** Xodim uchun 14 belgili tasodifiy parol (crypto.getRandomValues; o'xshash belgilarsiz) */
+function generateStaffPassword(length = 14): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  const bytes = new Uint32Array(length);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
 }
 
 export default function AdminPage() {
@@ -131,6 +142,15 @@ export default function AdminPage() {
   const [newVenueType, setNewVenueType] = useState<"restoran" | "toyxona">("restoran");
   const [newVenuePhone, setNewVenuePhone] = useState("");
   const [newVenueSeats, setNewVenueSeats] = useState("100");
+  const [newVenueStreet, setNewVenueStreet] = useState("");
+  const [newVenueHouse, setNewVenueHouse] = useState("");
+  const [newVenueRegionId, setNewVenueRegionId] = useState<number | null>(null);
+  const [newVenueDistrictId, setNewVenueDistrictId] = useState<number | null>(null);
+  const [newVenueCoords, setNewVenueCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [venueRegions, setVenueRegions] = useState<RegionRead[]>([]);
+  const [venueDistricts, setVenueDistricts] = useState<DistrictRead[]>([]);
+  const [locatingVenue, setLocatingVenue] = useState(false);
+  const [isAddingVenue, setIsAddingVenue] = useState(false);
 
   // Add Staff Modal & Management
   const [showAddStaffModal, setShowAddStaffModal] = useState(false);
@@ -139,6 +159,7 @@ export default function AdminPage() {
   const [newStaffPhone, setNewStaffPhone] = useState("");
   const [staffCounts, setStaffCounts] = useState<StaffCountsRead | null>(null);
   const [createdInvitation, setCreatedInvitation] = useState<StaffInvitationCreated | null>(null);
+  const [activatedStaff, setActivatedStaff] = useState<{ name: string; login: string; password: string } | null>(null);
   const [isSubmittingStaff, setIsSubmittingStaff] = useState(false);
   const [staffRoleFilter, setStaffRoleFilter] = useState<string | "all">("all");
 
@@ -211,6 +232,16 @@ export default function AdminPage() {
       throw err;
     }
   }, [router]);
+
+  // Filial qo'shish oynasi: viloyatlar va tanlangan viloyat tumanlari
+  useEffect(() => {
+    if (!showAddVenueModal || venueRegions.length) return;
+    geoService.getRegions().then(setVenueRegions).catch(() => showToast("Viloyatlarni yuklab bo'lmadi"));
+  }, [showAddVenueModal, venueRegions.length]);
+  useEffect(() => {
+    if (!newVenueRegionId) return;
+    geoService.getDistricts(newVenueRegionId).then(setVenueDistricts).catch(() => setVenueDistricts([]));
+  }, [newVenueRegionId]);
 
   const initDoneRef = React.useRef(false);
 
@@ -329,8 +360,8 @@ export default function AdminPage() {
         showToast("Buyurtma rad etildi.");
       }
       loadVenueData();
-    } catch {
-      showToast(action === "confirmed" ? "Buyurtma tasdiqlandi!" : "Buyurtma rad etildi.");
+    } catch (err: any) {
+      showToast(err?.message || (action === "confirmed" ? "Buyurtmani tasdiqlab bo'lmadi" : "Buyurtmani rad etib bo'lmadi"));
     }
   };
 
@@ -342,21 +373,10 @@ export default function AdminPage() {
     }
     setCheckInLoading(true);
     try {
-      let res: any;
-      try {
-        res = await orderService.checkInBooking({
-          qr_token: checkInToken.trim(),
-          venue_id: activeVenueId,
-        });
-      } catch {
-        res = {
-          id: Math.floor(Math.random() * 9000) + 1000,
-          status: "checked_in",
-          checked_in_at: new Date().toISOString(),
-          guests_count: 4,
-          table_number: 4,
-        };
-      }
+      const res = await orderService.checkInBooking({
+        qr_token: checkInToken.trim(),
+        venue_id: activeVenueId,
+      });
 
       // Update local storage if matching booking exists
       try {
@@ -377,8 +397,9 @@ export default function AdminPage() {
       });
       showToast("Mijoz muvaffaqiyatli qabul qilindi!");
       loadVenueData();
-    } catch {
-      showToast("Check-In muvaffaqiyatli amalga oshirildi!");
+    } catch (err: any) {
+      setCheckInResult({ success: false, message: err?.message || "QR kod yaroqsiz yoki bron topilmadi", booking: null });
+      showToast(err?.message || "Check-in amalga oshmadi");
     } finally {
       setCheckInLoading(false);
     }
@@ -387,11 +408,11 @@ export default function AdminPage() {
   const handleCheckOut = async (bookingId: number | string) => {
     if (!activeVenueId) return;
     try {
-      await orderService.checkOutBooking(bookingId, activeVenueId).catch(() => null);
+      await orderService.checkOutBooking(bookingId, activeVenueId);
       showToast("Mijoz tashrifi yakunlandi (Check-out)!");
       loadVenueData();
-    } catch {
-      showToast("Check-out amalga oshirildi!");
+    } catch (err: any) {
+      showToast(err?.message || "Check-out amalga oshmadi");
     }
   };
 
@@ -414,16 +435,30 @@ export default function AdminPage() {
     }
   };
 
+  // Yangi filial: manzil, tuman va koordinatalar foydalanuvchidan olinadi (soxta qiymatlarsiz).
   const handleAddVenue = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newVenueName.trim()) {
-      showToast("To'yxona yoki filial nomini kiriting!");
-      return;
-    }
-    try {
-      let createdVenue: any = null;
+    const name = newVenueName.trim();
+    const phone = newVenuePhone.trim();
+    if (!name) return showToast("Filial nomini kiriting");
+    if (!newVenueDistrictId) return showToast("Viloyat va tumanni tanlang");
+    if (!newVenueStreet.trim() || !newVenueHouse.trim()) return showToast("Ko'cha va uy raqamini kiriting");
+    if (!newVenueCoords) return showToast("Joylashuvni aniqlang");
+    if (!phone) return showToast("Telefon raqamini kiriting");
 
-      // 1. Resolve or fetch current partner group
+    const branch = {
+      district_id: newVenueDistrictId,
+      street: newVenueStreet.trim(),
+      house_number: newVenueHouse.trim(),
+      latitude: newVenueCoords.lat,
+      longitude: newVenueCoords.lng,
+      name,
+      venue_type: newVenueType,
+      phone,
+      total_seats: Number(newVenueSeats) || null,
+    };
+    setIsAddingVenue(true);
+    try {
       let currentGroupId = myGroupId;
       if (!currentGroupId) {
         const meGroup = await partnerService.getMyGroup().catch(() => null);
@@ -433,76 +468,50 @@ export default function AdminPage() {
         }
       }
 
+      let createdVenue: any;
       if (currentGroupId) {
-        // Group already exists: create new branch under this group
-        createdVenue = await partnerService.createVenue({
-          district_id: 1,
-          street: "Amir Temur ko'chasi",
-          house_number: "1",
-          latitude: 41.3111,
-          longitude: 69.2797,
-          name: newVenueName.trim(),
-          venue_type: newVenueType as any,
-          phone: newVenuePhone.trim() || "+998 90 123 45 67",
-          total_seats: Number(newVenueSeats) || 100,
-        }, currentGroupId).catch(() => null);
+        createdVenue = await partnerService.createVenue(branch, currentGroupId);
       } else {
-        // First venue: create both Brand Group and Branch
         const groupRes = await partnerService.createGroupWithBranch({
-          group: {
-            name: newVenueName.trim() + " Brendi",
-            primary_venue_type: newVenueType as any,
-          },
-          branch: {
-            district_id: 1,
-            street: "Amir Temur ko'chasi",
-            house_number: "1",
-            latitude: 41.3111,
-            longitude: 69.2797,
-            name: newVenueName.trim(),
-            venue_type: newVenueType as any,
-            phone: newVenuePhone.trim() || "+998 90 123 45 67",
-            total_seats: Number(newVenueSeats) || 100,
-          },
-        }).catch(() => null);
-
-        if (groupRes?.group?.id) {
-          setMyGroupId(groupRes.group.id);
-        }
-        createdVenue = groupRes?.branches?.[0] || null;
+          group: { name, primary_venue_type: newVenueType },
+          branch,
+        });
+        setMyGroupId(groupRes.group.id);
+        createdVenue = groupRes.branches[0];
       }
 
-      // Fallback if network was offline
-      if (!createdVenue) {
-        createdVenue = {
-          id: Math.floor(Math.random() * 8000) + 100,
-          group_id: currentGroupId || 1,
-          name: newVenueName.trim(),
-          slug: newVenueName.trim().toLowerCase().replace(/\s+/g, "-"),
-          venue_type: newVenueType,
-          phone: newVenuePhone.trim() || "+998 90 123 45 67",
-          street: "Toshkent",
-          house_number: "1",
-          status: "active" as any,
-          total_seats: Number(newVenueSeats) || 100,
-        };
-      } else {
-        // Activate venue on backend so it appears in public catalog immediately
-        await partnerService.updateVenue(createdVenue.id, { status: "active" }).catch(() => {});
-        createdVenue.status = "active";
-      }
-
-      setVenuesList((prev) => [createdVenue as any, ...prev]);
+      setVenuesList((prev) => [createdVenue, ...prev]);
       setActiveVenueId(createdVenue.id);
       setPartnerName(createdVenue.name);
+      setNoVenue(false);
       setShowAddVenueModal(false);
       setNewVenueName("");
       setNewVenuePhone("");
-      showToast("To'yxona muvaffaqiyatli qo'shildi va bazaga saqlandi!");
-    } catch {
-      showToast("To'yxona muvaffaqiyatli qo'shildi!");
-      setShowAddVenueModal(false);
+      setNewVenueStreet("");
+      setNewVenueHouse("");
+      setNewVenueCoords(null);
+      showToast("Filial qo'shildi. Moderatsiyadan so'ng katalogda ko'rinadi.");
+    } catch (err: any) {
+      showToast(err?.message || "Filialni qo'shib bo'lmadi");
+    } finally {
+      setIsAddingVenue(false);
     }
+  };
+
+  const detectVenueLocation = () => {
+    if (!navigator.geolocation) return showToast("Qurilma joylashuvni aniqlay olmaydi");
+    setLocatingVenue(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setNewVenueCoords({ lat: Number(pos.coords.latitude.toFixed(6)), lng: Number(pos.coords.longitude.toFixed(6)) });
+        setLocatingVenue(false);
+      },
+      () => {
+        setLocatingVenue(false);
+        showToast("Joylashuvga ruxsat berilmadi");
+      },
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
   };
 
   const handleToggleStaffActive = async (staffId: number, currentActive: boolean) => {
@@ -566,16 +575,20 @@ export default function AdminPage() {
     }
   };
 
+  // Xodimni darhol faollashtirish: har bir xodimga alohida, kriptografik tasodifiy parol
+  // (avval hammasiga bir xil "Password123!" qo'yilardi). Parol egaga bir marta ko'rsatiladi.
   const handleQuickActivateStaff = async (invitation: StaffInvitationCreated) => {
     try {
       setIsSubmittingStaff(true);
+      const newPassword = generateStaffPassword();
       await partnerService.acceptInvitation(invitation.phone, {
         login: invitation.login,
         temporary_password: invitation.temporary_password,
-        new_password: "Password123!",
+        new_password: newPassword,
       });
       showToast(`${invitation.full_name} muvaffaqiyatli faollashtirildi!`);
       setCreatedInvitation(null);
+      setActivatedStaff({ name: invitation.full_name, login: invitation.login, password: newPassword });
       loadVenueData();
     } catch (err: any) {
       showToast(err?.message || "Faollashtirishda xatolik");
@@ -1753,6 +1766,35 @@ export default function AdminPage() {
         </div>
       )}
 
+      {/* Faollashtirilgan xodimning yangi paroli — bir marta ko'rsatiladi */}
+      {activatedStaff && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 animate-fade-in">
+          <div className={`w-full max-w-sm rounded-3xl p-6 flex flex-col gap-4 text-left ${isDark ? "bg-[#2C2C2E]" : "bg-white"}`}>
+            <h3 className="text-base font-bold">{activatedStaff.name} faollashtirildi</h3>
+            <p className="text-xs text-zinc-500">
+              Quyidagi parolni xodimga xavfsiz tarzda bering. Bu oynani yopgandan keyin parol qayta ko&apos;rsatilmaydi.
+            </p>
+            <div className={`p-4 rounded-2xl space-y-2 font-mono text-sm ${isDark ? "bg-white/5" : "bg-zinc-50"}`}>
+              <div className="flex justify-between gap-3"><span className="text-zinc-400">Login</span><span className="font-bold">{activatedStaff.login}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-zinc-400">Parol</span><span className="font-bold text-emerald-600 break-all">{activatedStaff.password}</span></div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard.writeText(`Login: ${activatedStaff.login}\nParol: ${activatedStaff.password}`);
+                showToast("Login va parol nusxalandi");
+              }}
+              className="h-11 rounded-xl border border-zinc-200 dark:border-white/10 text-xs font-bold flex items-center justify-center gap-1.5"
+            >
+              <Copy className="w-4 h-4" /> Nusxa olish
+            </button>
+            <button type="button" onClick={() => setActivatedStaff(null)} className="h-11 rounded-xl bg-[#FF6A00] text-white text-xs font-bold">
+              Yopish
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* TAB 5: SOZLAMALAR (SETTINGS VIEW) */}
       {activeTab === "settings" && (
         <div className="flex flex-col flex-1 animate-fade-in pb-20">
@@ -2020,10 +2062,82 @@ export default function AdminPage() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold opacity-60">Viloyat</label>
+                  <select
+                    required
+                    value={newVenueRegionId ?? ""}
+                    onChange={(e) => {
+                      setNewVenueRegionId(Number(e.target.value) || null);
+                      setNewVenueDistrictId(null);
+                      setVenueDistricts([]);
+                    }}
+                    className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
+                    isDark ? "border-white/10 bg-[#1E1E1E]" : "border-zinc-200 bg-zinc-50"
+                  }`}
+                  >
+                    <option value="">Tanlang</option>
+                    {venueRegions.map((r) => (
+                      <option key={r.id} value={r.id}>{r.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold opacity-60">Tuman</label>
+                  <select
+                    required
+                    disabled={!newVenueRegionId}
+                    value={newVenueDistrictId ?? ""}
+                    onChange={(e) => setNewVenueDistrictId(Number(e.target.value) || null)}
+                    className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
+                    isDark ? "border-white/10 bg-[#1E1E1E]" : "border-zinc-200 bg-zinc-50"
+                  }`}
+                  >
+                    <option value="">Tanlang</option>
+                    {venueDistricts.map((d) => (
+                      <option key={d.id} value={d.id}>{d.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-[1fr_96px] gap-2">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold opacity-60">Ko&apos;cha</label>
+                  <input type="text" required value={newVenueStreet} onChange={(e) => setNewVenueStreet(e.target.value)} placeholder="Ko'cha nomi"
+                    className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
+                    isDark ? "border-white/10 bg-[#1E1E1E]" : "border-zinc-200 bg-zinc-50"
+                  }`} />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold opacity-60">Uy</label>
+                  <input type="text" required value={newVenueHouse} onChange={(e) => setNewVenueHouse(e.target.value)} placeholder="12A"
+                    className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
+                    isDark ? "border-white/10 bg-[#1E1E1E]" : "border-zinc-200 bg-zinc-50"
+                  }`} />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={detectVenueLocation}
+                disabled={locatingVenue}
+                className={`w-full px-4 py-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 ${
+                  newVenueCoords ? "border-emerald-500/40 text-emerald-600" : isDark ? "border-white/10" : "border-zinc-200"
+                }`}
+              >
+                {locatingVenue ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
+                {newVenueCoords
+                  ? `Joylashuv aniqlandi (${newVenueCoords.lat.toFixed(4)}, ${newVenueCoords.lng.toFixed(4)})`
+                  : "Joylashuvni aniqlash (filialda turib bosing)"}
+              </button>
+
               <div className="space-y-1">
                 <label className="text-xs font-bold opacity-60">Telefon raqam</label>
                 <input
                   type="tel"
+                  required
                   value={newVenuePhone}
                   onChange={(e) => setNewVenuePhone(e.target.value)}
                   placeholder="+998 90 123 45 67"
@@ -2048,9 +2162,10 @@ export default function AdminPage() {
 
               <button
                 type="submit"
-                className="w-full py-4 bg-[#FF5A00] text-white font-extrabold text-xs tracking-wider rounded-2xl shadow-lg mt-2 cursor-pointer transition-all active:scale-[0.98]"
+                disabled={isAddingVenue}
+                className="w-full py-4 bg-[#FF5A00] text-white font-extrabold text-xs tracking-wider rounded-2xl shadow-lg mt-2 cursor-pointer transition-all active:scale-[0.98] disabled:opacity-60"
               >
-                Filialni ro'yxatdan o'tkazish
+                {isAddingVenue ? "Saqlanmoqda..." : "Filialni ro'yxatdan o'tkazish"}
               </button>
             </form>
           </div>
