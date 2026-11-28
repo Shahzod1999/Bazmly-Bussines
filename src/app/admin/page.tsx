@@ -8,7 +8,7 @@ import { PanelBottomNav, PanelTopBar } from "@/components/partner/chrome";
 import { OrdersTab } from "@/components/partner/orders-tab";
 import { HomeTab } from "@/components/partner/home-tab";
 import { MenuTab } from "@/components/partner/menu-tab";
-import { SettingsTab } from "@/components/partner/settings-tab";
+import { SettingsTab, type VenueSettings } from "@/components/partner/settings-tab";
 import { StaffTab } from "@/components/partner/staff-tab";
 import { MenuItemWizard, type WizardResult } from "@/components/partner/menu-item-wizard";
 import {
@@ -42,6 +42,7 @@ import {
   VenueZoneRead,
   StaffCountsRead,
   StaffRoleRead,
+  VenueUpdate,
   StaffInvitationCreated,
   getAccessToken,
   clearTokens,
@@ -97,8 +98,7 @@ export default function AdminPage() {
   const [venueHours, setVenueHours] = useState("");
   const [partnerLocation, setPartnerLocation] = useState("");
   const [venuePhoto, setVenuePhoto] = useState<string | null>(null);
-  const [savedVenueName, setSavedVenueName] = useState("");
-  const [savedVenueHours, setSavedVenueHours] = useState("");
+  const [venueSettings, setVenueSettings] = useState<VenueSettings | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [showVenueDropdown, setShowVenueDropdown] = useState(false);
 
@@ -243,8 +243,18 @@ export default function AdminPage() {
         const day = d.working_hours.find((h) => h.weekday === todayApi && !h.is_closed) ?? d.working_hours.find((h) => !h.is_closed);
         const hours = day?.opens_at && day?.closes_at ? `${day.opens_at.slice(0, 5)} - ${day.closes_at.slice(0, 5)}` : "";
         setVenueHours(hours);
-        setSavedVenueHours(hours);
-        setSavedVenueName(v.name);
+        setVenueSettings({
+          name: v.name,
+          venueType: v.venue_type ?? d.venue_type,
+          totalSeats: v.total_seats ?? null,
+          minAdvanceDays: v.min_advance_booking_days ?? 1,
+          opens: day?.opens_at?.slice(0, 5) ?? "",
+          closes: day?.closes_at?.slice(0, 5) ?? "",
+          workdays: Array.from({ length: 7 }, (_, i) => {
+            const h = d.working_hours.find((x) => x.weekday === i);
+            return d.working_hours.length === 0 ? true : !!h && !h.is_closed;
+          }),
+        });
       })
       .catch(() => {
         if (alive) setPartnerLocation("");
@@ -254,36 +264,37 @@ export default function AdminPage() {
     };
   }, [activeVenueId]);
 
-  const settingsDirty = partnerName.trim() !== savedVenueName || venueHours.trim() !== savedVenueHours;
-
-  /** Nom va ish vaqtini backend'ga saqlash (ish vaqti — haftaning barcha kunlari uchun) */
-  const handleSaveSettings = async () => {
-    if (!activeVenueId) return;
-    const name = partnerName.trim();
-    if (!name) return showToast("Muassasa nomini kiriting");
-    const m = venueHours.trim().match(/^(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$/);
-    if (venueHours.trim() && !m) return showToast("Ish vaqtini 09:00 - 23:00 ko'rinishida kiriting");
+  // Sozlamalarni saqlash: faqat o'zgargan maydonlar yuboriladi (PATCH venue + PUT ish vaqti).
+  const handleSaveSettings = async (next: VenueSettings): Promise<boolean> => {
+    if (!activeVenueId || !venueSettings) return false;
+    const prev = venueSettings;
     setSavingSettings(true);
     try {
-      if (name !== savedVenueName) {
-        await partnerService.updateVenue(activeVenueId, { name });
-        setSavedVenueName(name);
-        setVenuesList((prev) => prev.map((v) => (v.id === activeVenueId ? { ...v, name } : v)));
-      }
-      if (m && venueHours.trim() !== savedVenueHours) {
-        const pad = (h: string) => h.padStart(2, "0");
-        const opens_at = `${pad(m[1])}:${m[2]}:00`;
-        const closes_at = `${pad(m[3])}:${m[4]}:00`;
+      const patch: VenueUpdate = {};
+      if (next.name !== prev.name) patch.name = next.name;
+      if (next.venueType !== prev.venueType) patch.venue_type = next.venueType;
+      if (next.totalSeats !== prev.totalSeats) patch.total_seats = next.totalSeats;
+      if (next.minAdvanceDays !== prev.minAdvanceDays) patch.min_advance_booking_days = next.minAdvanceDays;
+      if (Object.keys(patch).length) await partnerService.updateVenue(activeVenueId, patch);
+      const hoursChanged = next.opens !== prev.opens || next.closes !== prev.closes || next.workdays.join() !== prev.workdays.join();
+      if (hoursChanged && next.opens && next.closes) {
         await partnerService.updateWorkingHours(activeVenueId, {
-          days: Array.from({ length: 7 }, (_, weekday) => ({ weekday, opens_at, closes_at, is_closed: false })),
+          days: next.workdays.map((on, weekday) =>
+            on ? { weekday, opens_at: `${next.opens}:00`, closes_at: `${next.closes}:00`, is_closed: false } : { weekday, is_closed: true }
+          ),
         });
-        const normalized = `${opens_at.slice(0, 5)} - ${closes_at.slice(0, 5)}`;
-        setVenueHours(normalized);
-        setSavedVenueHours(normalized);
+        setVenueHours(`${next.opens} - ${next.closes}`);
+      }
+      setVenueSettings(next);
+      if (patch.name) {
+        setPartnerName(next.name);
+        setVenuesList((p) => p.map((v) => (v.id === activeVenueId ? { ...v, name: next.name } : v)));
       }
       showToast("Sozlamalar saqlandi");
+      return true;
     } catch (err: any) {
       showToast(err?.message || "Sozlamalarni saqlab bo'lmadi");
+      return false;
     } finally {
       setSavingSettings(false);
     }
@@ -1184,17 +1195,13 @@ export default function AdminPage() {
           name={partnerName}
           location={partnerLocation}
           photo={venuePhoto}
-          hours={venueHours}
+          venue={venueSettings}
           dark={isDark}
           saving={savingSettings}
-          dirty={settingsDirty}
-          onNameChange={setPartnerName}
-          onHoursChange={setVenueHours}
           onSave={handleSaveSettings}
           onAddBranch={() => setShowAddVenueModal(true)}
           onMessages={() => setActiveTab("bookings")}
           onToggleTheme={toggleTheme}
-          onLanguages={() => showToast("Hozircha faqat o'zbek tili")}
           onHelp={() => showToast("Yordam bo'limi tez orada")}
           onLogout={handleLogout}
         />
