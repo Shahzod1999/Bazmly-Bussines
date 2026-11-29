@@ -12,9 +12,42 @@ import {
   UserProfileUpdate,
   PasswordChange,
   RefreshRequest,
+  VerificationPurpose,
+  PhoneCodeSent,
+  PhoneVerified,
+  PasswordReset,
 } from "../types";
 
 export const authService = {
+  // Telegram orqali tasdiqlash kodini yuborish (raqamda Telegram bo'lmasa `phone_has_no_telegram`)
+  async sendCode(phone: string, purpose: VerificationPurpose): Promise<PhoneCodeSent> {
+    return apiFetch<PhoneCodeSent>("/api/v1/auth/phone/send-code", {
+      method: "POST",
+      body: JSON.stringify({ phone, purpose }),
+      skipAuth: true,
+    });
+  },
+
+  // Kodni bir martalik verification_token ga almashtirish
+  async verifyCode(phone: string, purpose: VerificationPurpose, code: string): Promise<PhoneVerified> {
+    return apiFetch<PhoneVerified>("/api/v1/auth/phone/verify", {
+      method: "POST",
+      body: JSON.stringify({ phone, purpose, code }),
+      skipAuth: true,
+    });
+  },
+
+  // Parolni tiklash: yangi tokenlar qaytadi
+  async resetPassword(data: PasswordReset): Promise<TokenPair> {
+    const res = await apiFetch<TokenPair>("/api/v1/auth/password/reset", {
+      method: "POST",
+      body: JSON.stringify(data),
+      skipAuth: true,
+    });
+    setTokens(res);
+    return res;
+  },
+
   // Check if phone number is registered
   async checkPhone(phone: string): Promise<PhoneCheckResult> {
     return apiFetch<PhoneCheckResult>("/api/v1/auth/phone-check", {

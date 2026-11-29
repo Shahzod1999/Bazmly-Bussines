@@ -132,7 +132,7 @@ export function HomeTab({
         {/* Restoranlar va hodimlar soni */}
         <div className="grid grid-cols-2 gap-[15px]">
           {[
-            { title: "Restoranlar soni", value: branchesTotal, icon: <StoreIcon className="size-[25px]" />, onClick: onBranches },
+            { title: "Filiallar soni", value: branchesTotal, icon: <StoreIcon className="size-[25px]" />, onClick: onBranches },
             { title: "Hodimlar soni", value: staffTotal, icon: <ProfileUsersIcon className="size-[25px]" />, onClick: onStaff },
           ].map((c) => (
             <button key={c.title} type="button" onClick={c.onClick} className="flex h-[91px] flex-col gap-2.5 rounded-[20px] bg-[#F0F0F0] p-3.5 text-left text-black active:scale-[0.99] dark:bg-white/10 dark:text-white">

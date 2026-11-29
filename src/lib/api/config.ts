@@ -195,3 +195,7 @@ export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}):
 
   return (await response.json()) as T;
 }
+
+export function isApiError(err: unknown): err is BazmlyApiError {
+  return err instanceof BazmlyApiError;
+}

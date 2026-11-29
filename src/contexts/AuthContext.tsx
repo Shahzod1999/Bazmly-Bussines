@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import {
   UserRead,
   PhoneLogin,
+  PhoneCheckResult,
   PhoneRegister,
   StaffLogin,
   UserProfileUpdate,
@@ -23,7 +24,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isPartner: boolean;
   isAdmin: boolean;
-  checkPhone: (phone: string) => Promise<{ phone: string; registered: boolean; password_required: boolean }>;
+  checkPhone: (phone: string) => Promise<PhoneCheckResult>;
   login: (data: PhoneLogin) => Promise<TokenPair>;
   register: (data: PhoneRegister) => Promise<TokenPair>;
   loginStaff: (data: StaffLogin) => Promise<TokenPair>;

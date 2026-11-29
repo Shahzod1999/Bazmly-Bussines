@@ -54,6 +54,26 @@ export interface PhoneCheckResult {
   phone: string;
   registered: boolean;
   password_required: boolean;
+  /** Kirish uchun Telegram'ga yuborilgan kod kerakmi */
+  verification_required?: boolean;
+}
+
+/** Telegram orqali tasdiqlash kodi nima uchun ishlatiladi */
+export type VerificationPurpose = "register" | "login" | "reset_password";
+
+export interface PhoneCodeSent {
+  resend_after_seconds: number;
+  expires_in_seconds: number;
+}
+
+export interface PhoneVerified {
+  verification_token: string;
+}
+
+export interface PasswordReset {
+  phone: string;
+  verification_token: string;
+  new_password: string;
 }
 
 export interface PhoneRegister {
@@ -63,11 +83,13 @@ export interface PhoneRegister {
   password?: string | null;
   language_id?: number | null;
   district_id?: number | null;
+  verification_token?: string | null;
 }
 
 export interface PhoneLogin {
   phone: string;
   password?: string | null;
+  verification_token?: string | null;
 }
 
 export interface TelegramLogin {
