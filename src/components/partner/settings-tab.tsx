@@ -295,45 +295,56 @@ export function SettingsTab({
     { label: "Akkauntdan chiqish", icon: <LogoutIcon className="size-6 text-[#8D8D8D]" />, onClick: onLogout },
   ];
 
+  // Asosiy ekran (Figma 3299:10567): butun ekranga sig'adi, aylantirilmaydi — o'lchamlar ekran balandligiga
+  // qarab kichrayadi (Telegram to'liq ekran: yuqori zona va pastki menyu chiqarib tashlanadi)
   return (
-    <div className="flex flex-col items-center pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
-      <h1 className="flex h-8 items-center pt-[38px] text-[20px] font-bold text-black box-content dark:text-white">Sozlamalar</h1>
+    <div className="flex h-[calc(var(--tg-viewport-height)-var(--tg-safe-top))] flex-col items-center overflow-hidden pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
+      <h1 className="flex shrink-0 items-center pt-[clamp(8px,3dvh,38px)] text-[clamp(18px,2.4dvh,20px)] font-bold text-black dark:text-white">Sozlamalar</h1>
 
-      <div className="mt-6 flex flex-col items-center text-center">
-        {avatar}
-        <h2 className="mt-2 text-[18px] leading-[23px] font-semibold text-black dark:text-white">{name}</h2>
-        {location && (
-          <p className="mt-[11px] flex items-center gap-2.5 text-[13px] font-medium text-black dark:text-white/70">
-            <LocationPinIcon className="size-[19px] shrink-0" />
-            {location}
-          </p>
-        )}
-        <div className="mt-[17px] flex gap-[17px]">
-          <button type="button" disabled={!venue} onClick={() => { if (venue) { setForm(venue); setSub(null); setError(""); setEditing(true); } }} className="h-[35px] disabled:opacity-50 min-w-[124px] rounded-[11px] border border-[#E85102] bg-white px-3 text-[15px] text-[#E85102] dark:bg-transparent">
-            Tahrirlash
-          </button>
-          <button type="button" onClick={onAddBranch} className="h-[35px] min-w-[124px] rounded-[11px] bg-[#E85102] px-3 text-[15px] text-white">
-            Filial qo‘shish
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-[23px] flex w-[calc(100%-50px)] flex-col gap-5 rounded-[20px] border-2 border-[#F2F2F2] bg-white px-4 py-3 dark:border-white/5 dark:bg-transparent">
-        {rows.map((r) => (
-          <button key={r.label} type="button" onClick={r.onClick} className="flex h-11 items-center justify-between rounded-[10px] bg-[#F2F2F2] px-2.5 text-left dark:bg-white/10">
-            <span className="flex items-center gap-5">
-              {r.icon}
-              <span className="text-[16px] font-medium text-black dark:text-white">{r.label}</span>
-            </span>
-            {r.toggle ? (
-              <span role="switch" aria-checked={dark} className={`relative h-5 w-[37px] rounded-[20px] transition-colors ${dark ? "bg-[#3B95FF]" : "bg-[#D9D9D9]"}`}>
-                <span className={`absolute top-[3px] size-3.5 rounded-full bg-white transition-all ${dark ? "left-5" : "left-[3px]"}`} />
-              </span>
+      <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-evenly">
+        <div className="flex flex-col items-center text-center">
+          <span className="relative grid size-[clamp(72px,13dvh,150px)] place-items-center overflow-hidden rounded-full bg-[#F2F2F2] dark:bg-white/10">
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photo} alt="" className="size-full object-cover" />
             ) : (
-              <ArrowRightIcon className="size-6 text-black dark:text-white" />
+              <Building2 className="size-[38%] text-[#FF6A00]" aria-hidden="true" />
             )}
-          </button>
-        ))}
+          </span>
+          <h2 className="mt-2 max-w-[calc(100vw-50px)] truncate text-[clamp(16px,2.2dvh,18px)] leading-tight font-semibold text-black dark:text-white">{name}</h2>
+          {location && (
+            <p className="mt-[clamp(4px,1dvh,11px)] flex items-center gap-2 text-[13px] font-medium text-black dark:text-white/70">
+              <LocationPinIcon className="size-[18px] shrink-0" />
+              <span className="truncate">{location}</span>
+            </p>
+          )}
+          <div className="mt-[clamp(10px,1.8dvh,17px)] flex gap-[14px]">
+            <button type="button" disabled={!venue} onClick={() => { if (venue) { setForm(venue); setSub(null); setError(""); setEditing(true); } }} className="h-[35px] min-w-[124px] rounded-[11px] border border-[#E85102] bg-white px-3 text-[15px] text-[#E85102] disabled:opacity-50 dark:bg-transparent">
+              Tahrirlash
+            </button>
+            <button type="button" onClick={onAddBranch} className="h-[35px] min-w-[124px] rounded-[11px] bg-[#E85102] px-3 text-[15px] text-white">
+              Filial qo‘shish
+            </button>
+          </div>
+        </div>
+
+        <div className="flex w-[calc(100%-50px)] flex-col gap-[clamp(6px,1.5dvh,20px)] rounded-[20px] border-2 border-[#F2F2F2] bg-white px-4 py-[clamp(8px,1.4dvh,12px)] dark:border-white/5 dark:bg-transparent">
+          {rows.map((r) => (
+            <button key={r.label} type="button" onClick={r.onClick} className="flex h-[clamp(36px,5.2dvh,44px)] items-center justify-between rounded-[10px] bg-[#F2F2F2] px-2.5 text-left dark:bg-white/10">
+              <span className="flex items-center gap-4">
+                {r.icon}
+                <span className="text-[16px] font-medium text-black dark:text-white">{r.label}</span>
+              </span>
+              {r.toggle ? (
+                <span role="switch" aria-checked={dark} className={`relative h-5 w-[37px] rounded-[20px] transition-colors ${dark ? "bg-[#3B95FF]" : "bg-[#D9D9D9]"}`}>
+                  <span className={`absolute top-[3px] size-3.5 rounded-full bg-white transition-all ${dark ? "left-5" : "left-[3px]"}`} />
+                </span>
+              ) : (
+                <ArrowRightIcon className="size-6 text-black dark:text-white" />
+              )}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

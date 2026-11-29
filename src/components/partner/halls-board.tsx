@@ -1,23 +1,35 @@
 "use client";
 
 // Buyurtmalar → "Zallar" (faqat to'yxona): restoran stollari o'rniga.
-//  - Zal oqimi: tanlangan zal va kun(lar) bo'yicha har bir seans — bo'sh / band (bron) / yopiq
-//  - Stollar boshqaruvi: bitta stoldagi mehmonlar va bitta ofitsiantga stollar → zalga sig'adigan stollar,
-//    kerakli ofitsiantlar; band seansda mehmonlar soniga qarab stollar soni
-// Ma'lumot: GET /venue/hall/settings, /venue/hall/events, /venue/hall/blocks.
-// Saqlash: PUT /venue/hall/settings (faqat table_size va tables_per_waiter almashadi).
+//  1) Zallar holati: har bir zal (kichik, katta ...) kartasi — tanlangan kundagi seanslar: bo'sh / band / yopiq
+//  2) Zal bosilganda — restoran "Stollar" ko'rinishidagi kabi zal stollari xaritasi. Har bir stol 8–10 kishilik;
+//     stollar soni = sig'im / 10. Band seansda mehmonlar soniga qarab (10 kishidan) stollar "Band" bo'ladi.
+// Ma'lumot: GET /venue/hall/settings (zallar, seanslar), /venue/hall/events (bronlar), /venue/hall/blocks (yopiq joylar).
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Minus, Plus } from "lucide-react";
-import { hallService, type HallBlockRead, type HallEventRead, type HallEventStage, type HallEventType, type HallSettingsRead } from "@/lib/api";
+import { Loader2 } from "lucide-react";
+import {
+  hallService,
+  type HallBlockRead,
+  type HallEventRead,
+  type HallEventStage,
+  type HallEventType,
+  type HallRoom,
+  type HallSettingsRead,
+} from "@/lib/api";
+import { BackIosIcon, GroupIcon, PersonIcon, TableIcon } from "./icons";
 
-const STAGE: Record<HallEventStage, { label: string; cls: string }> = {
-  new: { label: "Yangi", cls: "bg-[#FFF0E5] text-[#FF6A00]" },
-  contacted: { label: "Bog‘lanildi", cls: "bg-[#EFF6FF] text-[#3B82F6]" },
-  viewed: { label: "Ko‘rib ketdi", cls: "bg-[#EFF6FF] text-[#3B82F6]" },
-  deposit: { label: "Zaklad olindi", cls: "bg-[#ECFDF5] text-[#10B981]" },
-  held: { label: "Band qilingan", cls: "bg-[#ECFDF5] text-[#10B981]" },
-  completed: { label: "O‘tkazildi", cls: "bg-[#F1F5F9] text-[#64748B]" },
-  cancelled: { label: "Bekor qilindi", cls: "bg-[#FEF2F2] text-[#EF4444]" },
+/** Bitta stol: kamida 8, ko'pi bilan 10 mehmon */
+export const TABLE_MIN = 8;
+export const TABLE_MAX = 10;
+
+const STAGE: Record<HallEventStage, string> = {
+  new: "Yangi",
+  contacted: "Bog‘lanildi",
+  viewed: "Ko‘rib ketdi",
+  deposit: "Zaklad olindi",
+  held: "Band qilingan",
+  completed: "O‘tkazildi",
+  cancelled: "Bekor qilindi",
 };
 const EVENT: Record<HallEventType, string> = {
   wedding: "To‘y",
@@ -28,44 +40,30 @@ const EVENT: Record<HallEventType, string> = {
   other: "Tadbir",
 };
 const MON = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
-const WD = ["Yakshanba", "Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba"];
-const dayTitle = (iso: string) => {
+const WD = ["Yak", "Du", "Se", "Chor", "Pay", "Ju", "Sha"];
+const dayShort = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
-  const dt = new Date(y, m - 1, d);
-  return `${d} ${MON[m - 1]}, ${WD[dt.getDay()]}`;
+  return `${d} ${MON[m - 1].slice(0, 3)}, ${WD[new Date(y, m - 1, d).getDay()]}`;
 };
-const ceilDiv = (a: number, b: number) => (b > 0 ? Math.ceil(a / b) : 0);
+const tablesFor = (people: number) => Math.ceil(people / TABLE_MAX);
 
-function Stepper({ label, hint, value, min, max, onChange }: { label: string; hint: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <p className="text-[15px] font-semibold text-[#0F172A] dark:text-white">{label}</p>
-        <p className="text-[12px] text-[#64748B] dark:text-white/60">{hint}</p>
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
-        <button type="button" aria-label={`${label}: kamaytirish`} disabled={value <= min} onClick={() => onChange(value - 1)} className="grid size-9 place-items-center rounded-full border border-[#E2E8F0] text-[#0F172A] disabled:opacity-40 dark:border-white/15 dark:text-white">
-          <Minus className="size-4" />
-        </button>
-        <span className="w-8 text-center text-[18px] font-bold tabular-nums text-[#0F172A] dark:text-white">{value}</span>
-        <button type="button" aria-label={`${label}: oshirish`} disabled={value >= max} onClick={() => onChange(value + 1)} className="grid size-9 place-items-center rounded-full border border-[#E2E8F0] text-[#0F172A] disabled:opacity-40 dark:border-white/15 dark:text-white">
-          <Plus className="size-4" />
-        </button>
-      </div>
-    </div>
-  );
-}
+type SlotState = { kind: "bosh" } | { kind: "band"; ev: HallEventRead } | { kind: "yopiq"; block: HallBlockRead };
 
-export function HallsBoard({ venueId, days, onToast }: { venueId: number; days: string[]; onToast: (msg: string) => void }) {
+const chipCls = (on: boolean) =>
+  `h-[38px] shrink-0 rounded-full border px-5 text-[14px] font-medium transition-colors ${
+    on ? "border-[#FFE1CC] bg-[#FFF0E5] text-[#FF6A00]" : "border-[#E2E8F0] bg-white text-black dark:bg-white/5 dark:text-white"
+  }`;
+
+export function HallsBoard({ venueId, days }: { venueId: number; days: string[] }) {
   const [settings, setSettings] = useState<HallSettingsRead | null>(null);
   const [events, setEvents] = useState<HallEventRead[]>([]);
   const [blocks, setBlocks] = useState<HallBlockRead[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [hallKey, setHallKey] = useState<string | null>(null);
-  const [tableSize, setTableSize] = useState<number | null>(null);
-  const [perWaiter, setPerWaiter] = useState<number | null>(null);
-  const [saving, setSaving] = useState(false);
+  /** Ochilgan zal (stollar xaritasi) */
+  const [openHall, setOpenHall] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(null);
+  const [sessionKey, setSessionKey] = useState<string | null>(null);
   const from = days[0];
   const to = days[days.length - 1];
 
@@ -74,7 +72,7 @@ export function HallsBoard({ venueId, days, onToast }: { venueId: number; days: 
       Promise.all([hallService.getSettings(venueId), hallService.getEvents(venueId, from, to), hallService.getBlocks(venueId, from, to)])
         .then(([s, e, b]) => {
           setSettings(s);
-          setEvents(e);
+          setEvents(e.filter((x) => x.stage !== "cancelled"));
           setBlocks(b);
           setError("");
         })
@@ -104,123 +102,163 @@ export function HallsBoard({ venueId, days, onToast }: { venueId: number; days: 
       </div>
     );
   }
-
-  const halls = settings.halls;
-  const hall = halls.find((h) => h.key === hallKey) ?? halls[0];
-  const ts = tableSize ?? settings.table_size;
-  const pw = perWaiter ?? settings.tables_per_waiter;
-  const dirty = ts !== settings.table_size || pw !== settings.tables_per_waiter;
-  const live = events.filter((e) => e.stage !== "cancelled");
-
-  const save = async () => {
-    setSaving(true);
-    try {
-      const saved = await hallService.saveSettings(venueId, settings, { table_size: ts, tables_per_waiter: pw });
-      setSettings(saved);
-      setTableSize(null);
-      setPerWaiter(null);
-      onToast("Stollar sozlamasi saqlandi");
-    } catch (e: unknown) {
-      onToast((e as Error)?.message || "Saqlab bo‘lmadi");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (!hall) {
+  if (settings.halls.length === 0) {
     return <p className="px-5 py-10 text-center text-[14px] text-[#94A3B8]">Zallar hali kiritilmagan</p>;
   }
 
-  const hallTables = ceilDiv(hall.capacity, ts);
+  const activeDay = day && days.includes(day) ? day : days[0];
+  const slot = (hall: HallRoom, d: string, s: string): SlotState => {
+    const ev = events.find((e) => e.event_date === d && e.hall_key === hall.key && e.session_key === s);
+    if (ev) return { kind: "band", ev };
+    const block = blocks.find((b) => b.block_date === d && b.hall_key === hall.key && b.session_key === s);
+    return block ? { kind: "yopiq", block } : { kind: "bosh" };
+  };
+  const dayChips = days.length > 1 && (
+    <div role="group" aria-label="Kun" className="-mx-5 flex gap-3 overflow-x-auto px-5 scrollbar-none">
+      {days.map((d) => (
+        <button key={d} type="button" aria-pressed={activeDay === d} onClick={() => setDay(d)} className={chipCls(activeDay === d)}>
+          {dayShort(d)}
+        </button>
+      ))}
+    </div>
+  );
+
+  // ---------- 2) Zal stollari xaritasi ----------
+  const hall = settings.halls.find((h) => h.key === openHall);
+  if (hall) {
+    const sessions = settings.sessions;
+    const session = sessions.find((s) => s.key === sessionKey) ?? sessions[0];
+    const st = session ? slot(hall, activeDay, session.key) : ({ kind: "bosh" } as SlotState);
+    const total = tablesFor(hall.capacity);
+    const busy = st.kind === "band" ? Math.min(total, tablesFor(st.ev.guests)) : st.kind === "yopiq" ? total : 0;
+    return (
+      <div className="mt-5 flex flex-col gap-5 px-6">
+        <div className="-ml-2 flex items-center gap-1">
+          <button type="button" onClick={() => setOpenHall(null)} aria-label="Zallarga qaytish" className="grid size-10 place-items-center text-[#FF6A00]">
+            <BackIosIcon className="size-6" />
+          </button>
+          <div className="min-w-0">
+            <h2 className="text-[18px] font-bold text-[#0F172A] dark:text-white">{hall.name}</h2>
+            <p className="text-[13px] text-[#64748B]">
+              {hall.capacity} kishi · {total} ta stol ({TABLE_MIN}–{TABLE_MAX} kishilik)
+            </p>
+          </div>
+        </div>
+
+        {dayChips}
+        {sessions.length > 0 && (
+          <div role="group" aria-label="Seans" className="-mx-6 flex gap-3 overflow-x-auto px-6 scrollbar-none">
+            {sessions.map((s) => (
+              <button key={s.key} type="button" aria-pressed={session?.key === s.key} onClick={() => setSessionKey(s.key)} className={chipCls(session?.key === s.key)}>
+                {s.label} {s.starts_at}–{s.ends_at}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {st.kind === "band" && (
+          <div className="rounded-2xl border border-[#F1F5F9] border-l-4 border-l-[#FF6A00] bg-white p-3.5 dark:bg-white/5">
+            <p className="text-[14px] font-semibold text-[#0F172A] dark:text-white">
+              {EVENT[st.ev.event_type]} · {st.ev.contact_name}
+            </p>
+            <p className="text-[13px] text-[#64748B] tabular-nums">
+              {st.ev.guests} mehmon · {busy} ta stol band · {STAGE[st.ev.stage]}
+            </p>
+          </div>
+        )}
+        {st.kind === "yopiq" && (
+          <p className="rounded-2xl border border-[#F1F5F9] border-l-4 border-l-[#94A3B8] bg-white p-3.5 text-[14px] text-[#64748B] dark:bg-white/5">
+            Seans yopilgan{st.block.reason ? `: ${st.block.reason}` : ""}
+          </p>
+        )}
+
+        <p className="-mx-[11px] flex items-center gap-3 whitespace-nowrap text-[14px] font-medium text-black dark:text-white">
+          <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#FF6A00]" />Band</span>
+          <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#696969]" />Bo‘sh</span>
+          {st.kind === "yopiq" && <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#94A3B8]" />Yopiq</span>}
+        </p>
+
+        <ul className="grid grid-cols-2 gap-x-[28px] gap-y-5">
+          {Array.from({ length: total }, (_, i) => {
+            const taken = i < busy;
+            const closed = st.kind === "yopiq";
+            return (
+              <li
+                key={i}
+                className={`flex h-[150px] flex-col gap-3 rounded-2xl bg-white p-4 dark:bg-white/5 ${
+                  taken && !closed ? "border border-[#F1F5F9] border-l-4 border-l-[#FF6A00]" : "border border-[#F1F5F9] dark:border-white/10"
+                }`}
+              >
+                <div className="flex h-6 items-center justify-between">
+                  <span
+                    className={`rounded-md px-2.5 py-1 text-[12px] font-medium ${
+                      closed ? "bg-[#F1F5F9] text-[#94A3B8]" : taken ? "bg-[#FFF0E5] text-[#FF6A00]" : "bg-[#F1F5F9] text-[#64748B]"
+                    }`}
+                  >
+                    {closed ? "Yopiq" : taken ? "Band" : "Bo‘sh"}
+                  </span>
+                  <TableIcon className={`size-6 ${taken && !closed ? "text-[#FF6A00]" : "text-[#CBD5E1]"}`} />
+                </div>
+                <div className="flex flex-1 items-center justify-center">
+                  <span className={`text-[32px] font-bold tabular-nums dark:text-white ${taken && !closed ? "text-[#0F172A]" : "text-[#1E293B]"}`}>{String(i + 1).padStart(2, "0")}</span>
+                </div>
+                <div className={`flex items-center justify-center gap-1 text-[13px] font-medium ${taken && !closed ? "text-[#FF6A00]" : "text-[#94A3B8]"}`}>
+                  {taken ? <GroupIcon className="size-[18px]" /> : <PersonIcon className="size-[18px]" />}
+                  {TABLE_MIN}–{TABLE_MAX} kishi
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  }
+
+  // ---------- 1) Zallar holati ----------
   return (
-    <div className="mt-5 flex flex-col gap-6 px-5">
-      {/* Zallar */}
-      <div role="group" aria-label="Zal" className="-mx-5 flex gap-3 overflow-x-auto px-5 scrollbar-none">
-        {halls.map((h) => (
+    <div className="mt-5 flex flex-col gap-4 px-5">
+      {dayChips}
+      {settings.halls.map((h) => {
+        const slots = settings.sessions.map((s) => ({ s, st: slot(h, activeDay, s.key) }));
+        const bandCount = slots.filter((x) => x.st.kind === "band").length;
+        const free = slots.filter((x) => x.st.kind === "bosh").length;
+        const status =
+          slots.length === 0 ? null : free === slots.length ? { label: "Bo‘sh", cls: "bg-[#ECFDF5] text-[#10B981]" } : free === 0 ? { label: bandCount ? "To‘liq band" : "Yopiq", cls: "bg-[#FFF0E5] text-[#FF6A00]" } : { label: bandCount ? "Qisman band" : "Qisman yopiq", cls: "bg-[#EFF6FF] text-[#3B82F6]" };
+        return (
           <button
             key={h.key}
             type="button"
-            aria-pressed={hall.key === h.key}
-            onClick={() => setHallKey(h.key)}
-            className={`flex h-[44px] shrink-0 flex-col items-start justify-center rounded-2xl border px-4 text-left transition-colors ${
-              hall.key === h.key ? "border-[#FFE1CC] bg-[#FFF0E5] text-[#FF6A00]" : "border-[#E2E8F0] bg-white text-black dark:bg-white/5 dark:text-white"
-            }`}
+            onClick={() => {
+              setOpenHall(h.key);
+              setSessionKey(null);
+            }}
+            className="flex flex-col gap-3 rounded-2xl border border-[#F1F5F9] bg-white p-4 text-left active:scale-[0.99] dark:border-white/10 dark:bg-white/5"
           >
-            <span className="text-[14px] font-semibold leading-4">{h.name}</span>
-            <span className="text-[11px] font-medium leading-4 opacity-70">{h.capacity} kishi</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Zal oqimi */}
-      <section className="flex flex-col gap-3">
-        <h2 className="text-[16px] font-bold text-[#0F172A] dark:text-white">{hall.name} oqimi</h2>
-        {days.map((day) => (
-          <div key={day} className="flex flex-col gap-2">
-            {days.length > 1 && <p className="text-[13px] font-semibold text-[#64748B]">{dayTitle(day)}</p>}
-            {settings.sessions.map((s) => {
-              const ev = live.find((e) => e.event_date === day && e.hall_key === hall.key && e.session_key === s.key);
-              const block = blocks.find((b) => b.block_date === day && b.hall_key === hall.key && b.session_key === s.key);
-              return (
-                <div
-                  key={s.key}
-                  className={`flex flex-col gap-1.5 rounded-2xl border bg-white p-3.5 dark:bg-white/5 ${
-                    ev ? "border-[#F1F5F9] border-l-4 border-l-[#FF6A00]" : block ? "border-[#F1F5F9] border-l-4 border-l-[#94A3B8]" : "border-[#F1F5F9] dark:border-white/10"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[14px] font-semibold text-[#0F172A] dark:text-white">
-                      {s.label} <span className="font-medium text-[#94A3B8] tabular-nums">{s.starts_at}–{s.ends_at}</span>
-                    </span>
-                    {ev ? (
-                      <span className={`shrink-0 rounded-md px-2 py-0.5 text-[12px] font-medium ${STAGE[ev.stage].cls}`}>{STAGE[ev.stage].label}</span>
-                    ) : block ? (
-                      <span className="shrink-0 rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[12px] font-medium text-[#64748B]">Yopiq</span>
-                    ) : (
-                      <span className="shrink-0 rounded-md bg-[#ECFDF5] px-2 py-0.5 text-[12px] font-medium text-[#10B981]">Bo‘sh</span>
-                    )}
-                  </div>
-                  {ev && (
-                    <>
-                      <p className="text-[14px] text-[#0F172A] dark:text-white">
-                        {EVENT[ev.event_type]} · {ev.contact_name}
-                      </p>
-                      <p className="text-[13px] text-[#64748B] tabular-nums">
-                        {ev.guests} mehmon · {ceilDiv(ev.guests, ts)} ta stol · {ceilDiv(ceilDiv(ev.guests, ts), pw)} ofitsiant
-                      </p>
-                    </>
-                  )}
-                  {block?.reason && !ev && <p className="text-[13px] text-[#64748B]">{block.reason}</p>}
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[18px] font-bold text-[#0F172A] dark:text-white">{h.name}</p>
+                <p className="text-[13px] text-[#64748B]">
+                  {h.capacity} kishi · {tablesFor(h.capacity)} ta stol
+                </p>
+              </div>
+              {status && <span className={`shrink-0 rounded-md px-2.5 py-1 text-[12px] font-medium ${status.cls}`}>{status.label}</span>}
+            </div>
+            <div className="flex flex-col gap-2">
+              {slots.map(({ s, st }) => (
+                <div key={s.key} className="flex items-center justify-between gap-2 rounded-xl bg-[#F8FAFC] px-3 py-2 dark:bg-white/5">
+                  <span className="text-[13px] font-medium text-[#0F172A] dark:text-white">
+                    {s.label} <span className="text-[#94A3B8] tabular-nums">{s.starts_at}–{s.ends_at}</span>
+                  </span>
+                  <span className={`shrink-0 text-[12px] font-medium ${st.kind === "band" ? "text-[#FF6A00]" : st.kind === "yopiq" ? "text-[#94A3B8]" : "text-[#10B981]"}`}>
+                    {st.kind === "band" ? `${st.ev.guests} mehmon · ${tablesFor(st.ev.guests)} stol` : st.kind === "yopiq" ? "Yopiq" : "Bo‘sh"}
+                  </span>
                 </div>
-              );
-            })}
-            {settings.sessions.length === 0 && <p className="text-[13px] text-[#94A3B8]">Seanslar kiritilmagan</p>}
-          </div>
-        ))}
-      </section>
-
-      {/* Stollar boshqaruvi */}
-      <section className="flex flex-col gap-4 rounded-2xl border border-[#F1F5F9] bg-white p-4 dark:border-white/10 dark:bg-white/5">
-        <h2 className="text-[16px] font-bold text-[#0F172A] dark:text-white">Stollar boshqaruvi</h2>
-        <Stepper label="Bitta stolda" hint="Nechta mehmon o‘tiradi" value={ts} min={1} max={50} onChange={setTableSize} />
-        <Stepper label="Bitta ofitsiantga" hint="Nechta stol biriktiriladi" value={pw} min={1} max={50} onChange={setPerWaiter} />
-        <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl bg-[#FFF8F2] p-3 dark:bg-white/5">
-            <p className="text-[24px] font-bold tabular-nums text-[#FF6A00]">{hallTables}</p>
-            <p className="text-[12px] text-[#64748B]">{hall.name}ga sig‘adigan stol</p>
-          </div>
-          <div className="rounded-xl bg-[#FFF8F2] p-3 dark:bg-white/5">
-            <p className="text-[24px] font-bold tabular-nums text-[#FF6A00]">{ceilDiv(hallTables, pw)}</p>
-            <p className="text-[12px] text-[#64748B]">to‘liq zal uchun ofitsiant</p>
-          </div>
-        </div>
-        <p className="text-[12px] text-[#94A3B8]">Sozlama barcha zallar uchun umumiy.</p>
-        {dirty && (
-          <button type="button" disabled={saving} onClick={save} className="h-12 rounded-[16px] bg-[#FF6A00] text-[16px] font-semibold text-white disabled:opacity-60 active:scale-[0.99]">
-            {saving ? "Saqlanmoqda..." : "Saqlash"}
+              ))}
+            </div>
+            <span className="self-end text-[13px] font-medium text-[#FF6A00]">Stollarni ko‘rish ›</span>
           </button>
-        )}
-      </section>
+        );
+      })}
     </div>
   );
 }

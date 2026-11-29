@@ -55,7 +55,6 @@ export function OrdersTab({
   onBack,
   onDaysChange,
   hallVenueId = null,
-  onToast,
 }: {
   bookings: BookingListItem[];
   tableBoard: TableBoardRow[];
@@ -73,7 +72,6 @@ export function OrdersTab({
   onDaysChange?: (days: string[]) => void;
   /** To'yxona filiali: restoran "Stollar" o'rniga "Zallar" (zal oqimi + stollar boshqaruvi) */
   hallVenueId?: number | null;
-  onToast?: (msg: string) => void;
 }) {
   const queue = mode === "queue";
   const [tab, setTab] = useState<Tab>(queue ? "kutilmoqda" : hallVenueId ? "zallar" : "stollar");
@@ -181,7 +179,7 @@ export function OrdersTab({
           <Loader2 className="size-8 animate-spin text-[#FF6A00]" />
         </div>
       ) : tab === "zallar" && hallVenueId ? (
-        <HallsBoard venueId={hallVenueId} days={days} onToast={onToast ?? (() => {})} />
+        <HallsBoard venueId={hallVenueId} days={days} />
       ) : tab === "stollar" || tab === "zallar" ? (
         <TablesView board={tableBoard} zones={zones} onGenerate={onGenerateTables} />
       ) : (

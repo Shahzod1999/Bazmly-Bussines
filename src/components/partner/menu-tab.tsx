@@ -82,13 +82,29 @@ export function MenuTab({
     </button>
   );
 
+  // To'yxona: taomlar menyusi yo'q — o'rtada belgi, uning ostida "Dasturxon paketlari"
+  if (onCatering) {
+    return (
+      <div className="flex flex-1 flex-col overflow-x-clip pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
+        {header}
+        <div className="relative flex flex-1 flex-col items-center justify-center gap-10 px-[18px] text-center">
+          <span className="pointer-events-none absolute -left-[119px] top-[40px] size-64 rounded-full bg-[#FFF8F2] blur-[50px]" aria-hidden="true" />
+          <span className="pointer-events-none absolute -right-[104px] top-[96px] size-72 rounded-full bg-[#FFF0E5] blur-[50px]" aria-hidden="true" />
+          <span className="relative grid size-[183px] place-items-center rounded-full bg-[#FFFAF7] text-[#FF6A00] dark:bg-white/5">
+            <CutleryIcon className="size-[69px]" />
+          </span>
+          {cateringButton()}
+        </div>
+      </div>
+    );
+  }
+
   // Bo'sh holat (Figma 3197:9246): umuman taom yo'q
   if (!loading && totalCount === 0 && categories.length === 0) {
     return (
       <div className="flex flex-1 flex-col overflow-x-clip pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
         {header}
-        {onCatering && <div className="mt-6 px-[18px]">{cateringButton()}</div>}
-        <div className={`relative ${onCatering ? "mt-[56px]" : "mt-[124px]"} flex flex-col items-center gap-10 px-6 text-center`}>
+        <div className="relative mt-[124px] flex flex-col items-center gap-10 px-6 text-center">
           <span className="pointer-events-none absolute -left-[119px] top-[140px] size-64 rounded-full bg-[#FFF8F2] blur-[50px]" aria-hidden="true" />
           <span className="pointer-events-none absolute -right-[104px] top-[196px] size-72 rounded-full bg-[#FFF0E5] blur-[50px]" aria-hidden="true" />
           <span className="relative grid size-[183px] place-items-center rounded-full bg-[#FFFAF7] text-[#FF6A00]">
@@ -143,7 +159,6 @@ export function MenuTab({
           <button type="button" onClick={onAddItem} className="flex h-[58px] items-center justify-center gap-1.5 rounded-[20px] bg-[#FF6A00] text-[20px] font-medium text-white active:scale-[0.99]">
             Taom qo‘shish <Plus className="size-5" />
           </button>
-          {cateringButton("-mt-4")}
 
           {loading ? (
             <div className="flex justify-center py-10"><Loader2 className="size-7 animate-spin text-[#FF6A00]" /></div>

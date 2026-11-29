@@ -31,6 +31,7 @@ import {
   RegionRead,
   DistrictRead,
   venueService,
+  type VenueTypeSlug,
   VenueRead,
   VenueDetailRead,
   BookingListItem,
@@ -143,7 +144,6 @@ export default function AdminPage() {
   const [myGroupId, setMyGroupId] = useState<number | null>(null);
   const [showAddVenueModal, setShowAddVenueModal] = useState(false);
   const [newVenueName, setNewVenueName] = useState("");
-  const [newVenueType, setNewVenueType] = useState<"restoran" | "toyxona">("restoran");
   const [newVenuePhone, setNewVenuePhone] = useState("");
   const [newVenueSeats, setNewVenueSeats] = useState("");
   const [newVenueOpens, setNewVenueOpens] = useState("09:00");
@@ -521,6 +521,8 @@ export default function AdminPage() {
   };
 
   // Yangi filial: manzil, tuman va koordinatalar foydalanuvchidan olinadi (soxta qiymatlarsiz).
+  // Faoliyat turi so'ralmaydi — tarmoqdagi joriy filial turi (to'yxona yoki restoran) olinadi.
+  const branchType: VenueTypeSlug = venueSettings?.venueType ?? "restoran";
   const handleAddVenue = async (e: React.FormEvent) => {
     e.preventDefault();
     const name = newVenueName.trim();
@@ -540,7 +542,7 @@ export default function AdminPage() {
       latitude: newVenueCoords.lat,
       longitude: newVenueCoords.lng,
       name,
-      venue_type: newVenueType,
+      venue_type: branchType,
       phone,
       total_seats: Number(newVenueSeats) || null,
     };
@@ -560,7 +562,7 @@ export default function AdminPage() {
         createdVenue = await partnerService.createVenue(branch, currentGroupId);
       } else {
         const groupRes = await partnerService.createGroupWithBranch({
-          group: { name, primary_venue_type: newVenueType },
+          group: { name, primary_venue_type: branchType },
           branch,
         });
         setMyGroupId(groupRes.group.id);
@@ -823,7 +825,7 @@ export default function AdminPage() {
 
   if (!mounted || !authorized) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-[var(--background)]">
+      <div className="flex flex-col items-center justify-center min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top))] bg-[var(--background)]">
         <Loader2 className="animate-spin h-10 w-10 text-primary" />
         <p className="mt-4 text-xs font-semibold text-zinc-500">Yuklanmoqda...</p>
       </div>
@@ -834,7 +836,7 @@ export default function AdminPage() {
 
   return (
     <div
-      className={`flex flex-col flex-1 w-full min-h-screen bg-[var(--background)] ${
+      className={`flex flex-col flex-1 w-full min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top))] bg-[var(--background)] ${
         isDark ? "text-white" : "text-zinc-900"
       } relative select-none`}
     >
@@ -979,7 +981,6 @@ export default function AdminPage() {
           onDaysChange={(days) => setBookingDays((p) => (p.join() === days.join() ? p : days))}
           key={hallVenueId ?? "restoran"}
           hallVenueId={hallVenueId}
-          onToast={showToast}
         />
       )}
 
@@ -1422,6 +1423,8 @@ export default function AdminPage() {
           <form onSubmit={handleAddVenue} className="flex flex-1 flex-col gap-6 overflow-y-auto px-5 pt-4 pb-8 [&>*]:shrink-0">
             {(() => {
               const label = "text-[14px] font-medium text-[#374151] dark:text-white/80";
+              // iOS: time maydoni o'z ichki kengligi bilan katakdan chiqmasin
+              const timeFix = "block min-w-0 max-w-full appearance-none [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:min-h-[1.5em]";
               const inp = "h-[52px] w-full rounded-[12px] border border-[#C6C6C6] bg-white px-4 text-[16px] text-[#111827] outline-none placeholder:text-[#888B93] focus:border-[#FF6A00] dark:border-white/15 dark:bg-white/5 dark:text-white";
               return (
                 <>
@@ -1430,19 +1433,8 @@ export default function AdminPage() {
                     <input required value={newVenueName} onChange={(e) => setNewVenueName(e.target.value)} placeholder="Masalan: Tashkent City filiali" className={inp} />
                   </label>
 
-                  <div className="flex flex-col gap-1.5">
-                    <span className={label}>Faoliyat turi</span>
-                    <div className="flex gap-3">
-                      {([["restoran", "Restoran"], ["toyxona", "To‘yxona"]] as const).map(([id, l]) => (
-                        <button key={id} type="button" onClick={() => setNewVenueType(id)} className={`h-[42px] flex-1 rounded-[20px] text-[16px] font-medium ${newVenueType === id ? "bg-[#E85102] text-white" : "border border-[#D0D5DD] bg-white text-[#2C2C2C] dark:bg-white/5 dark:text-white"}`}>
-                          {l}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="flex flex-col gap-1.5">
+                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
+                    <label className="flex min-w-0 flex-col gap-1.5">
                       <span className={label}>Viloyat</span>
                       <select
                         required
@@ -1460,7 +1452,7 @@ export default function AdminPage() {
                         ))}
                       </select>
                     </label>
-                    <label className="flex flex-col gap-1.5">
+                    <label className="flex min-w-0 flex-col gap-1.5">
                       <span className={label}>Tuman</span>
                       <select required disabled={!newVenueRegionId} value={newVenueDistrictId ?? ""} onChange={(e) => setNewVenueDistrictId(Number(e.target.value) || null)} className={`${inp} disabled:opacity-50`}>
                         <option value="">Tanlang</option>
@@ -1501,14 +1493,14 @@ export default function AdminPage() {
 
                   <div className="flex flex-col gap-1.5">
                     <span className={label}>Ish vaqti</span>
-                    <div className="flex items-start gap-3">
-                      <label className="flex flex-1 flex-col gap-1">
-                        <input type="time" required value={newVenueOpens} onChange={(e) => setNewVenueOpens(e.target.value)} className={inp} />
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3">
+                      <label className="flex min-w-0 flex-col gap-1">
+                        <input type="time" required value={newVenueOpens} onChange={(e) => setNewVenueOpens(e.target.value)} className={`${inp} ${timeFix}`} />
                         <span className="text-[12px] text-[#6B7280]">Boshlanish</span>
                       </label>
                       <span className="flex h-[52px] items-center text-[16px] text-[#9CA3AF]">-</span>
-                      <label className="flex flex-1 flex-col gap-1">
-                        <input type="time" required value={newVenueCloses} onChange={(e) => setNewVenueCloses(e.target.value)} className={inp} />
+                      <label className="flex min-w-0 flex-col gap-1">
+                        <input type="time" required value={newVenueCloses} onChange={(e) => setNewVenueCloses(e.target.value)} className={`${inp} ${timeFix}`} />
                         <span className="text-[12px] text-[#6B7280]">Tugash</span>
                       </label>
                     </div>
