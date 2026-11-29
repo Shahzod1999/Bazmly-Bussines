@@ -7,7 +7,7 @@ import { getTelegramUser } from "@/lib/telegram";
 import { useAuth } from "@/contexts/AuthContext";
 import { CodeStep } from "./code-step";
 import { PasswordInput } from "./partner-login";
-import { Field, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, authError, formatPhone, inputCls, timeInputCls, toE164, twoCols } from "./ui";
+import { Field, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, UserFacingError, authError, formatPhone, inputCls, timeInputCls, toE164, twoCols } from "./ui";
 
 /*
  * Hamkor akkaunti va birinchi muassasa (restoran yoki to'yxona).
@@ -15,7 +15,8 @@ import { Field, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, authError, form
  *  2) Turiga xos: restoran — o'rindiqlar soni; to'yxona — zal sig'imi (min–maks). Ikkalasida ish vaqti
  *  3) Egasi: telefon raqami va parol (akkaunt bo'lmasa). Ism-familiya Telegram profilidan olinadi;
  *     Telegram bermagan qismigina alohida so'raladi (backend register'da ism va familiya majburiy)
- *  4) Raqam ro'yxatda bo'lsa — shu parol bilan kirish; bo'lmasa — Telegram kodi → akkaunt
+ *  4) Raqam ro'yxatda bo'lsa — shu parol bilan kirish; bo'lmasa — akkaunt ochiladi.
+ *     Telegram kodi faqat backend talab qilsa (phone-check: verification_required) so'raladi
  *  5) Tarmoq + birinchi filial bitta so'rovda (POST /venue/groups), keyin ish vaqti
  * Kirib turgan foydalanuvchi (masalan, mini ilova mijozi) uchun 3–4 qadamlar o'tkazib yuboriladi.
  * To'yxona narxlari, zallar va dasturxon paketlari keyin Sozlamalar → To'yxona sozlamalarida kiritiladi.
@@ -71,6 +72,8 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
   const [registered, setRegistered] = useState(false);
+  /** Backend raqamni Telegram kodi bilan tasdiqlashni talab qiladimi (phone-check javobi) */
+  const [verificationRequired, setVerificationRequired] = useState(false);
   /** Akkaunt tayyor (kirilgan) — qayta urinishda qayta ro'yxatdan o'tkazilmaydi */
   const [accountCreated, setAccountCreated] = useState(false);
   const accountReady = accountCreated || Boolean(user);
@@ -323,6 +326,24 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
     );
   }
 
+  /** Akkaunt ochish (yoki parolsiz akkauntga kirib parol o'rnatish), keyin muassasa. `token` — Telegram kodi tasdig'i (talab qilinsa) */
+  const createAccount = (token: string | null, existing = registered) =>
+    finish(async () => {
+      if (existing) {
+        await authService.login({ phone: toE164(phone), verification_token: token });
+        await authService.setPassword({ new_password: password });
+      } else {
+        await authService.register({
+          phone: toE164(phone),
+          first_name: firstName.trim(),
+          last_name: lastName.trim(),
+          password,
+          district_id: districtId,
+          verification_token: token,
+        });
+      }
+    });
+
   // ---------- 3) Egasi: telefon raqami va parol ----------
   if (step === "owner") {
     const valid = phone.length === 9 && password.length > 0;
@@ -339,9 +360,21 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
       }
       setBusy(false);
       setRegistered(res.registered);
+      setVerificationRequired(res.verification_required === true);
       if (res.registered && res.password_required) {
         // Mavjud akkaunt: shu parol bilan kiriladi, muassasa unga qo'shiladi
-        await finish(() => authService.login({ phone: toE164(phone), password }).then(() => undefined));
+        await finish(async () => {
+          try {
+            await authService.login({ phone: toE164(phone), password });
+          } catch (err) {
+            if (isApiError(err) && (err.status === 401 || err.status === 400)) {
+              throw new UserFacingError(
+                `+998 ${formatPhone(phone)} raqami allaqachon ro‘yxatdan o‘tgan va unga boshqa parol o‘rnatilgan. Shu raqamga avval qo‘ygan parolingizni kiriting yoki boshqa raqam bilan oching.`,
+              );
+            }
+            throw err;
+          }
+        });
         return;
       }
       // Yangi akkaunt yoki parolsiz akkaunt: parol shu yerda o'rnatiladi
@@ -349,7 +382,9 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
         setError(`Parol kamida ${MIN_PASSWORD} ta belgidan iborat bo‘lsin`);
         return;
       }
-      go(!res.registered && (!firstName || !lastName) ? "names" : "code");
+      if (!res.registered && (!firstName || !lastName)) return go("names");
+      if (res.verification_required) return go("code");
+      await createAccount(null, res.registered);
     };
     return (
       <Screen
@@ -363,7 +398,7 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
           </PrimaryButton>
         }
       >
-        <Field label="Telefon raqami" hint="Bu raqamda Telegram bo‘lishi kerak — yangi raqam Telegram kodi bilan tasdiqlanadi">
+        <Field label="Telefon raqami">
           <PhoneInput value={phone} onChange={setPhone} autoFocus />
         </Field>
         <Field label="Parol" hint={`Yangi akkaunt uchun kamida ${MIN_PASSWORD} ta belgi. Akkauntingiz bo‘lsa — joriy parolingiz`}>
@@ -383,8 +418,8 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
         onBack={() => go("owner")}
         error={error}
         footer={
-          <PrimaryButton onClick={() => go("code")} disabled={!valid}>
-            Kod olish
+          <PrimaryButton onClick={() => (verificationRequired ? go("code") : createAccount(null))} disabled={!valid} loading={busy}>
+            {verificationRequired ? "Kod olish" : kind === "toyxona" ? "To‘yxonani yaratish" : "Restoranni yaratish"}
           </PrimaryButton>
         }
       >
@@ -402,31 +437,14 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
     );
   }
 
-  // ---------- 4) Telegram kodi → akkaunt → muassasa ----------
+  // ---------- 4) Telegram kodi (faqat backend talab qilsa) → akkaunt → muassasa ----------
   if (step === "code") {
     return (
       <CodeStep
         phone={phone}
         purpose={registered ? "login" : "register"}
         onBack={() => go("owner")}
-        onVerified={(token) =>
-          finish(async () => {
-            if (registered) {
-              // Parolsiz mavjud akkaunt: kod bilan kiriladi va kiritilgan parol o'rnatiladi
-              await authService.login({ phone: toE164(phone), verification_token: token });
-              await authService.setPassword({ new_password: password });
-            } else {
-              await authService.register({
-                phone: toE164(phone),
-                first_name: firstName.trim(),
-                last_name: lastName.trim(),
-                password,
-                district_id: districtId,
-                verification_token: token,
-              });
-            }
-          })
-        }
+        onVerified={(token) => createAccount(token)}
       />
     );
   }

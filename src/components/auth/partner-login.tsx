@@ -36,6 +36,9 @@ export function PasswordInput({
         type={show ? "text" : "password"}
         autoComplete={autoComplete}
         autoFocus={autoFocus}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && onEnter?.()}
@@ -102,7 +105,12 @@ export function PartnerLogin({
         return;
       }
       setPassword("");
-      go(res.password_required ? "password" : "login_code");
+      if (res.password_required) return go("password");
+      if (res.verification_required) return go("login_code");
+      // Parolsiz akkaunt, backend kod talab qilmaydi: raqam bilan kiriladi va parol o'rnatiladi
+      await login({ phone: toE164(phone) });
+      setPassword2("");
+      go("set_password");
     }, "Raqamni tekshirib bo‘lmadi");
 
   const newPasswordValid = password.length >= MIN_PASSWORD && password === password2;

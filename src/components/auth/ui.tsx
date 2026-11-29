@@ -138,8 +138,12 @@ export const toE164 = (digits: string) => `+998${digits}`;
 
 export const MIN_PASSWORD = 8;
 
+/** Foydalanuvchiga o'zgarishsiz ko'rsatiladigan xato matni */
+export class UserFacingError extends Error {}
+
 /** Backend xatosini foydalanuvchiga tushunarli matnga aylantirish */
 export function authError(err: unknown, fallback: string): string {
+  if (err instanceof UserFacingError) return err.message;
   if (isApiError(err)) {
     switch (err.code) {
       case "phone_has_no_telegram":
