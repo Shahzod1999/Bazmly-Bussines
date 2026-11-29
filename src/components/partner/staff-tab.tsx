@@ -76,7 +76,7 @@ export function StaffTab({
   // ---- Lavozim tanlash (3147:8308) ----
   if (view === "role") {
     return (
-      <div className="flex flex-col pb-[calc(110px+env(safe-area-inset-bottom))] text-left animate-fade-in">
+      <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in">
         {formHeader("Xodim qo‘shish", () => setView("add"))}
         <div className="mt-5 flex flex-col gap-3 px-[18px]">
           {!roles && !rolesError && <Loader2 className="mx-auto my-8 size-7 animate-spin text-[#FF6A00]" />}
@@ -116,7 +116,7 @@ export function StaffTab({
             setView("list");
           }
         }}
-        className="flex flex-col pb-[calc(110px+env(safe-area-inset-bottom))] text-left animate-fade-in"
+        className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in"
       >
         {formHeader("Xodim qo‘shish", () => setView("list"))}
         <div className="mt-5 flex flex-col gap-8 px-[30px]">
@@ -167,7 +167,7 @@ export function StaffTab({
     { id: "inactive", label: "Noaktiv" },
   ];
   return (
-    <div className="flex flex-col pb-[calc(110px+env(safe-area-inset-bottom))] text-left animate-fade-in" onClick={() => setMenuFor(null)}>
+    <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in" onClick={() => setMenuFor(null)}>
       <header className="flex flex-col gap-1 border-b border-[#E5E7EB] pt-0 dark:border-white/10">
         <div className="flex h-[68px] items-center justify-between pl-5 pr-[18px]">
           <h1 className="text-[16px] font-bold text-[#111827] dark:text-white">Hodimlar</h1>

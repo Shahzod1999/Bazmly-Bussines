@@ -22,7 +22,7 @@ export function Screen({
   footer?: React.ReactNode;
 }) {
   return (
-    <div className="flex-1 flex flex-col justify-between gap-8 min-h-[calc(100svh-120px)] animate-scale-up text-left">
+    <div className="flex-1 flex flex-col justify-between gap-8 min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-120px)] animate-scale-up text-left">
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-1.5 -ml-2">
@@ -54,7 +54,7 @@ export function Screen({
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-2.5">
+    <label className="flex min-w-0 flex-col gap-2.5">
       <span className="text-base font-semibold text-black dark:text-white">{label}</span>
       {children}
       {hint && <span className="text-[13px] text-[#667085] dark:text-white/55">{hint}</span>}
@@ -63,7 +63,16 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 
 export const inputCls =
-  "w-full h-[55px] px-4 rounded-[20px] border outline-none text-lg font-medium placeholder:text-[#98A2B3] bg-white border-[#D0D5DD] text-black focus:border-[#E85102] dark:bg-white/5 dark:border-white/10 dark:text-white";
+  "block w-full min-w-0 max-w-full appearance-none h-[55px] px-4 rounded-[20px] border outline-none text-lg font-medium placeholder:text-[#98A2B3] bg-white border-[#D0D5DD] text-black focus:border-[#E85102] dark:bg-white/5 dark:border-white/10 dark:text-white";
+
+/**
+ * iOS (Telegram WebView ham) `type="time"` maydoniga o'z ichki kengligini beradi va u
+ * katakdan chiqib ketadi — kenglik majburan cheklanadi, qiymat chapga tekislanadi.
+ */
+export const timeInputCls = `${inputCls} [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:min-h-[1.5em] [&::-webkit-calendar-picker-indicator]:opacity-60 dark:[color-scheme:dark]`;
+
+/** Ikki ustunli qator: ustunlar kontent kengligiga qarab cho'zilmaydi */
+export const twoCols = "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3";
 
 export function PrimaryButton({
   children,

@@ -21,6 +21,10 @@
 :root {
   --background: #FFFFFF;
   --foreground: #171717;
+  /* Telegram Mini App xavfsiz zonalari (TelegramProvider yangilaydi; brauzerda env()) */
+  --tg-viewport-height: 100dvh;
+  --tg-safe-top: env(safe-area-inset-top, 0px);
+  --tg-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .dark {

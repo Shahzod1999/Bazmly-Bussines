@@ -71,7 +71,7 @@ export function BranchesScreen({
   const closedN = vals.filter((x) => x?.open === false).length;
 
   return (
-    <div className="flex flex-col gap-5 px-5 pt-2 pb-[calc(110px+env(safe-area-inset-bottom))] text-left animate-fade-in">
+    <div className="flex flex-col gap-5 px-5 pt-2 pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in">
       <header className="flex h-[51px] items-center justify-between">
         <div className="flex items-center gap-5">
           <button type="button" onClick={onBack} aria-label="Orqaga" className="grid h-[51px] w-10 place-items-center text-[#FF6A00]">

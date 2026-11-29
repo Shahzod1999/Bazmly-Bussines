@@ -56,7 +56,7 @@ function Choice({ on, label, onClick }: { on: boolean; label: string; onClick: (
 /** Kichik ekran (vaqt / kunlar / joylar / til): orqaga + 24/Bold sarlavha, izoh, pastda "Tasdiqlash" */
 function SubScreen({ title, hint, onBack, onConfirm, confirmLabel = "Tasdiqlash", children }: { title: string; hint: string; onBack: () => void; onConfirm: () => void; confirmLabel?: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-[calc(100dvh-110px)] flex-col px-[18px] pt-[38px] pb-[calc(110px+env(safe-area-inset-bottom))] text-left animate-fade-in">
+    <div className="flex min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-110px)] flex-col px-[18px] pt-[38px] pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in">
       <div className="flex flex-col gap-4">
         <button type="button" onClick={onBack} className="flex items-center gap-2.5 text-black dark:text-white">
           <ArrowLeftIcon className="size-8" />
@@ -201,7 +201,7 @@ export function SettingsTab({
   if (editing && form) {
     const dirty = !!venue && !same(form, venue);
     return (
-      <div className="flex flex-col pb-[calc(110px+env(safe-area-inset-bottom))] animate-fade-in">
+      <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
         <div className="relative flex h-8 items-center justify-center px-5 pt-[38px] box-content">
           <button type="button" onClick={() => setEditing(false)} aria-label="Orqaga" className="absolute left-5 text-black dark:text-white">
             <ArrowLeftIcon className="size-8" />
@@ -309,7 +309,7 @@ export function SettingsTab({
   ];
 
   return (
-    <div className="flex flex-col items-center pb-[calc(110px+env(safe-area-inset-bottom))] animate-fade-in">
+    <div className="flex flex-col items-center pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
       <h1 className="flex h-8 items-center pt-[38px] text-[20px] font-bold text-black box-content dark:text-white">Sozlamalar</h1>
 
       <div className="mt-6 flex flex-col items-center text-center">

@@ -64,7 +64,7 @@ export function MenuTab({
   // Bo'sh holat (Figma 3197:9246): umuman taom yo'q
   if (!loading && totalCount === 0 && categories.length === 0) {
     return (
-      <div className="flex flex-1 flex-col overflow-x-clip pb-[calc(110px+env(safe-area-inset-bottom))] animate-fade-in">
+      <div className="flex flex-1 flex-col overflow-x-clip pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
         {header}
         <div className="relative mt-[124px] flex flex-col items-center gap-10 px-6 text-center">
           <span className="pointer-events-none absolute -left-[119px] top-[140px] size-64 rounded-full bg-[#FFF8F2] blur-[50px]" aria-hidden="true" />
@@ -85,7 +85,7 @@ export function MenuTab({
   }
 
   return (
-    <div className="flex flex-col pb-[calc(110px+env(safe-area-inset-bottom))] text-left animate-fade-in">
+    <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in">
       {header}
 
       <div className="mt-[35px] flex flex-col gap-[30px] px-[18px]">

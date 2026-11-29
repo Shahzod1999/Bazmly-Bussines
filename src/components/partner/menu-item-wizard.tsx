@@ -135,7 +135,7 @@ export function MenuItemWizard({
     return createPortal(
       <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col overflow-hidden bg-white text-left dark:bg-[#1E1E1E]">
         <span className="pointer-events-none absolute left-1/2 top-24 size-64 -translate-x-1/2 rounded-full bg-[#FFF8F2] blur-2xl dark:bg-white/5" aria-hidden="true" />
-        <div className="relative flex flex-1 flex-col items-center gap-10 overflow-y-auto px-6 pt-[max(96px,calc(env(safe-area-inset-top)+48px))] text-center">
+        <div className="relative flex flex-1 flex-col items-center gap-10 overflow-y-auto px-6 pt-[max(96px,calc(var(--tg-safe-top)+48px))] text-center">
           <span className="grid size-36 place-items-center rounded-full bg-[#DCFCE7]">
             <span className="grid size-24 place-items-center rounded-full bg-[#22C55E] text-white">
               <CheckIcon className="size-12" />
@@ -158,7 +158,7 @@ export function MenuItemWizard({
             </span>
           </div>
         </div>
-        <div className="flex flex-col gap-3 px-6 pt-6 pb-[max(30px,env(safe-area-inset-bottom))]">
+        <div className="flex flex-col gap-3 px-6 pt-6 pb-[max(30px,var(--tg-safe-bottom))]">
           <button type="button" onClick={reset} className="h-14 rounded-[64px] bg-[#FF6A00] text-[20px] font-bold text-white active:scale-[0.99]">
             Yangi taom qo‘shish
           </button>
@@ -174,7 +174,7 @@ export function MenuItemWizard({
   return createPortal(
     <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col bg-white text-left dark:bg-[#1E1E1E]">
       {/* Sarlavha: chapda orqaga strelka, o'ngda "Menyu" */}
-      <div className="flex h-8 items-center justify-between px-5 pt-[max(12px,env(safe-area-inset-top))] box-content">
+      <div className="flex h-8 items-center justify-between px-5 pt-[max(12px,var(--tg-safe-top))] box-content">
         <button type="button" aria-label="Orqaga" onClick={() => (step === 0 ? onClose() : (setError(""), setStep(step - 1)))} className="grid size-8 place-items-center text-[#1F1F1F] dark:text-white">
           <BackIosIcon className="size-6" />
         </button>
@@ -348,7 +348,7 @@ export function MenuItemWizard({
         {error && <p role="alert" className="mt-4 text-center text-[14px] text-[#EF4444]">{error}</p>}
       </div>
 
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-white via-white to-white/0 px-6 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] dark:from-[#1E1E1E] dark:via-[#1E1E1E] dark:to-transparent">
+      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-white via-white to-white/0 px-6 pt-6 pb-[max(24px,var(--tg-safe-bottom))] dark:from-[#1E1E1E] dark:via-[#1E1E1E] dark:to-transparent">
         <button type="button" onClick={next} disabled={submitting} className="flex h-14 w-full items-center justify-center gap-2 rounded-[64px] bg-[#FF6A00] text-[20px] font-bold text-white disabled:opacity-60 active:scale-[0.99]">
           {submitting && <Loader2 className="size-5 animate-spin" />}
           {step < 3 ? "Keyingisi" : "Saqlash"}

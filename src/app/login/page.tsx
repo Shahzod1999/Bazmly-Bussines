@@ -93,7 +93,7 @@ export default function LoginPage() {
       <main className="flex-1 flex items-start justify-center pt-2 pb-10 px-4 max-w-md mx-auto w-full text-zinc-900 dark:text-white">
         <div className="w-full flex flex-col p-2">
           {view === "language" && (
-            <div className="flex-1 flex flex-col justify-between gap-6 min-h-[calc(100svh-140px)] animate-scale-up">
+            <div className="flex-1 flex flex-col justify-between gap-6 min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-140px)] animate-scale-up">
               <div className="space-y-4">
                 <h2 className="text-xl font-bold">Tizim tilini tanlang</h2>
                 <div className="relative">
@@ -155,7 +155,7 @@ export default function LoginPage() {
           )}
 
           {view === "welcome" && (
-            <div className="flex-1 flex flex-col justify-center gap-[30px] px-[15px] min-h-[calc(100svh-140px)] animate-scale-up">
+            <div className="flex-1 flex flex-col justify-center gap-[30px] px-[15px] min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-140px)] animate-scale-up">
               {noVenue && user ? (
                 <div className="flex flex-col gap-3 text-center">
                   <p className="text-base font-semibold">

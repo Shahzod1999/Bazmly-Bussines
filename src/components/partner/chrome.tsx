@@ -67,7 +67,7 @@ export function PanelBottomNav({ active, onChange, dark }: { active: PanelTab; o
   return (
     <nav
       aria-label="Panel menyusi"
-      className={`fixed inset-x-0 bottom-0 z-50 mx-auto flex max-w-md items-start justify-between px-[18px] pt-7 pb-[max(28px,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(147,61,0,0.1)] ${
+      className={`fixed inset-x-0 bottom-0 z-50 mx-auto flex max-w-md items-start justify-between px-[18px] pt-7 pb-[max(28px,var(--tg-safe-bottom))] shadow-[0_-4px_12px_rgba(147,61,0,0.1)] ${
         dark ? "bg-[#1E1E1E]" : "bg-white"
       }`}
     >

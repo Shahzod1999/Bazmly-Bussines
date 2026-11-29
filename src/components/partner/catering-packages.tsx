@@ -55,7 +55,7 @@ const field = "h-[51px] w-full rounded-[12px] border border-[#2C2C2C]/70 bg-whit
 const label = "text-[16px] font-semibold text-black dark:text-white";
 const outline = "h-[55px] w-full rounded-[20px] border border-[#D0D5DD] bg-white text-[18px] font-medium text-black active:scale-[0.99] disabled:opacity-50 dark:border-white/15 dark:bg-white/5 dark:text-white";
 const primary = "h-14 w-full rounded-[20px] bg-[#E85102] text-[24px] font-semibold text-[#FCFCFD] disabled:bg-[#FADCCC] active:scale-[0.99]";
-const shell = "flex min-h-[calc(100dvh-110px)] flex-col px-[18px] pt-[38px] pb-[calc(110px+env(safe-area-inset-bottom))] text-left animate-fade-in";
+const shell = "flex min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-110px)] flex-col px-[18px] pt-[38px] pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in";
 const HINT = "Ma‘lumotlarni to‘g‘ri kiritilishiga e‘tiborli bo‘ling!";
 
 function Header({ title, onBack }: { title: string; onBack: () => void }) {

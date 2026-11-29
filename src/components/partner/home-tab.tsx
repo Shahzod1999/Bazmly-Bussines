@@ -55,7 +55,7 @@ export function HomeTab({
   const month = MONTHS[new Date().getMonth()];
 
   return (
-    <div className="flex flex-col gap-[26px] px-[18px] pt-[26px] pb-[calc(110px+env(safe-area-inset-bottom))] text-left animate-fade-in">
+    <div className="flex flex-col gap-[26px] px-[18px] pt-[26px] pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in">
       {/* Ish vaqti */}
       <div className="flex flex-col gap-3.5">
         <div className="flex items-center gap-3 text-black dark:text-white">

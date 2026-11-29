@@ -110,7 +110,7 @@ export function OrdersTab({
   const TABS = queue ? QUEUE_TABS : ORDER_TABS;
 
   return (
-    <div className="flex flex-col pb-[calc(110px+env(safe-area-inset-bottom))] font-sans text-left animate-fade-in">
+    <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] font-sans text-left animate-fade-in">
       {/* Sarlavha (Figma "header": p8/20, oraliq 16) */}
       <div className="flex flex-col gap-4 px-5 pt-[22px]">
         <div className="flex h-[49px] items-center justify-between">

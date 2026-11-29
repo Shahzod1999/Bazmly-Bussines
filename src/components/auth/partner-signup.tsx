@@ -2,18 +2,20 @@
 
 import React, { useEffect, useState } from "react";
 import { Check, LocateFixed, Loader2 } from "lucide-react";
-import { authService, geoService, isApiError, partnerService, type DistrictRead, type RegionRead, type VenueCreate } from "@/lib/api";
+import { authService, geoService, getAccessToken, isApiError, partnerService, type DistrictRead, type RegionRead, type VenueCreate } from "@/lib/api";
+import { getTelegramUser } from "@/lib/telegram";
 import { useAuth } from "@/contexts/AuthContext";
 import { CodeStep } from "./code-step";
 import { PasswordInput } from "./partner-login";
-import { Field, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, authError, formatPhone, inputCls, toE164 } from "./ui";
+import { Field, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, authError, formatPhone, inputCls, timeInputCls, toE164, twoCols } from "./ui";
 
 /*
  * Hamkor akkaunti va birinchi muassasa (restoran yoki to'yxona).
  *  1) Muassasa: nomi, manzili, joylashuvi
  *  2) Turiga xos: restoran — o'rindiqlar soni; to'yxona — zal sig'imi (min–maks). Ikkalasida ish vaqti
- *  3) Egasi: ism, familiya, telefon (akkaunt bo'lmasa)
- *  4) Telegram kodi → parol → akkaunt (yoki mavjud akkauntga kirish)
+ *  3) Egasi: telefon raqami va parol (akkaunt bo'lmasa). Ism-familiya Telegram profilidan olinadi;
+ *     Telegram bermagan qismigina alohida so'raladi (backend register'da ism va familiya majburiy)
+ *  4) Raqam ro'yxatda bo'lsa — shu parol bilan kirish; bo'lmasa — Telegram kodi → akkaunt
  *  5) Tarmoq + birinchi filial bitta so'rovda (POST /venue/groups), keyin ish vaqti
  * Kirib turgan foydalanuvchi (masalan, mini ilova mijozi) uchun 3–4 qadamlar o'tkazib yuboriladi.
  * To'yxona narxlari, zallar va dasturxon paketlari keyin Sozlamalar → To'yxona sozlamalarida kiritiladi.
@@ -21,7 +23,7 @@ import { Field, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, authError, form
 
 export type VenueKind = "restoran" | "toyxona";
 
-type Step = "venue" | "details" | "owner" | "password_login" | "code" | "password" | "submit";
+type Step = "venue" | "details" | "owner" | "names" | "code" | "password" | "submit";
 
 const KIND_TEXT: Record<VenueKind, { title: string; name: string; namePh: string }> = {
   restoran: { title: "Restoraningizni kiriting", name: "Restoran nomi", namePh: "Masalan, Rayhon" },
@@ -34,7 +36,7 @@ const positiveInt = (v: string) => {
 };
 
 export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBack: () => void; onDone: () => void }) {
-  const { user, checkPhone, login, register, refreshUser } = useAuth();
+  const { user, refreshUser } = useAuth();
   const text = KIND_TEXT[kind];
   const [step, setStep] = useState<Step>("venue");
   const [error, setError] = useState<string | null>(null);
@@ -58,14 +60,17 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
   const [opens, setOpens] = useState(kind === "toyxona" ? "10:00" : "09:00");
   const [closes, setCloses] = useState("23:00");
 
-  // 3–4) Egasi va akkaunt
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
+  // 3–4) Egasi va akkaunt (ism-familiya — Telegram profilidan)
+  const [tgUser] = useState(() => getTelegramUser());
+  const [firstName, setFirstName] = useState(() => tgUser?.first_name?.trim() ?? "");
+  const [lastName, setLastName] = useState(() => tgUser?.last_name?.trim() ?? "");
+  /** Telegram bermagan ism qismlari — faqat shular so'raladi */
+  const [askFirst] = useState(() => !tgUser?.first_name?.trim());
+  const [askLast] = useState(() => !tgUser?.last_name?.trim());
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
   const [registered, setRegistered] = useState(false);
-  const [verificationToken, setVerificationToken] = useState("");
   /** Akkaunt tayyor (kirilgan) — qayta urinishda qayta ro'yxatdan o'tkazilmaydi */
   const [accountCreated, setAccountCreated] = useState(false);
   const accountReady = accountCreated || Boolean(user);
@@ -155,14 +160,34 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
     });
   };
 
-  const finish = async (afterAccount?: () => Promise<void>) => {
+  /**
+   * Akkaunt (kerak bo'lsa) → muassasa. Akkaunt qadami muvaffaqiyatsiz bo'lsa — xato o'sha qadamda
+   * ko'rsatiladi (`accountFailStep`), muassasa yaratilmaydi. Muassasa xatosida — "Qayta urinish".
+   * Avval bu yerda akkaunt ochilmasa ham "Qayta urinish" tokensiz POST /venue/groups yuborardi
+   * va backend "Avtorizatsiya talab qilinadi" qaytarardi.
+   */
+  const finish = async (afterAccount?: () => Promise<void>, accountFailStep: Step = "owner") => {
     setBusy(true);
     setError(null);
-    try {
-      if (afterAccount) {
+    if (afterAccount) {
+      try {
         await afterAccount();
         setAccountCreated(true);
+      } catch (err) {
+        setError(authError(err, "Akkauntni ochib bo‘lmadi"));
+        setStep(accountFailStep);
+        setBusy(false);
+        return;
       }
+    }
+    if (!getAccessToken()) {
+      setError("Sessiya topilmadi. Telefon raqami va parol bilan qayta kiring.");
+      setAccountCreated(false);
+      setStep("owner");
+      setBusy(false);
+      return;
+    }
+    try {
       await createVenue();
       await refreshUser();
       onDone();
@@ -220,7 +245,7 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
             ))}
           </select>
         </Field>
-        <div className="grid grid-cols-[1fr_110px] gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-3">
           <Field label="Ko‘cha">
             <input value={street} onChange={(e) => setStreet(e.target.value)} placeholder="Amir Temur ko‘chasi" className={inputCls} />
           </Field>
@@ -277,7 +302,7 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
             <input inputMode="numeric" value={seats} onChange={(e) => setSeats(e.target.value.replace(/\D/g, ""))} placeholder="Masalan, 80" className={inputCls} />
           </Field>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className={twoCols}>
             <Field label="Eng kam mehmon">
               <input inputMode="numeric" value={capMin} onChange={(e) => setCapMin(e.target.value.replace(/\D/g, ""))} placeholder="100" className={inputCls} />
             </Field>
@@ -286,129 +311,135 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
             </Field>
           </div>
         )}
-        <div className="grid grid-cols-2 gap-3">
+        <div className={twoCols}>
           <Field label="Ochiladi">
-            <input type="time" value={opens} onChange={(e) => setOpens(e.target.value)} className={inputCls} />
+            <input type="time" value={opens} onChange={(e) => setOpens(e.target.value)} className={timeInputCls} />
           </Field>
           <Field label="Yopiladi">
-            <input type="time" value={closes} onChange={(e) => setCloses(e.target.value)} className={inputCls} />
+            <input type="time" value={closes} onChange={(e) => setCloses(e.target.value)} className={timeInputCls} />
           </Field>
         </div>
       </Screen>
     );
   }
 
-  // ---------- 3) Egasi ----------
+  // ---------- 3) Egasi: telefon raqami va parol ----------
   if (step === "owner") {
-    const valid = firstName.trim() && lastName.trim() && phone.length === 9;
+    const valid = phone.length === 9 && password.length > 0;
     const submit = async () => {
       setBusy(true);
       setError(null);
+      let res;
       try {
-        const res = await checkPhone(toE164(phone));
-        setRegistered(res.registered);
-        // Mavjud akkaunt (masalan, mini ilovada ochilgan): parol bo'lsa parol, bo'lmasa Telegram kodi
-        go(res.registered && res.password_required ? "password_login" : "code");
+        res = await authService.checkPhone(toE164(phone));
       } catch (err) {
         setError(authError(err, "Raqamni tekshirib bo‘lmadi"));
-      } finally {
         setBusy(false);
+        return;
       }
+      setBusy(false);
+      setRegistered(res.registered);
+      if (res.registered && res.password_required) {
+        // Mavjud akkaunt: shu parol bilan kiriladi, muassasa unga qo'shiladi
+        await finish(() => authService.login({ phone: toE164(phone), password }).then(() => undefined));
+        return;
+      }
+      // Yangi akkaunt yoki parolsiz akkaunt: parol shu yerda o'rnatiladi
+      if (password.length < MIN_PASSWORD) {
+        setError(`Parol kamida ${MIN_PASSWORD} ta belgidan iborat bo‘lsin`);
+        return;
+      }
+      go(!res.registered && (!firstName || !lastName) ? "names" : "code");
     };
     return (
       <Screen
         title="Muassasa egasi"
-        subtitle="Hamkor paneliga shu raqam va parol bilan kirasiz. Raqam Telegram orqali tasdiqlanadi."
+        subtitle="Hamkor paneliga shu telefon raqami va parol bilan kirasiz"
         onBack={() => go("details")}
         error={error}
         footer={
           <PrimaryButton onClick={submit} disabled={!valid} loading={busy}>
+            Davom etish
+          </PrimaryButton>
+        }
+      >
+        <Field label="Telefon raqami" hint="Bu raqamda Telegram bo‘lishi kerak — yangi raqam Telegram kodi bilan tasdiqlanadi">
+          <PhoneInput value={phone} onChange={setPhone} autoFocus />
+        </Field>
+        <Field label="Parol" hint={`Yangi akkaunt uchun kamida ${MIN_PASSWORD} ta belgi. Akkauntingiz bo‘lsa — joriy parolingiz`}>
+          <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" onEnter={() => valid && !busy && submit()} />
+        </Field>
+      </Screen>
+    );
+  }
+
+  // ---------- 3b) Telegram profilida yo'q ism qismi (faqat yangi akkaunt, faqat yetishmagani) ----------
+  if (step === "names") {
+    const valid = firstName.trim() && lastName.trim();
+    return (
+      <Screen
+        title="Ismingiz"
+        subtitle={tgUser ? "Telegram profilingizda to‘liq ism yo‘q — yetishmaganini kiriting" : "Akkaunt egasining ismi"}
+        onBack={() => go("owner")}
+        error={error}
+        footer={
+          <PrimaryButton onClick={() => go("code")} disabled={!valid}>
             Kod olish
           </PrimaryButton>
         }
       >
-        <Field label="Ism">
-          <input value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" maxLength={100} className={inputCls} />
-        </Field>
-        <Field label="Familiya">
-          <input value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" maxLength={100} className={inputCls} />
-        </Field>
-        <Field label="Telefon raqami" hint="Bu raqamda Telegram bo‘lishi kerak">
-          <PhoneInput value={phone} onChange={setPhone} />
-        </Field>
+        {askFirst && (
+          <Field label="Ism">
+            <input value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" maxLength={100} className={inputCls} />
+          </Field>
+        )}
+        {askLast && (
+          <Field label="Familiya">
+            <input value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" maxLength={100} className={inputCls} />
+          </Field>
+        )}
       </Screen>
     );
   }
 
-  // ---------- 4a) Mavjud akkaunt, parol bilan ----------
-  if (step === "password_login") {
-    return (
-      <Screen
-        title="Akkauntingiz bor"
-        subtitle={`+998 ${formatPhone(phone)} raqami ro‘yxatdan o‘tgan. Parolingizni kiriting — ${kind === "toyxona" ? "to‘yxona" : "restoran"} shu akkauntga qo‘shiladi.`}
-        onBack={() => go("owner")}
-        error={error}
-        footer={
-          <PrimaryButton
-            onClick={() => finish(() => login({ phone: toE164(phone), password }).then(() => undefined))}
-            disabled={!password}
-            loading={busy}
-          >
-            Kirish va davom etish
-          </PrimaryButton>
-        }
-      >
-        <PasswordInput value={password} onChange={setPassword} autoFocus />
-      </Screen>
-    );
-  }
-
-  // ---------- 4b) Telegram kodi ----------
+  // ---------- 4) Telegram kodi → akkaunt → muassasa ----------
   if (step === "code") {
     return (
       <CodeStep
         phone={phone}
         purpose={registered ? "login" : "register"}
         onBack={() => go("owner")}
-        onVerified={async (token) => {
-          if (registered) {
-            // Parolsiz mavjud akkaunt: kod bilan kiriladi, keyin parol o'rnatiladi
-            await login({ phone: toE164(phone), verification_token: token });
-            setAccountCreated(true);
-          } else {
-            setVerificationToken(token);
-          }
-          setPassword("");
-          setPassword2("");
-          go("password");
-        }}
+        onVerified={(token) =>
+          finish(async () => {
+            if (registered) {
+              // Parolsiz mavjud akkaunt: kod bilan kiriladi va kiritilgan parol o'rnatiladi
+              await authService.login({ phone: toE164(phone), verification_token: token });
+              await authService.setPassword({ new_password: password });
+            } else {
+              await authService.register({
+                phone: toE164(phone),
+                first_name: firstName.trim(),
+                last_name: lastName.trim(),
+                password,
+                district_id: districtId,
+                verification_token: token,
+              });
+            }
+          })
+        }
       />
     );
   }
 
-  // ---------- 4c) Parol ----------
+  // ---------- 4b) Kirib turgan, lekin parolsiz akkaunt: parol o'rnatish ----------
   if (step === "password") {
     const valid = password.length >= MIN_PASSWORD && password === password2;
-    const submit = () =>
-      finish(async () => {
-        if (accountReady) {
-          await authService.setPassword({ new_password: password });
-        } else {
-          await register({
-            phone: toE164(phone),
-            first_name: firstName.trim(),
-            last_name: lastName.trim(),
-            password,
-            district_id: districtId,
-            verification_token: verificationToken,
-          });
-        }
-      });
+    const submit = () => finish(() => authService.setPassword({ new_password: password }), "password");
     return (
       <Screen
         title="Parol o‘rnating"
         subtitle="Hamkor paneliga telefon raqami va shu parol bilan kirasiz"
-        onBack={accountReady ? undefined : () => go("owner")}
+        onBack={() => go("details")}
         error={error}
         footer={
           <PrimaryButton onClick={submit} disabled={!valid} loading={busy}>
@@ -443,7 +474,7 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
       <p className="text-base text-[#667085] dark:text-white/70">
         {user
           ? `${kind === "toyxona" ? "To‘yxona" : "Restoran"} ${user.first_name} ${user.last_name} akkauntiga qo‘shiladi.`
-          : "Akkaunt tayyor. Muassasani yaratish uchun bosing."}
+          : `Akkaunt ochildi (+998 ${formatPhone(phone)}).`}
         {" "}Moderatsiyadan so‘ng mijozlar ilovasida ko‘rinadi.
       </p>
     </Screen>

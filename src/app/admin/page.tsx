@@ -834,7 +834,7 @@ export default function AdminPage() {
     >
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-[100] px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-xl animate-fade-in flex items-center gap-2 border border-white/20">
+        <div className="fixed top-[calc(var(--tg-safe-top)+16px)] left-1/2 transform -translate-x-1/2 z-[100] px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-xl animate-fade-in flex items-center gap-2 border border-white/20">
           <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-white" />
           <span>{toastMessage}</span>
         </div>
@@ -996,7 +996,7 @@ export default function AdminPage() {
             <div className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-end justify-center animate-fade-in">
               <div className="absolute inset-0" onClick={() => setShowAddCategoryModal(false)} />
               <div
-                className={`w-full max-w-md rounded-t-[32px] px-6 pt-4 pb-8 flex flex-col gap-4 z-10 border-t relative text-left ${
+                className={`w-full max-w-md rounded-t-[32px] px-6 pt-4 pb-[calc(32px+var(--tg-safe-bottom))] flex flex-col gap-4 z-10 border-t relative text-left ${
                   isDark ? "bg-[#2C2C2E] border-white/10" : "bg-white border-zinc-200"
                 }`}
               >
@@ -1401,7 +1401,7 @@ export default function AdminPage() {
       {/* Yangi filial qo'shish — Figma 3149:9390 (to'liq ekran) */}
       {showAddVenueModal && (
         <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col bg-white text-left animate-fade-in dark:bg-[#1E1E1E]">
-          <header className="relative flex h-[75px] shrink-0 items-center justify-center border-b border-[#E5E7EB] px-4 pt-[env(safe-area-inset-top)] box-content dark:border-white/10">
+          <header className="relative flex h-[75px] shrink-0 items-center justify-center border-b border-[#E5E7EB] px-4 pt-[var(--tg-safe-top)] box-content dark:border-white/10">
             <button type="button" onClick={() => setShowAddVenueModal(false)} aria-label="Orqaga" className="absolute left-4 grid h-[51px] w-10 place-items-center text-[#FF6A00]">
               <svg viewBox="0 0 24 24" className="size-6" fill="currentColor" aria-hidden="true"><path d="M17.77 3.77L16 2 6 12l10 10 1.77-1.77L9.54 12z" /></svg>
             </button>
