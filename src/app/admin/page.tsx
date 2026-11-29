@@ -1278,6 +1278,8 @@ export default function AdminPage() {
           onToggleTheme={toggleTheme}
           onHelp={() => showToast("Yordam bo'limi tez orada")}
           onLogout={handleLogout}
+          cateringVenueId={venueSettings?.venueType === "toyxona" ? activeVenueId : null}
+          onToast={showToast}
         />
       )}
 

@@ -5,7 +5,8 @@
 // Tahrirlash 3303:12732; vaqt 3305:13031, ish kunlari 3305:13275, joylar 3305:13061, til 3314:10875.
 import { useState } from "react";
 import type { VenueTypeSlug } from "@/lib/api";
-import { Building2 } from "lucide-react";
+import { Building2, UtensilsCrossed } from "lucide-react";
+import { CateringPackages } from "./catering-packages";
 import { ArrowLeftIcon, ArrowRightIcon, BellIcon, HelpIcon, LanguageIcon, LocationPinIcon, LogoutIcon, SunIcon } from "./settings-icons";
 
 export type VenueSettings = {
@@ -86,6 +87,8 @@ export function SettingsTab({
   onToggleTheme,
   onHelp,
   onLogout,
+  cateringVenueId = null,
+  onToast,
 }: {
   name: string;
   location: string;
@@ -101,9 +104,12 @@ export function SettingsTab({
   onToggleTheme: () => void;
   onHelp: () => void;
   onLogout: () => void;
+  /** To'yxona filiali bo'lsa — "Dasturxon paketlari" bo'limi shu filial uchun ochiladi */
+  cateringVenueId?: number | null;
+  onToast: (msg: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const [sub, setSub] = useState<null | "time" | "days" | "seats" | "lang">(null);
+  const [sub, setSub] = useState<null | "time" | "days" | "seats" | "lang" | "catering">(null);
   const [form, setForm] = useState<VenueSettings | null>(null);
   const [draft, setDraft] = useState<VenueSettings | null>(null);
   const [error, setError] = useState("");
@@ -269,6 +275,10 @@ export function SettingsTab({
     );
   }
 
+  // ---- Dasturxon paketlari (faqat to'yxona) ----
+  if (sub === "catering" && cateringVenueId)
+    return <CateringPackages key={cateringVenueId} venueId={cateringVenueId} onBack={() => setSub(null)} onToast={onToast} />;
+
   // ---- Til sozlamalari (3314:10875) ----
   if (sub === "lang")
     return (
@@ -289,6 +299,9 @@ export function SettingsTab({
 
   const rows: { label: string; icon: React.ReactNode; onClick: () => void; toggle?: boolean }[] = [
     { label: "Xabarlar", icon: <BellIcon className="size-6 text-[#8D8D8D]" />, onClick: onMessages },
+    ...(cateringVenueId
+      ? [{ label: "Dasturxon paketlari", icon: <UtensilsCrossed className="size-6 text-[#8D8D8D]" strokeWidth={1.5} />, onClick: () => setSub("catering") }]
+      : []),
     { label: "Mode", icon: <SunIcon className="size-6 text-[#8D8D8D]" />, onClick: onToggleTheme, toggle: true },
     { label: "Tillar", icon: <LanguageIcon className="size-6 text-[#8D8D8D]" />, onClick: () => setSub("lang") },
     { label: "Yordam", icon: <HelpIcon className="size-[25px] text-[#8D8D8D]" />, onClick: onHelp },
