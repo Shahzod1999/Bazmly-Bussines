@@ -64,36 +64,25 @@ export function MenuTab({
     </div>
   );
 
-  const cateringButton = (extra = "") =>
-    onCatering && (
-    <button
-      type="button"
-      onClick={onCatering}
-      className={`relative ${extra} flex h-[58px] w-full items-center justify-between rounded-[20px] border border-[#FFE1CC] bg-[#FFF8F2] px-5 text-left active:scale-[0.99] dark:border-white/10 dark:bg-white/5`}
-    >
-      <span className="flex items-center gap-3">
-        <CutleryIcon className="size-6 text-[#FF6A00]" />
-        <span className="flex flex-col">
-          <span className="text-[16px] font-semibold text-[#0F172A] dark:text-white">Dasturxon paketlari</span>
-          <span className="text-[12px] text-[#64748B] dark:text-white/60">Mijozlar bronda tanlaydigan tayyor dasturxon</span>
-        </span>
-      </span>
-      <span className="text-[22px] leading-none text-[#FF6A00]" aria-hidden="true">›</span>
-    </button>
-  );
 
-  // To'yxona: taomlar menyusi yo'q — o'rtada belgi, uning ostida "Dasturxon paketlari"
+  // To'yxona: taomlar menyusi o'rniga dasturxon paketlari — Figma "Menyu" bo'sh holati (3197:9246) dizaynida
   if (onCatering) {
     return (
       <div className="flex flex-1 flex-col overflow-x-clip pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
         {header}
-        <div className="relative flex flex-1 flex-col items-center justify-center gap-10 px-[18px] text-center">
-          <span className="pointer-events-none absolute -left-[119px] top-[40px] size-64 rounded-full bg-[#FFF8F2] blur-[50px]" aria-hidden="true" />
-          <span className="pointer-events-none absolute -right-[104px] top-[96px] size-72 rounded-full bg-[#FFF0E5] blur-[50px]" aria-hidden="true" />
+        <div className="relative mt-[124px] flex flex-col items-center gap-10 px-6 text-center">
+          <span className="pointer-events-none absolute -left-[119px] top-[140px] size-64 rounded-full bg-[#FFF8F2] blur-[50px]" aria-hidden="true" />
+          <span className="pointer-events-none absolute -right-[104px] top-[196px] size-72 rounded-full bg-[#FFF0E5] blur-[50px]" aria-hidden="true" />
           <span className="relative grid size-[183px] place-items-center rounded-full bg-[#FFFAF7] text-[#FF6A00] dark:bg-white/5">
             <CutleryIcon className="size-[69px]" />
           </span>
-          {cateringButton()}
+          <div className="relative flex flex-col gap-3">
+            <h2 className="text-[24px] font-bold text-[#111827] dark:text-white">Dasturxon paketlari</h2>
+            <p className="text-[14px] text-[#6B7280]">Mijozlar bron qilishda tanlaydigan<br />tayyor dasturxonlarni kiriting</p>
+          </div>
+          <button type="button" onClick={onCatering} className="relative flex h-14 w-full items-center justify-center gap-2 rounded-[60px] bg-[#FF6A00] text-[16px] font-medium text-white active:scale-[0.99]">
+            Paketlarni kiritish <Plus className="size-5" />
+          </button>
         </div>
       </div>
     );
