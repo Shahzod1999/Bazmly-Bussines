@@ -659,6 +659,15 @@ export interface BookingListItem {
   total_amount: string;
   currency: string;
   table_number: number | null;
+  /** To'yxona broni: tanlangan tayyor dasturxon paketi; null — mijoz o'zi tayyorlaydi; maydon yo'q — backend hali bermaydi */
+  catering?: BookingCateringRead | null;
+}
+
+export interface BookingCateringRead {
+  key: string;
+  name: string;
+  price_per_guest: string;
+  total: string;
 }
 
 export interface BookingOwnerDetail {

@@ -319,6 +319,27 @@ function TableHead({ b, border = false }: { b: BookingListItem; border?: boolean
   );
 }
 
+/** To'yxona broni: mijoz tanlagan dasturxon (backend `catering` maydonini bersa) */
+function CateringLine({ b, inset }: { b: BookingListItem; inset: boolean }) {
+  if (b.kind !== "hall" || b.catering === undefined) return null;
+  const c = b.catering;
+  return (
+    <div className={`flex items-start justify-between gap-3 text-[14px] ${inset ? "px-4 pl-6" : ""}`}>
+      <span className="text-[#64748B]">Dasturxon</span>
+      {c ? (
+        <span className="text-right">
+          <span className="block font-bold text-[#0F172A] dark:text-white">Tayyor · {c.name}</span>
+          <span className="block text-[12px] text-[#64748B] tabular-nums">
+            {b.guests_count} × {uzs(c.price_per_guest)} = {uzs(c.total)}
+          </span>
+        </span>
+      ) : (
+        <span className="font-medium text-[#334155] dark:text-white/80">O‘zlari tayyorlaydi</span>
+      )}
+    </div>
+  );
+}
+
 const Total = ({ b, inset }: { b: BookingListItem; inset: boolean }) => (
   <div className={`flex items-center justify-between border-t border-[#E2E8F0] pt-3 dark:border-white/10 ${inset ? "px-4" : ""}`}>
     <span className="text-[14px] font-medium text-[#64748B]">Jami summa:</span>
@@ -347,6 +368,7 @@ function SummaryCard({ b, withTable, chip }: { b: BookingListItem; withTable: bo
         <span className="flex items-center gap-1.5"><GroupIcon className="size-[18px]" />{b.guests_count} kishi</span>
         {b.table_number && <span className="flex items-center gap-1.5"><TableIcon className="size-[18px]" />{tableLabel(b)}</span>}
       </div>
+      <CateringLine b={b} inset />
       <Total b={b} inset />
     </article>
   );
@@ -388,6 +410,7 @@ function WaitingCard({
           </span>
         )}
       </div>
+      <CateringLine b={b} inset={false} />
       <div className="flex gap-3">
         {b.status === "pending" ? (
           <button type="button" onClick={() => onConfirm(b.id)} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#FF6A00] text-[14px] text-white active:scale-[0.98]">
@@ -418,6 +441,7 @@ function InProgressCard({ b, onCheckOut }: { b: BookingListItem; onCheckOut: (id
           <span className="flex items-center gap-1.5"><GroupIcon className="size-[18px] text-[#94A3B8]" />{b.guests_count} kishi</span>
           <span className="text-[#94A3B8]">{b.booking_date.split("-").reverse().join(".")}</span>
         </p>
+        <CateringLine b={b} inset={false} />
         <Total b={b} inset={false} />
         <button type="button" onClick={() => onCheckOut(b.id)} className="flex h-12 items-center justify-center gap-2 rounded-lg bg-[#FF6A00] text-[14px] text-white active:scale-[0.98]">
           Yakunlash <CheckIcon className="size-[18px]" />
