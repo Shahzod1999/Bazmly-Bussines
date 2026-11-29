@@ -3,13 +3,25 @@
 // Sozlamalar → "Dasturxon paketlari": to'yxonaning tayyor dasturxon paketlari.
 // Manba: GET /api/v1/venue/hall/settings (`catering`); har bir o'zgarish darhol
 // PUT /api/v1/venue/hall/settings bilan saqlanadi (qolgan maydonlar GET'dagidek).
-// Uslub — Sozlamalarning ichki ekranlari (Figma 3305:*): orqaga + 24/Bold sarlavha, #E85102 tugma.
+// Figma (hamkor, Registration → "Qo‘shimcha xizmatlar"): ro'yxat — har xizmatga nom va narx qatori
+// qalamcha bilan + "Xizmat qo‘shish +"; "Dasturxon tuzash" shakli (3635:45527) — nom, narx, "Taomlar"
+// (har taom alohida maydon) + "Taom qo‘shish +", pastda "Qo‘shish +".
+// Figma'dagi taom narxi maydoni yo'q: backend'da (HallCateringSchema.items) taom faqat matn.
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { CATERING_LIMITS, hallService, type HallCatering, type HallSettingsRead } from "@/lib/api";
-import { ArrowLeftIcon, ArrowRightIcon } from "./settings-icons";
+import { ArrowLeftIcon } from "./settings-icons";
 
-const fmt = (v: string) => (v ? Number(v).toLocaleString("ru-RU").replace(/,/g, " ") : "0");
+const toInt = (v: string) => String(Math.round(Number(v) || 0));
+const fmt = (v: string) => (v ? Number(v).toLocaleString("ru-RU").replace(/[,\s ]/g, " ") : "");
+/** Figma: "7 mln so‘m", "14 mln so‘m" */
+function short(v: string): string {
+  const n = Number(v) || 0;
+  const t = (x: number) => String(Math.round(x * 10) / 10).replace(".", ",");
+  if (n >= 1_000_000) return `${t(n / 1_000_000)} mln so‘m`;
+  if (n >= 1_000) return `${t(n / 1_000)} ming so‘m`;
+  return `${n} so‘m`;
+}
 const dishes = (items?: string) => (items ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
 
 /** Yangi paket uchun kalit: nomdan lotin harflari, takrorlanmasa — raqam qo'shiladi */
@@ -26,18 +38,45 @@ function makeKey(name: string, taken: Set<string>): string {
   return key;
 }
 
-type Draft = { name: string; price: string; items: string };
-const emptyDraft: Draft = { name: "", price: "", items: "" };
+function PencilIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M13.26 3.6 5.05 12.29c-.31.33-.61.98-.67 1.43l-.37 3.24c-.13 1.17.71 1.97 1.87 1.77l3.22-.55c.45-.08 1.08-.41 1.39-.75l8.21-8.69c1.42-1.5 2.06-3.21-.15-5.3-2.2-2.07-3.87-1.34-5.29.16Z" />
+      <path d="M11.89 5.05a6.126 6.126 0 0 0 5.45 5.15" />
+    </svg>
+  );
+}
 
-function Header({ title, hint, onBack }: { title: string; hint?: string; onBack: () => void }) {
+type Draft = { name: string; price: string; dishes: string[] };
+const emptyDraft: Draft = { name: "", price: "", dishes: [""] };
+
+// Figma o'lchamlari (393 kenglikdagi freym): maydon 51px, radius 12, oraliq 15; ikkilamchi tugma 55px
+const field = "h-[51px] w-full rounded-[12px] border border-[#2C2C2C]/70 bg-white px-[15px] text-[16px] text-black outline-none placeholder:text-[#98A2B3] focus:border-[#E85102] dark:border-white/30 dark:bg-white/5 dark:text-white";
+const label = "text-[16px] font-semibold text-black dark:text-white";
+const outline = "h-[55px] w-full rounded-[20px] border border-[#D0D5DD] bg-white text-[18px] font-medium text-black active:scale-[0.99] disabled:opacity-50 dark:border-white/15 dark:bg-white/5 dark:text-white";
+const primary = "h-14 w-full rounded-[20px] bg-[#E85102] text-[24px] font-semibold text-[#FCFCFD] disabled:bg-[#FADCCC] active:scale-[0.99]";
+const shell = "flex min-h-[calc(100dvh-110px)] flex-col px-[18px] pt-[38px] pb-[calc(110px+env(safe-area-inset-bottom))] text-left animate-fade-in";
+const HINT = "Ma‘lumotlarni to‘g‘ri kiritilishiga e‘tiborli bo‘ling!";
+
+function Header({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <div className="flex flex-col gap-4">
       <button type="button" onClick={onBack} className="flex items-center gap-2.5 text-left text-black dark:text-white">
         <ArrowLeftIcon className="size-8 shrink-0" />
         <span className="text-[24px] font-bold">{title}</span>
       </button>
-      {hint && <p className="max-w-[300px] text-[16px] font-medium text-black dark:text-white/80">{hint}</p>}
+      <p className="max-w-[260px] text-[16px] font-medium text-black dark:text-white/80">{HINT}</p>
     </div>
+  );
+}
+
+/** Ro'yxatdagi qator: Figma'dagi qalamchali maydon ko'rinishi */
+function Row({ text, onClick, ariaLabel }: { text: string; onClick: () => void; ariaLabel: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={ariaLabel} className={`${field} flex items-center justify-between gap-3 text-left`}>
+      <span className="truncate">{text}</span>
+      <PencilIcon className="size-6 shrink-0 text-black dark:text-white" />
+    </button>
   );
 }
 
@@ -96,28 +135,26 @@ export function CateringPackages({ venueId, onBack, onToast }: { venueId: number
 
   const openEditor = (index: number) => {
     const p = packages[index];
-    setDraft(p ? { name: p.name, price: String(Math.round(Number(p.price_per_guest) || 0)), items: dishes(p.items).join("\n") } : emptyDraft);
+    const list = p ? dishes(p.items) : [];
+    setDraft(p ? { name: p.name, price: toInt(p.price_per_guest), dishes: list.length ? list : [""] } : emptyDraft);
     setConfirmDelete(false);
     setError("");
     setEditing(index);
   };
 
-  const input = "h-[55px] w-full rounded-lg border border-[#D0D5DD] bg-white px-4 text-[18px] text-black outline-none focus:border-[#E85102] dark:border-white/15 dark:bg-white/5 dark:text-white";
-  const label = "text-[16px] font-semibold text-black dark:text-white";
-  const primary = "h-14 w-full rounded-[20px] bg-[#E85102] text-[22px] font-semibold text-[#FCFCFD] disabled:bg-[#FADCCC] active:scale-[0.99]";
-  const shell = "flex min-h-[calc(100dvh-110px)] flex-col px-[18px] pt-[38px] pb-[calc(110px+env(safe-area-inset-bottom))] text-left animate-fade-in";
-
-  // ---- Paketni qo'shish / tahrirlash ----
+  // ---- "Dasturxon tuzash": paketni qo'shish / tahrirlash ----
   if (editing !== null && settings) {
     const isNew = editing < 0;
     const original = isNew ? null : packages[editing];
+    const setDish = (i: number, v: string) => setDraft({ ...draft, dishes: draft.dishes.map((d, k) => (k === i ? v.replace(/\n/g, " ") : d)) });
+    const removeDish = (i: number) => setDraft({ ...draft, dishes: draft.dishes.length > 1 ? draft.dishes.filter((_, k) => k !== i) : [""] });
     const save = async () => {
       const name = draft.name.trim();
-      const items = dishes(draft.items).join("\n");
+      const items = draft.dishes.map((d) => d.trim()).filter(Boolean).join("\n");
       if (!name) return setError("Paket nomini kiriting");
       if (!draft.price || Number(draft.price) <= 0) return setError("Bir kishilik narxni kiriting");
       if (!items) return setError("Kamida bitta taom kiriting");
-      if (items.length > CATERING_LIMITS.itemsMax) return setError(`Tarkib ${CATERING_LIMITS.itemsMax} belgidan oshmasin`);
+      if (items.length > CATERING_LIMITS.itemsMax) return setError(`Taomlar jami ${CATERING_LIMITS.itemsMax} belgidan oshmasin`);
       const pkg: HallCatering = original
         ? { ...original, name, price_per_guest: draft.price, items }
         : { key: makeKey(name, new Set(packages.map((p) => p.key))), name, price_per_guest: draft.price, items };
@@ -127,43 +164,58 @@ export function CateringPackages({ venueId, onBack, onToast }: { venueId: number
     const remove = async () => {
       if (await persist(packages.filter((_, i) => i !== editing), "Paket o'chirildi")) setEditing(null);
     };
-    const lines = dishes(draft.items).length;
 
     return (
       <div className={shell}>
-        <Header title={isNew ? "Yangi paket" : "Paketni tahrirlash"} hint="Ma‘lumotlarni to‘g‘ri kiritilishiga e‘tiborli bo‘ling!" onBack={() => !saving && setEditing(null)} />
-        <div className="mt-10 flex flex-col gap-5">
-          <label className="flex flex-col gap-3.5">
-            <span className={label}>Paket nomi</span>
-            <input value={draft.name} maxLength={CATERING_LIMITS.nameMax} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Masalan: Premium" className={input} />
-          </label>
-          <label className="flex flex-col gap-3.5">
-            <span className={label}>Bir kishilik narx (so‘m)</span>
-            <input
-              inputMode="numeric"
-              value={draft.price ? fmt(draft.price) : ""}
-              onChange={(e) => setDraft({ ...draft, price: e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10) })}
-              placeholder="0"
-              className={input}
-            />
-            <span className="text-[13px] text-[#8D8D8D]">Xizmat haqi shu narx ichida hisoblanadi</span>
-          </label>
-          <label className="flex flex-col gap-3.5">
-            <span className={label}>Tarkibi — har qatorda bitta taom</span>
-            <textarea
-              value={draft.items}
-              onChange={(e) => setDraft({ ...draft, items: e.target.value })}
-              rows={7}
-              placeholder={"Meva assortisi\nGo‘sht assortisi\n6 xil salat"}
-              className="w-full rounded-lg border border-[#D0D5DD] bg-white px-4 py-3 text-[16px] leading-6 text-black outline-none focus:border-[#E85102] dark:border-white/15 dark:bg-white/5 dark:text-white"
-            />
-            <span className="text-[13px] text-[#8D8D8D]">{lines} ta taom</span>
-          </label>
+        <Header title="Dasturxon tuzash" onBack={() => !saving && setEditing(null)} />
+        <div className="mt-10 flex flex-col gap-[15px]">
+          <span className={label}>Dasturxon paketi</span>
+          <input value={draft.name} maxLength={CATERING_LIMITS.nameMax} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Paket nomini yozing" aria-label="Paket nomi" className={field} />
+          <input
+            inputMode="numeric"
+            value={fmt(draft.price)}
+            onChange={(e) => setDraft({ ...draft, price: e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10) })}
+            placeholder="Bir kishilik narxini yozing"
+            aria-label="Bir kishilik narx, so‘m"
+            className={field}
+          />
+          <span className="-mt-1.5 text-[13px] text-[#8D8D8D]">So‘m, bir mehmon uchun. Xizmat haqi shu narx ichida.</span>
+
+          <span className={`${label} mt-2`}>Taomlar</span>
+          {draft.dishes.map((d, i) => (
+            <div key={i} className="relative">
+              <input
+                value={d}
+                onChange={(e) => setDish(i, e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && d.trim()) {
+                    e.preventDefault();
+                    setDraft({ ...draft, dishes: [...draft.dishes.slice(0, i + 1), "", ...draft.dishes.slice(i + 1)] });
+                  }
+                }}
+                autoFocus={i > 0 && i === draft.dishes.length - 1 && !d}
+                placeholder="Taom nomini yozing"
+                aria-label={`${i + 1}-taom`}
+                className={`${field} pr-12`}
+              />
+              {(draft.dishes.length > 1 || d) && (
+                <button type="button" onClick={() => removeDish(i)} aria-label={`${i + 1}-taomni olib tashlash`} className="absolute top-1/2 right-3 grid size-7 -translate-y-1/2 place-items-center rounded-full text-[#8D8D8D] active:bg-black/5">
+                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6 6 18" />
+                  </svg>
+                </button>
+              )}
+            </div>
+          ))}
+          <button type="button" onClick={() => setDraft({ ...draft, dishes: [...draft.dishes, ""] })} className={outline}>
+            Taom qo‘shish +
+          </button>
           {error && <p role="alert" className="text-[14px] text-[#EF4444]">{error}</p>}
         </div>
+
         <div className="mt-auto flex flex-col gap-3 pt-8">
           <button type="button" disabled={saving} onClick={save} className={primary}>
-            {saving ? "Saqlanmoqda..." : isNew ? "Qo‘shish" : "Saqlash"}
+            {saving ? "Saqlanmoqda..." : isNew ? "Qo‘shish +" : "Saqlash"}
           </button>
           {!isNew &&
             (confirmDelete ? (
@@ -188,12 +240,13 @@ export function CateringPackages({ venueId, onBack, onToast }: { venueId: number
     );
   }
 
-  // ---- Ro'yxat ----
+  // ---- Ro'yxat: har paketga nom va narx qatori (qalamcha bilan), pastda "Paket qo‘shish +" ----
   const full = packages.length >= CATERING_LIMITS.maxPackages;
   return (
     <div className={shell}>
-      <Header title="Dasturxon paketlari" hint="Mijozlar bron qilishda shu paketlardan birini tanlaydi" onBack={onBack} />
-      <div className="mt-8 flex flex-col gap-3">
+      <Header title="Dasturxon paketlari" onBack={onBack} />
+      <div className="mt-10 flex flex-col gap-[15px]">
+        <span className={label}>Tayyor dasturxon paketlari</span>
         {loading ? (
           <div className="flex justify-center py-10">
             <Loader2 className="size-7 animate-spin text-[#E85102]" aria-label="Yuklanmoqda" />
@@ -205,36 +258,26 @@ export function CateringPackages({ venueId, onBack, onToast }: { venueId: number
               Qayta urinish
             </button>
           </div>
-        ) : packages.length === 0 ? (
-          <p className="rounded-[20px] bg-[#F2F2F2] px-4 py-6 text-center text-[15px] text-[#8D8D8D] dark:bg-white/10">Hali paket qo‘shilmagan</p>
         ) : (
-          packages.map((p, i) => {
-            const list = dishes(p.items);
-            return (
-              <button key={p.key} type="button" onClick={() => openEditor(i)} className="flex items-center gap-3 rounded-[20px] border border-[#D0D5DD] bg-white px-4 py-3.5 text-left dark:border-white/15 dark:bg-white/5">
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="flex items-baseline justify-between gap-3">
-                    <span className="truncate text-[18px] font-semibold text-black dark:text-white">{p.name}</span>
-                    <span className="shrink-0 text-[15px] font-semibold text-[#E85102]">{fmt(String(Math.round(Number(p.price_per_guest) || 0)))} so‘m</span>
-                  </span>
-                  <span className="truncate text-[13px] text-[#8D8D8D]">
-                    {list.length ? `${list.length} ta taom · ${list.slice(0, 3).join(", ")}${list.length > 3 ? "…" : ""}` : "Tarkibi kiritilmagan"} · 1 kishi
-                  </span>
-                </span>
-                <ArrowRightIcon className="size-6 shrink-0 text-black dark:text-white" />
-              </button>
-            );
-          })
+          <>
+            {packages.length === 0 && <p className="text-[15px] text-[#8D8D8D]">Hali paket qo‘shilmagan. Mijozlar bron qilishda shu paketlardan birini tanlaydi.</p>}
+            {packages.map((p, i) => (
+              <div key={p.key} className={`flex flex-col gap-[15px] ${i > 0 ? "mt-2" : ""}`}>
+                <Row text={p.name} onClick={() => openEditor(i)} ariaLabel={`${p.name} paketini tahrirlash`} />
+                <Row text={`${short(p.price_per_guest)} / kishi`} onClick={() => openEditor(i)} ariaLabel={`${p.name} narxini tahrirlash`} />
+              </div>
+            ))}
+            {settings && (
+              <>
+                <button type="button" disabled={full} onClick={() => openEditor(-1)} className={`${outline} text-[20px]`}>
+                  Paket qo‘shish +
+                </button>
+                {full && <p className="text-center text-[13px] text-[#8D8D8D]">Ko‘pi bilan {CATERING_LIMITS.maxPackages} ta paket qo‘shish mumkin</p>}
+              </>
+            )}
+          </>
         )}
       </div>
-      {!loading && !loadError && settings && (
-        <div className="mt-auto flex flex-col gap-2 pt-8">
-          {full && <p className="text-center text-[13px] text-[#8D8D8D]">Ko‘pi bilan {CATERING_LIMITS.maxPackages} ta paket qo‘shish mumkin</p>}
-          <button type="button" disabled={full} onClick={() => openEditor(-1)} className={primary}>
-            Paket qo‘shish
-          </button>
-        </div>
-      )}
     </div>
   );
 }
