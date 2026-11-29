@@ -8,6 +8,7 @@ import { PanelBottomNav, PanelTopBar } from "@/components/partner/chrome";
 import { OrdersTab } from "@/components/partner/orders-tab";
 import { HomeTab } from "@/components/partner/home-tab";
 import { MenuTab } from "@/components/partner/menu-tab";
+import { CateringPackages } from "@/components/partner/catering-packages";
 import { SettingsTab, type VenueSettings } from "@/components/partner/settings-tab";
 import { StaffTab } from "@/components/partner/staff-tab";
 import { BranchesScreen } from "@/components/partner/branches-screen";
@@ -102,6 +103,8 @@ export default function AdminPage() {
   const [showVenueDropdown, setShowVenueDropdown] = useState(false);
   // Asosiy ichidagi ekranlar (Figma): "Kutilayotgan mijozlar" 3150:10417, "Filiallar" 3148:8941
   const [homeView, setHomeView] = useState<"main" | "queue" | "branches">("main");
+  /** Menyu ichida: taomlar ro'yxati yoki to'yxonaning dasturxon paketlari */
+  const [menuView, setMenuView] = useState<"items" | "catering">("items");
   // Bronlar qaysi kunlar uchun yuklanadi (backend: bitta so'rov — bitta kun). OrdersTab tanlovidan keladi.
   const [bookingDays, setBookingDays] = useState<string[]>(() => {
     const d = new Date();
@@ -307,6 +310,9 @@ export default function AdminPage() {
       setSavingSettings(false);
     }
   };
+
+  /** To'yxona filiali bo'lsa — zallar, dasturxon paketlari shu filial uchun */
+  const hallVenueId = venueSettings?.venueType === "toyxona" ? activeVenueId : null;
 
   const initDoneRef = React.useRef(false);
 
@@ -971,11 +977,17 @@ export default function AdminPage() {
           onCheckOut={(id) => handleCheckOut(id)}
           onGenerateTables={handleGenerateTables}
           onDaysChange={(days) => setBookingDays((p) => (p.join() === days.join() ? p : days))}
+          key={hallVenueId ?? "restoran"}
+          hallVenueId={hallVenueId}
+          onToast={showToast}
         />
       )}
 
       {/* TAB 3: MENYU — Figma (hamkor) "Menyu" 3318:14454 / 3197:9246 */}
-      {activeTab === "menu" && (
+      {activeTab === "menu" && menuView === "catering" && hallVenueId && (
+        <CateringPackages key={hallVenueId} venueId={hallVenueId} onBack={() => setMenuView("items")} onToast={showToast} />
+      )}
+      {activeTab === "menu" && !(menuView === "catering" && hallVenueId) && (
         <div className="flex flex-col flex-1">
           <MenuTab
             categories={categories}
@@ -989,6 +1001,7 @@ export default function AdminPage() {
             onAddItem={() => setShowAddMenuModal(true)}
             onDeleteItem={(item) => setItemToDelete(item)}
             onBell={() => setActiveTab("bookings")}
+            onCatering={hallVenueId ? () => setMenuView("catering") : undefined}
           />
 
           {/* Modal 1: Add Category Modal */}
@@ -1278,8 +1291,6 @@ export default function AdminPage() {
           onToggleTheme={toggleTheme}
           onHelp={() => showToast("Yordam bo'limi tez orada")}
           onLogout={handleLogout}
-          cateringVenueId={venueSettings?.venueType === "toyxona" ? activeVenueId : null}
-          onToast={showToast}
         />
       )}
 

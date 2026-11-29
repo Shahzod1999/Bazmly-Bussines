@@ -5,10 +5,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2 } from "lucide-react";
+import { HallsBoard } from "./halls-board";
 import type { BookingListItem, TableBoardRow, VenueZoneRead } from "@/lib/api";
 import { BackIosIcon, CheckCircleIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, FilterListIcon, GroupIcon, PaymentsIcon, PersonIcon, ScheduleIcon, TableIcon } from "./icons";
 
-type Tab = "stollar" | "barcha" | "kutilmoqda" | "jarayonda" | "yakunlandi" | "keldi" | "bekor";
+type Tab = "stollar" | "zallar" | "barcha" | "kutilmoqda" | "jarayonda" | "yakunlandi" | "keldi" | "bekor";
 type Day = "bugun" | "ertaga" | "barchasi" | { date: string };
 
 const MONTHS = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentyabr", "Oktyabr", "Noyabr", "Dekabr"];
@@ -53,6 +54,8 @@ export function OrdersTab({
   mode = "orders",
   onBack,
   onDaysChange,
+  hallVenueId = null,
+  onToast,
 }: {
   bookings: BookingListItem[];
   tableBoard: TableBoardRow[];
@@ -68,9 +71,12 @@ export function OrdersTab({
   onBack?: () => void;
   /** Tanlangan kunlar (backend bitta so'rovda bitta kun beradi; "Barchasi" — bugundan 7 kun) */
   onDaysChange?: (days: string[]) => void;
+  /** To'yxona filiali: restoran "Stollar" o'rniga "Zallar" (zal oqimi + stollar boshqaruvi) */
+  hallVenueId?: number | null;
+  onToast?: (msg: string) => void;
 }) {
   const queue = mode === "queue";
-  const [tab, setTab] = useState<Tab>(queue ? "kutilmoqda" : "stollar");
+  const [tab, setTab] = useState<Tab>(queue ? "kutilmoqda" : hallVenueId ? "zallar" : "stollar");
   const [day, setDay] = useState<Day>("bugun");
   const now = useMemo(() => new Date(), []);
   const today = isoDay(now);
@@ -79,14 +85,17 @@ export function OrdersTab({
   const live = bookings.filter((b) => b.status !== "cancelled" && b.status !== "rejected" && b.status !== "no_show");
   const [pickerOpen, setPickerOpen] = useState(false);
   const dayIso = day === "barchasi" ? null : day === "bugun" ? today : day === "ertaga" ? tomorrow : day.date;
+  const days = useMemo(
+    () => (dayIso ? [dayIso] : Array.from({ length: 7 }, (_, i) => isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)))),
+    [dayIso, now]
+  );
   useEffect(() => {
-    const days = dayIso ? [dayIso] : Array.from({ length: 7 }, (_, i) => isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)));
     onDaysChange?.(days);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dayIso]);
   const ofDay = live.filter((b) => (dayIso ? b.booking_date === dayIso : true));
   const allOfDay = bookings.filter((b) => (dayIso ? b.booking_date === dayIso : true));
-  const lists: Record<Exclude<Tab, "stollar">, BookingListItem[]> = {
+  const lists: Record<Exclude<Tab, "stollar" | "zallar">, BookingListItem[]> = {
     barcha: queue ? allOfDay : ofDay,
     keldi: ofDay.filter((b) => b.status === "checked_in"),
     bekor: allOfDay.filter((b) => b.status === "cancelled" || b.status === "rejected" || b.status === "no_show"),
@@ -101,7 +110,7 @@ export function OrdersTab({
     { id: "bekor", label: "Bekor qilindi" },
   ];
   const ORDER_TABS: { id: Tab; label: string; n?: number; blue?: boolean }[] = [
-    { id: "stollar", label: "Stollar" },
+    hallVenueId ? { id: "zallar", label: "Zallar" } : { id: "stollar", label: "Stollar" },
     { id: "barcha", label: "Barcha Buyurtmalar", n: lists.barcha.length },
     { id: "kutilmoqda", label: "Kelishi kutilmoqda", n: lists.kutilmoqda.length },
     { id: "jarayonda", label: "Buyurtma Jarayonda", n: lists.jarayonda.length },
@@ -171,7 +180,9 @@ export function OrdersTab({
         <div className="flex justify-center py-12">
           <Loader2 className="size-8 animate-spin text-[#FF6A00]" />
         </div>
-      ) : tab === "stollar" ? (
+      ) : tab === "zallar" && hallVenueId ? (
+        <HallsBoard venueId={hallVenueId} days={days} onToast={onToast ?? (() => {})} />
+      ) : tab === "stollar" || tab === "zallar" ? (
         <TablesView board={tableBoard} zones={zones} onGenerate={onGenerateTables} />
       ) : (
         <div className="mt-[10px] flex flex-col gap-4 px-[19px]">

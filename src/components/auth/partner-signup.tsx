@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Check, LocateFixed, Loader2 } from "lucide-react";
-import { authService, geoService, getAccessToken, isApiError, partnerService, type DistrictRead, type RegionRead, type VenueCreate } from "@/lib/api";
+import { authService, geoService, getAccessToken, hallService, isApiError, partnerService, type DistrictRead, type RegionRead, type VenueCreate } from "@/lib/api";
 import { getTelegramUser } from "@/lib/telegram";
 import { useAuth } from "@/contexts/AuthContext";
 import { CodeStep } from "./code-step";
@@ -12,9 +12,10 @@ import { Field, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, UserFacingError
 /*
  * Hamkor akkaunti va birinchi muassasa (restoran yoki to'yxona).
  *  1) Muassasa: nomi, manzili, joylashuvi
- *  2) Turiga xos: restoran — o'rindiqlar soni; to'yxona — zal sig'imi (min–maks). Ikkalasida ish vaqti
- *  3) Egasi: telefon raqami va parol (akkaunt bo'lmasa). Ism-familiya Telegram profilidan olinadi;
- *     Telegram bermagan qismigina alohida so'raladi (backend register'da ism va familiya majburiy)
+ *  2) Turiga xos: restoran — o'rindiqlar soni; to'yxona — kichik va katta zal sig'imi
+ *     (zallar /venue/hall/settings ga yoziladi; filialning capacity_min/max — shu sig'imlar). Ikkalasida ish vaqti
+ *  3) Egasi: telefon raqami va parol (akkaunt bo'lmasa). Ism so'ralmaydi: backend register'da ism va
+ *     familiya majburiy — Telegram profilidagi ism, bo'lmasa (yoki familiya bo'lmasa) muassasa nomi yuboriladi
  *  4) Raqam ro'yxatda bo'lsa — shu parol bilan kirish; bo'lmasa — akkaunt ochiladi.
  *     Telegram kodi faqat backend talab qilsa (phone-check: verification_required) so'raladi
  *  5) Tarmoq + birinchi filial bitta so'rovda (POST /venue/groups), keyin ish vaqti
@@ -24,7 +25,7 @@ import { Field, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, UserFacingError
 
 export type VenueKind = "restoran" | "toyxona";
 
-type Step = "venue" | "details" | "owner" | "names" | "code" | "password" | "submit";
+type Step = "venue" | "details" | "owner" | "code" | "password" | "submit";
 
 const KIND_TEXT: Record<VenueKind, { title: string; name: string; namePh: string }> = {
   restoran: { title: "Restoraningizni kiriting", name: "Restoran nomi", namePh: "Masalan, Rayhon" },
@@ -56,24 +57,19 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
 
   // 2) Turiga xos
   const [seats, setSeats] = useState("");
-  const [capMin, setCapMin] = useState("");
-  const [capMax, setCapMax] = useState("");
+  const [smallHall, setSmallHall] = useState("");
+  const [bigHall, setBigHall] = useState("");
+  /** Yaratilgan filial — qayta urinishda ikkinchi filial ochilmaydi */
+  const [createdVenueId, setCreatedVenueId] = useState<number | null>(null);
   const [opens, setOpens] = useState(kind === "toyxona" ? "10:00" : "09:00");
   const [closes, setCloses] = useState("23:00");
 
   // 3–4) Egasi va akkaunt (ism-familiya — Telegram profilidan)
   const [tgUser] = useState(() => getTelegramUser());
-  const [firstName, setFirstName] = useState(() => tgUser?.first_name?.trim() ?? "");
-  const [lastName, setLastName] = useState(() => tgUser?.last_name?.trim() ?? "");
-  /** Telegram bermagan ism qismlari — faqat shular so'raladi */
-  const [askFirst] = useState(() => !tgUser?.first_name?.trim());
-  const [askLast] = useState(() => !tgUser?.last_name?.trim());
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
   const [registered, setRegistered] = useState(false);
-  /** Backend raqamni Telegram kodi bilan tasdiqlashni talab qiladimi (phone-check javobi) */
-  const [verificationRequired, setVerificationRequired] = useState(false);
   /** Akkaunt tayyor (kirilgan) — qayta urinishda qayta ro'yxatdan o'tkazilmaydi */
   const [accountCreated, setAccountCreated] = useState(false);
   const accountReady = accountCreated || Boolean(user);
@@ -128,39 +124,53 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
   };
 
   // --- 5) Muassasani yaratish ---
+  const halls = [
+    { key: "kichik", name: "Kichik zal", capacity: positiveInt(smallHall) },
+    { key: "katta", name: "Katta zal", capacity: positiveInt(bigHall) },
+  ].filter((h): h is { key: string; name: string; capacity: number } => h.capacity !== null);
+  const capacities = halls.map((h) => h.capacity);
+
   const createVenue = async () => {
-    const venuePhone = user?.phone || toE164(phone);
-    const lat = coords?.lat ?? Number(district?.latitude);
-    const lng = coords?.lng ?? Number(district?.longitude);
-    const branch: VenueCreate = {
-      name: name.trim(),
-      venue_type: kind,
-      district_id: districtId as number,
-      street: street.trim(),
-      house_number: house.trim(),
-      latitude: lat,
-      longitude: lng,
-      phone: venuePhone,
-      ...(kind === "restoran"
-        ? { total_seats: positiveInt(seats) }
-        : { capacity_min: positiveInt(capMin), capacity_max: positiveInt(capMax) }),
-    };
-    let venueId: number;
-    try {
-      const res = await partnerService.createGroupWithBranch({ group: { name: name.trim(), primary_venue_type: kind }, branch });
-      venueId = res.branches[0].id;
-    } catch (err) {
-      if (isApiError(err) && err.status === 409) {
-        // Bir egaga bitta tarmoq: mavjud tarmoqqa yangi filial sifatida
-        const group = await partnerService.getMyGroup();
-        venueId = (await partnerService.createVenue(branch, group.id)).id;
-      } else {
-        throw err;
+    let venueId = createdVenueId;
+    if (venueId === null) {
+      const venuePhone = user?.phone || toE164(phone);
+      const lat = coords?.lat ?? Number(district?.latitude);
+      const lng = coords?.lng ?? Number(district?.longitude);
+      const branch: VenueCreate = {
+        name: name.trim(),
+        venue_type: kind,
+        district_id: districtId as number,
+        street: street.trim(),
+        house_number: house.trim(),
+        latitude: lat,
+        longitude: lng,
+        phone: venuePhone,
+        ...(kind === "restoran"
+          ? { total_seats: positiveInt(seats) }
+          : { capacity_min: capacities.length > 1 ? Math.min(...capacities) : null, capacity_max: Math.max(...capacities) }),
+      };
+      try {
+        const res = await partnerService.createGroupWithBranch({ group: { name: name.trim(), primary_venue_type: kind }, branch });
+        venueId = res.branches[0].id;
+      } catch (err) {
+        if (isApiError(err) && err.status === 409) {
+          // Bir egaga bitta tarmoq: mavjud tarmoqqa yangi filial sifatida
+          const group = await partnerService.getMyGroup();
+          venueId = (await partnerService.createVenue(branch, group.id)).id;
+        } else {
+          throw err;
+        }
       }
+      setCreatedVenueId(venueId);
     }
     await partnerService.updateWorkingHours(venueId, {
       days: Array.from({ length: 7 }, (_, weekday) => ({ weekday, opens_at: `${opens}:00`, closes_at: `${closes}:00`, is_closed: false })),
     });
+    if (kind === "toyxona") {
+      // Zallar: qolgan sozlamalar (seanslar, narxlar) backend standartidan o'zgarmaydi
+      const current = await hallService.getSettings(venueId);
+      await hallService.saveSettings(venueId, current, { halls });
+    }
   };
 
   /**
@@ -276,10 +286,10 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
   // ---------- 2) Turiga xos ma'lumot ----------
   if (step === "details") {
     const hoursValid = /^\d{2}:\d{2}$/.test(opens) && /^\d{2}:\d{2}$/.test(closes) && opens !== closes;
-    const min = positiveInt(capMin);
-    const max = positiveInt(capMax);
-    const capError = kind === "toyxona" && min && max && min > max ? "Eng kam sig‘im eng ko‘pidan katta bo‘lmasin" : null;
-    const valid = hoursValid && (kind === "restoran" ? positiveInt(seats) !== null : min !== null && max !== null && !capError);
+    const small = positiveInt(smallHall);
+    const big = positiveInt(bigHall);
+    const capError = kind === "toyxona" && small && big && small > big ? "Kichik zal sig‘imi kattasidan oshmasin" : null;
+    const valid = hoursValid && (kind === "restoran" ? positiveInt(seats) !== null : (small !== null || big !== null) && !capError);
     const next = () => {
       if (accountReady) go(user && hasPassword === false ? "password" : "submit");
       else go("owner");
@@ -289,7 +299,7 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
         title={kind === "toyxona" ? "Zal sig‘imi va ish vaqti" : "O‘rindiqlar va ish vaqti"}
         subtitle={
           kind === "toyxona"
-            ? "Mijozlar ilovada mehmonlar sonini shu oraliqda tanlaydi. Zallar, narxlar va dasturxon paketlari keyin Sozlamalarda kiritiladi."
+            ? "Har bir zalga necha kishi sig‘ishini kiriting. Bitta zal bo‘lsa — faqat bittasini. Narxlar va dasturxon paketlari keyin panelda kiritiladi."
             : "Stollar va menyu keyin hamkor panelida qo‘shiladi."
         }
         onBack={() => go("venue")}
@@ -306,11 +316,11 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
           </Field>
         ) : (
           <div className={twoCols}>
-            <Field label="Eng kam mehmon">
-              <input inputMode="numeric" value={capMin} onChange={(e) => setCapMin(e.target.value.replace(/\D/g, ""))} placeholder="100" className={inputCls} />
+            <Field label="Kichik zal sig‘imi">
+              <input inputMode="numeric" value={smallHall} onChange={(e) => setSmallHall(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="150" aria-label="Kichik zal sig‘imi, kishi" className={inputCls} />
             </Field>
-            <Field label="Eng ko‘p mehmon">
-              <input inputMode="numeric" value={capMax} onChange={(e) => setCapMax(e.target.value.replace(/\D/g, ""))} placeholder="500" className={inputCls} />
+            <Field label="Katta zal sig‘imi">
+              <input inputMode="numeric" value={bigHall} onChange={(e) => setBigHall(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="500" aria-label="Katta zal sig‘imi, kishi" className={inputCls} />
             </Field>
           </div>
         )}
@@ -335,8 +345,8 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
       } else {
         await authService.register({
           phone: toE164(phone),
-          first_name: firstName.trim(),
-          last_name: lastName.trim(),
+          first_name: tgUser?.first_name?.trim() || name.trim(),
+          last_name: tgUser?.last_name?.trim() || name.trim(),
           password,
           district_id: districtId,
           verification_token: token,
@@ -360,7 +370,6 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
       }
       setBusy(false);
       setRegistered(res.registered);
-      setVerificationRequired(res.verification_required === true);
       if (res.registered && res.password_required) {
         // Mavjud akkaunt: shu parol bilan kiriladi, muassasa unga qo'shiladi
         await finish(async () => {
@@ -382,7 +391,6 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
         setError(`Parol kamida ${MIN_PASSWORD} ta belgidan iborat bo‘lsin`);
         return;
       }
-      if (!res.registered && (!firstName || !lastName)) return go("names");
       if (res.verification_required) return go("code");
       await createAccount(null, res.registered);
     };
@@ -404,35 +412,6 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
         <Field label="Parol" hint={`Yangi akkaunt uchun kamida ${MIN_PASSWORD} ta belgi. Akkauntingiz bo‘lsa — joriy parolingiz`}>
           <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" onEnter={() => valid && !busy && submit()} />
         </Field>
-      </Screen>
-    );
-  }
-
-  // ---------- 3b) Telegram profilida yo'q ism qismi (faqat yangi akkaunt, faqat yetishmagani) ----------
-  if (step === "names") {
-    const valid = firstName.trim() && lastName.trim();
-    return (
-      <Screen
-        title="Ismingiz"
-        subtitle={tgUser ? "Telegram profilingizda to‘liq ism yo‘q — yetishmaganini kiriting" : "Akkaunt egasining ismi"}
-        onBack={() => go("owner")}
-        error={error}
-        footer={
-          <PrimaryButton onClick={() => (verificationRequired ? go("code") : createAccount(null))} disabled={!valid} loading={busy}>
-            {verificationRequired ? "Kod olish" : kind === "toyxona" ? "To‘yxonani yaratish" : "Restoranni yaratish"}
-          </PrimaryButton>
-        }
-      >
-        {askFirst && (
-          <Field label="Ism">
-            <input value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" maxLength={100} className={inputCls} />
-          </Field>
-        )}
-        {askLast && (
-          <Field label="Familiya">
-            <input value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" maxLength={100} className={inputCls} />
-          </Field>
-        )}
       </Screen>
     );
   }

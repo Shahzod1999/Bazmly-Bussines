@@ -1,8 +1,8 @@
 import { apiFetch } from "../config";
 
-// To'yxona sozlamalari (OpenAPI: HallSettingsRead / HallSettingsWrite).
-// PUT butun hujjatni qayta yozadi, shuning uchun GET javobidagi boshqa maydonlar
-// (zallar, seanslar, narxlar, to'lov qoidalari) o'zgarmasdan qaytariladi.
+// To'yxona sozlamalari (OpenAPI: HallSettingsRead / HallSettingsWrite), bronlar (hall/events)
+// va yopiq joylar (hall/blocks). PUT /hall/settings butun hujjatni qayta yozadi, shuning uchun
+// GET javobidagi boshqa maydonlar (zallar, seanslar, narxlar, to'lov qoidalari) o'zgarmasdan qaytariladi.
 
 /** Dasturxon paketi (HallCateringSchema). `norms` va noma'lum maydonlar saqlanadi. */
 export interface HallCatering {
@@ -16,9 +16,24 @@ export interface HallCatering {
   [extra: string]: unknown;
 }
 
+/** Zal: nomi va sig'imi (HallSchema) */
+export interface HallRoom {
+  key: string;
+  name: string;
+  capacity: number;
+}
+
+/** Seans: kunduzi yoki kechqurun (HallSessionSchema) */
+export interface HallSession {
+  key: string;
+  label: string;
+  starts_at: string;
+  ends_at: string;
+}
+
 export interface HallSettingsRead {
-  halls: unknown[];
-  sessions: unknown[];
+  halls: HallRoom[];
+  sessions: HallSession[];
   tiers: unknown[];
   catering?: HallCatering[];
   service_fee: string;
@@ -33,22 +48,68 @@ export interface HallSettingsRead {
   [extra: string]: unknown;
 }
 
+export type HallEventStage = "new" | "contacted" | "viewed" | "deposit" | "held" | "completed" | "cancelled";
+export type HallEventType = "wedding" | "nahor" | "fotiha" | "birthday" | "corporate" | "other";
+
+/** To'yxona broni / CRM kartasi (HallEventRead) — faqat panelda ishlatiladigan maydonlar */
+export interface HallEventRead {
+  uid: string;
+  booking_id: number | null;
+  stage: HallEventStage;
+  source: string;
+  contact_name: string;
+  contact_phone: string;
+  event_type: HallEventType;
+  event_date: string;
+  session_key: string;
+  hall_key: string;
+  guests: number;
+  catering_key: string | null;
+  [extra: string]: unknown;
+}
+
+/** Qo'lda yopilgan kun / zal / seans (HallBlockRead) */
+export interface HallBlockRead {
+  uid: string;
+  block_date: string;
+  hall_key: string;
+  session_key: string;
+  reason: string;
+}
+
 export const CATERING_LIMITS = { maxPackages: 20, keyMax: 40, nameMax: 120, itemsMax: 1000 } as const;
+
+/** GET javobidan PUT tanasi: faqat o'qiladigan maydonlar olib tashlanadi, qolgani o'zgarmaydi */
+function toWrite(current: HallSettingsRead) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { venue_id, is_default, ...rest } = current;
+  return rest;
+}
 
 export const hallService = {
   async getSettings(venueId: number): Promise<HallSettingsRead> {
     return apiFetch<HallSettingsRead>("/api/v1/venue/hall/settings", { params: { venue_id: venueId } });
   },
 
-  /** Faqat `catering` almashtiriladi; qolgan maydonlar `current` dagi holicha yuboriladi. */
-  async saveCatering(venueId: number, current: HallSettingsRead, catering: HallCatering[]): Promise<HallSettingsRead> {
-    // venue_id va is_default — faqat o'qiladigan maydonlar (HallSettingsWrite da yo'q)
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { venue_id, is_default, ...rest } = current;
+  /** `patch` dagi maydonlar almashtiriladi; qolganlari `current` dagi holicha yuboriladi. */
+  async saveSettings(venueId: number, current: HallSettingsRead, patch: Partial<HallSettingsRead>): Promise<HallSettingsRead> {
     return apiFetch<HallSettingsRead>("/api/v1/venue/hall/settings", {
       method: "PUT",
       params: { venue_id: venueId },
-      body: JSON.stringify({ ...rest, catering }),
+      body: JSON.stringify({ ...toWrite(current), ...patch }),
     });
+  },
+
+  /** Faqat `catering` almashtiriladi. */
+  async saveCatering(venueId: number, current: HallSettingsRead, catering: HallCatering[]): Promise<HallSettingsRead> {
+    return hallService.saveSettings(venueId, current, { catering });
+  },
+
+  async getEvents(venueId: number, dateFrom: string, dateTo: string): Promise<HallEventRead[]> {
+    return apiFetch<HallEventRead[]>("/api/v1/venue/hall/events", { params: { venue_id: venueId, date_from: dateFrom, date_to: dateTo } });
+  },
+
+  async getBlocks(venueId: number, dateFrom: string, dateTo: string): Promise<HallBlockRead[]> {
+    return apiFetch<HallBlockRead[]>("/api/v1/venue/hall/blocks", { params: { venue_id: venueId, date_from: dateFrom, date_to: dateTo } });
   },
 };
