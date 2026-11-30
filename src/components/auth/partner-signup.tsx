@@ -171,6 +171,9 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
       const current = await hallService.getSettings(venueId);
       await hallService.saveSettings(venueId, current, { halls });
     }
+    // Yangi muassasa backend'da `draft` — mijozlar katalogida ko'rinmaydi. Nashr qilinmasa ham akkaunt va
+    // muassasa tayyor: panel bosh sahifasi holatni ko'rsatib, "Nashr qilish" ni taklif qiladi.
+    await partnerService.onboardingFinish(venueId).catch(() => undefined);
   };
 
   /**
@@ -472,7 +475,7 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
         {user
           ? `${kind === "toyxona" ? "To‘yxona" : "Restoran"} ${user.first_name} ${user.last_name} akkauntiga qo‘shiladi.`
           : `Akkaunt ochildi (+998 ${formatPhone(phone)}).`}
-        {" "}Moderatsiyadan so‘ng mijozlar ilovasida ko‘rinadi.
+        {" "}Yaratilgach, mijozlar ilovasida ko‘rinadi.
       </p>
     </Screen>
   );

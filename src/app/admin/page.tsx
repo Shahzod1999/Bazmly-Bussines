@@ -83,6 +83,13 @@ function generateStaffPassword(length = 14): string {
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
 }
 
+/** Mijozlarga ko'rinmaydigan holatlar (katalog faqat `active` muassasalarni ko'rsatadi) */
+const VENUE_STATUS_NOTE: Record<string, { title: string; text: string }> = {
+  draft: { title: "Muassasa hali nashr qilinmagan", text: "Mijozlar ilovasida ko‘rinmaydi va bron qilib bo‘lmaydi." },
+  pending: { title: "Muassasa tekshirilmoqda", text: "Tasdiqlangach, mijozlar ilovasida ko‘rinadi." },
+  blocked: { title: "Muassasa bloklangan", text: "Mijozlar ilovasida ko‘rinmaydi." },
+};
+
 export default function AdminPage() {
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
@@ -103,6 +110,7 @@ export default function AdminPage() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [showVenueDropdown, setShowVenueDropdown] = useState(false);
   // Asosiy ichidagi ekranlar (Figma): "Kutilayotgan mijozlar" 3150:10417, "Filiallar" 3148:8941
+  const [publishing, setPublishing] = useState(false);
   const [homeView, setHomeView] = useState<"main" | "queue" | "branches">("main");
   // Bronlar qaysi kunlar uchun yuklanadi (backend: bitta so'rov — bitta kun). OrdersTab tanlovidan keladi.
   const [bookingDays, setBookingDays] = useState<string[]>(() => {
@@ -568,11 +576,23 @@ export default function AdminPage() {
       }
 
       // Ish vaqti (Figma: Boshlanish — Tugash) — har kuni bir xil
+      let problem = "";
       await partnerService
         .updateWorkingHours(createdVenue.id, {
           days: Array.from({ length: 7 }, (_, weekday) => ({ weekday, opens_at: `${newVenueOpens}:00`, closes_at: `${newVenueCloses}:00`, is_closed: false })),
         })
-        .catch(() => showToast("Filial qo'shildi, lekin ish vaqtini saqlab bo'lmadi — Sozlamalardan kiriting"));
+        .catch(() => {
+          problem = "Filial qo'shildi, lekin ish vaqtini saqlab bo'lmadi — Sozlamalardan kiriting";
+        });
+      // Yangi filial `draft` — nashr qilinmaguncha mijozlarga ko'rinmaydi (ish vaqtisiz nashr qilinmaydi)
+      if (!problem) {
+        try {
+          const published = await partnerService.onboardingFinish(createdVenue.id);
+          createdVenue = { ...createdVenue, status: published.status };
+        } catch (err: unknown) {
+          problem = `Filial qo'shildi, lekin nashr qilinmadi: ${err instanceof Error ? err.message : "xatolik"}`;
+        }
+      }
 
       setVenuesList((prev) => [createdVenue, ...prev]);
       setActiveVenueId(createdVenue.id);
@@ -584,11 +604,25 @@ export default function AdminPage() {
       setNewVenueStreet("");
       setNewVenueHouse("");
       setNewVenueCoords(null);
-      showToast("Filial qo'shildi. Moderatsiyadan so'ng katalogda ko'rinadi.");
+      showToast(problem || "Filial qo'shildi va mijozlar katalogida ko'rinadi");
     } catch (err: any) {
       showToast(err?.message || "Filialni qo'shib bo'lmadi");
     } finally {
       setIsAddingVenue(false);
+    }
+  };
+
+  // Qoralama muassasani nashr qilish: status `active` bo'ladi va mijozlar katalogida ko'rinadi
+  const publishVenue = async (venueId: number) => {
+    setPublishing(true);
+    try {
+      const published = await partnerService.onboardingFinish(venueId);
+      setVenuesList((prev) => prev.map((v) => (v.id === venueId ? { ...v, status: published.status } : v)));
+      showToast(published.status === "active" ? "Muassasa nashr qilindi" : "So'rov yuborildi");
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "Nashr qilib bo'lmadi");
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -830,6 +864,7 @@ export default function AdminPage() {
     );
   }
 
+  const activeStatus: string | undefined = venuesList.find((v) => v.id === activeVenueId)?.status;
   const pendingCount = bookings.filter((b) => b.status === "pending").length;
 
   return (
@@ -946,6 +981,23 @@ export default function AdminPage() {
             setHomeView("main");
           }}
         />
+      )}
+
+      {activeTab === "home" && homeView === "main" && activeStatus && VENUE_STATUS_NOTE[activeStatus] && (
+        <div role="status" className="mx-[18px] mt-3 rounded-2xl border border-[#FFE1CC] bg-[#FFF0E5] px-4 py-3 text-left text-[14px] text-[#0F172A]">
+          <p className="font-bold">{VENUE_STATUS_NOTE[activeStatus].title}</p>
+          <p className="mt-1 text-[13px] text-[#475569]">{VENUE_STATUS_NOTE[activeStatus].text}</p>
+          {activeStatus === "draft" && activeVenueId && (
+            <button
+              type="button"
+              disabled={publishing}
+              onClick={() => publishVenue(activeVenueId)}
+              className="mt-3 h-10 rounded-xl bg-[#FF6A00] px-4 text-[14px] font-medium text-white disabled:opacity-60 active:scale-[0.98]"
+            >
+              {publishing ? "Nashr qilinmoqda..." : "Nashr qilish"}
+            </button>
+          )}
+        </div>
       )}
 
       {activeTab === "home" && homeView === "main" && (
@@ -1530,7 +1582,7 @@ export default function AdminPage() {
                     {isAddingVenue && <Loader2 className="size-5 animate-spin" />}
                     Filialni qo‘shish
                   </button>
-                  <p className="text-center text-[12px] text-[#6B7280]">Filial moderatsiyadan so‘ng katalogda ko‘rinadi.</p>
+                  <p className="text-center text-[12px] text-[#6B7280]">Filial qo‘shilgach, mijozlar katalogida ko‘rinadi.</p>
                 </>
               );
             })()}
