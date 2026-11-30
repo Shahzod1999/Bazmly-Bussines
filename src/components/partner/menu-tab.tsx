@@ -30,7 +30,7 @@ export function MenuTab({
   onAddItem,
   onDeleteItem,
   onBell,
-  onCatering,
+  cateringSlot,
 }: {
   categories: MenuCategoryRead[];
   items: MenuItemListItem[];
@@ -43,8 +43,8 @@ export function MenuTab({
   onAddItem: () => void;
   onDeleteItem: (item: MenuItemListItem) => void;
   onBell: () => void;
-  /** To'yxona: tayyor dasturxon paketlari ekrani */
-  onCatering?: () => void;
+  /** To'yxona: taomlar o'rniga dasturxon paketlari bo'limi */
+  cateringSlot?: React.ReactNode;
 }) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
@@ -65,25 +65,12 @@ export function MenuTab({
   );
 
 
-  // To'yxona: taomlar menyusi o'rniga dasturxon paketlari — Figma "Menyu" bo'sh holati (3197:9246) dizaynida
-  if (onCatering) {
+  // To'yxona: taomlar menyusi o'rniga dasturxon paketlari (ro'yxat va bo'sh holat — CateringPackages)
+  if (cateringSlot) {
     return (
       <div className="flex flex-1 flex-col overflow-x-clip pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
         {header}
-        <div className="relative mt-[124px] flex flex-col items-center gap-10 px-6 text-center">
-          <span className="pointer-events-none absolute -left-[119px] top-[140px] size-64 rounded-full bg-[#FFF8F2] blur-[50px]" aria-hidden="true" />
-          <span className="pointer-events-none absolute -right-[104px] top-[196px] size-72 rounded-full bg-[#FFF0E5] blur-[50px]" aria-hidden="true" />
-          <span className="relative grid size-[183px] place-items-center rounded-full bg-[#FFFAF7] text-[#FF6A00] dark:bg-white/5">
-            <CutleryIcon className="size-[69px]" />
-          </span>
-          <div className="relative flex flex-col gap-3">
-            <h2 className="text-[24px] font-bold text-[#111827] dark:text-white">Dasturxon paketlari</h2>
-            <p className="text-[14px] text-[#6B7280]">Mijozlar bron qilishda tanlaydigan<br />tayyor dasturxonlarni kiriting</p>
-          </div>
-          <button type="button" onClick={onCatering} className="relative flex h-14 w-full items-center justify-center gap-2 rounded-[60px] bg-[#FF6A00] text-[16px] font-medium text-white active:scale-[0.99]">
-            Paketlarni kiritish <Plus className="size-5" />
-          </button>
-        </div>
+        {cateringSlot}
       </div>
     );
   }
