@@ -5,6 +5,7 @@ import { Check, LocateFixed, Loader2 } from "lucide-react";
 import { authService, geoService, getAccessToken, hallService, isApiError, partnerService, type DistrictRead, type RegionRead, type VenueCreate } from "@/lib/api";
 import { getTelegramUser } from "@/lib/telegram";
 import { useAuth } from "@/contexts/AuthContext";
+import { publishVenue } from "@/lib/publish-venue";
 import { CodeStep } from "./code-step";
 import { PasswordInput } from "./partner-login";
 import { Field, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, UserFacingError, authError, formatPhone, inputCls, timeInputCls, toE164, twoCols } from "./ui";
@@ -173,7 +174,7 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
     }
     // Yangi muassasa backend'da `draft` — mijozlar katalogida ko'rinmaydi. Nashr qilinmasa ham akkaunt va
     // muassasa tayyor: panel ochilganda qayta uriniladi va o'tmasa, sababi ko'rsatiladi.
-    await partnerService.onboardingFinish(venueId).catch(() => undefined);
+    await publishVenue(venueId).catch(() => undefined);
   };
 
   /**

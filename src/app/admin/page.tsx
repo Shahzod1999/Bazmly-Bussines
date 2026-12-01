@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { PanelBottomNav, PanelTopBar } from "@/components/partner/chrome";
 import { OrdersTab } from "@/components/partner/orders-tab";
 import { HomeTab } from "@/components/partner/home-tab";
+import { publishVenue } from "@/lib/publish-venue";
 import { MenuTab } from "@/components/partner/menu-tab";
 import { CateringPackages } from "@/components/partner/catering-packages";
 import { SettingsTab, type VenueSettings } from "@/components/partner/settings-tab";
@@ -588,8 +589,7 @@ export default function AdminPage() {
       // Yangi filial `draft` — nashr qilinmaguncha mijozlarga ko'rinmaydi (ish vaqtisiz nashr qilinmaydi)
       if (!problem) {
         try {
-          const published = await partnerService.onboardingFinish(createdVenue.id);
-          createdVenue = { ...createdVenue, status: published.status };
+          createdVenue = { ...createdVenue, status: await publishVenue(createdVenue.id) };
         } catch (err: unknown) {
           problem = `Filial qo'shildi, lekin nashr qilinmadi: ${err instanceof Error ? err.message : "xatolik"}`;
         }
@@ -621,13 +621,8 @@ export default function AdminPage() {
       publishTried.current.add(id);
       (async () => {
         try {
-          const detail = await venueService.getVenueDetail(id);
-          if (!detail.working_hours.some((h) => !h.is_closed && h.opens_at)) {
-            throw new Error("Ish vaqti kiritilmagan. Sozlamalarda kiriting va panelni qayta oching.");
-          }
-          const published = await partnerService.onboardingFinish(id);
-          setVenuesList((prev) => prev.map((v) => (v.id === id ? { ...v, status: published.status } : v)));
-          if (published.status === "draft") throw new Error("Server muassasani nashr qilmadi.");
+          const published = await publishVenue(id);
+          setVenuesList((prev) => prev.map((v) => (v.id === id ? { ...v, status: published } : v)));
         } catch (err: unknown) {
           setPublishErrors((prev) => ({ ...prev, [id]: err instanceof Error ? err.message : "Noma'lum xatolik" }));
         }
