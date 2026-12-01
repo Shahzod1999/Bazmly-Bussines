@@ -8,10 +8,12 @@
 // Backend'da taomlar bitta matn (`items`, har qatorda bittasi, 1000 belgigacha) — bo'limlar shu matnda
 // "Mevalar: Olma, Uzum" ko'rinishidagi qatorlar bo'lib saqlanadi; mijoz ilovasi ham har qatorni shunday ko'rsatadi.
 // Dasturxon rasmlari paketning `photos` maydonida (birinchisi — muqova); yuklash: ./catering-photos.tsx.
+// Mijoz ilovasidagi paket kartasi uchun yana: qisqa tavsif, kamida mehmon, stol hajmi, "Ommabop" belgisi —
+// tahrirlash ekranining oxirida karta mijozga qanday ko'rinishi ko'rsatiladi. Backend kontrakti: docs/backend-catering-fields.md
 import { tr } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus } from "lucide-react";
+import { Images, Plus, Users } from "lucide-react";
 import { CATERING_LIMITS, hallService, type CateringPhoto, type HallCatering, type HallSettingsRead } from "@/lib/api";
 import { CateringPhotos } from "./catering-photos";
 import { ArrowLeftIcon } from "./settings-icons";
@@ -76,7 +78,24 @@ function makeKey(name: string, taken: Set<string>): string {
   return key;
 }
 
-type Draft = { name: string; price: string; dishes: Dishes; photos: CateringPhoto[] };
+type Draft = {
+  name: string;
+  price: string;
+  dishes: Dishes;
+  photos: CateringPhoto[];
+  description: string;
+  /** Raqamlar matn ko'rinishida: bo'sh — kiritilmagan */
+  minGuests: string;
+  tableSize: string;
+  popular: boolean;
+};
+
+const emptyDraft = (): Draft => ({ name: "", price: "", dishes: emptyDishes(), photos: [], description: "", minGuests: "", tableSize: "10", popular: false });
+const digits = (v: string, max: number) => {
+  const n = v.replace(/\D/g, "").replace(/^0+/, "").slice(0, 5);
+  return n && Number(n) > max ? String(max) : n;
+};
+const posInt = (v: string) => (Number(v) > 0 ? Math.round(Number(v)) : null);
 
 /** Saqlashga tayyor rasmlar: bo'sh izoh — null, qolgan maydonlar (spots va h.k.) o'zgarmaydi */
 const cleanPhotos = (list: CateringPhoto[]) =>
@@ -93,7 +112,7 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
   const [loading, setLoading] = useState(true);
   /** null — Menyu ko'rinishi; -1 — yangi paket; aks holda tahrirlanayotgan paket indeksi */
   const [editing, setEditing] = useState<number | null>(null);
-  const [draft, setDraft] = useState<Draft>({ name: "", price: "", dishes: emptyDishes(), photos: [] });
+  const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -139,8 +158,17 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
     const p = packages[index];
     setDraft(
       p
-        ? { name: p.name, price: toInt(p.price_per_guest), dishes: parseDishes(p.items), photos: [...(p.photos ?? [])] }
-        : { name: "", price: "", dishes: emptyDishes(), photos: [] }
+        ? {
+            name: p.name,
+            price: toInt(p.price_per_guest),
+            dishes: parseDishes(p.items),
+            photos: [...(p.photos ?? [])],
+            description: p.description ?? "",
+            minGuests: p.min_guests ? String(p.min_guests) : "",
+            tableSize: p.table_size ? String(p.table_size) : "",
+            popular: Boolean(p.is_popular),
+          }
+        : emptyDraft()
     );
     setUploading(false);
     setConfirmDelete(false);
@@ -162,9 +190,17 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
       if (itemsText.length > CATERING_LIMITS.itemsMax) return setError(tr("Taomlar jami {0} belgidan oshmasin (hozir {1})", CATERING_LIMITS.itemsMax, itemsText.length));
       if (uploading) return setError(tr("Rasmlar yuklanmoqda, biroz kuting"));
       const photos = cleanPhotos(draft.photos);
-      const pkg: HallCatering = original
-        ? { ...original, name, price_per_guest: draft.price, items: itemsText, photos }
-        : { key: makeKey(name, new Set(packages.map((p) => p.key))), name, price_per_guest: draft.price, items: itemsText, photos };
+      const fields = {
+        name,
+        price_per_guest: draft.price,
+        items: itemsText,
+        photos,
+        description: draft.description.replace(/\s+/g, " ").trim() || null,
+        min_guests: posInt(draft.minGuests),
+        table_size: posInt(draft.tableSize),
+        is_popular: draft.popular,
+      };
+      const pkg: HallCatering = original ? { ...original, ...fields } : { key: makeKey(name, new Set(packages.map((p) => p.key))), ...fields };
       const next = isNew ? [...packages, pkg] : packages.map((p, i) => (i === editing ? pkg : p));
       if (await persist(next, isNew ? tr("Paket qo'shildi") : tr("Paket saqlandi"))) setEditing(null);
     };
@@ -199,10 +235,55 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
             className={field}
           />
           <span className="-mt-1.5 text-[13px] text-[#8D8D8D]">{tr("So‘m, bir mehmon uchun. Xizmat haqi shu narx ichida.")}</span>
+          <input
+            value={draft.description}
+            maxLength={CATERING_LIMITS.descriptionMax}
+            onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+            placeholder={tr("Qisqa tavsif: masalan, eng ko‘p tanlanadigan to‘plam")}
+            aria-label={tr("Qisqa tavsif")}
+            className={field}
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-[14px] font-medium text-black dark:text-white">{tr("Kamida mehmon")}</span>
+              <input
+                inputMode="numeric"
+                value={draft.minGuests}
+                onChange={(e) => setDraft({ ...draft, minGuests: digits(e.target.value, CATERING_LIMITS.minGuestsMax) })}
+                placeholder={tr("Cheklovsiz")}
+                className={field}
+              />
+            </label>
+            <label className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-[14px] font-medium text-black dark:text-white">{tr("Stol, kishi")}</span>
+              <input
+                inputMode="numeric"
+                value={draft.tableSize}
+                onChange={(e) => setDraft({ ...draft, tableSize: digits(e.target.value, CATERING_LIMITS.tableSizeMax) })}
+                placeholder="10"
+                className={field}
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={draft.popular}
+            onClick={() => setDraft({ ...draft, popular: !draft.popular })}
+            className="flex min-h-[51px] items-center justify-between gap-3 rounded-[12px] border border-[#2C2C2C]/70 px-[15px] text-left dark:border-white/30"
+          >
+            <span className="flex flex-col">
+              <span className="text-[16px] text-black dark:text-white">{tr("“Ommabop” belgisi")}</span>
+              <span className="text-[13px] text-[#8D8D8D]">{tr("Mijozlarga eng ko‘p tanlanadigan paket sifatida ko‘rinadi")}</span>
+            </span>
+            <span className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors ${draft.popular ? "bg-[#E85102]" : "bg-[#D0D5DD] dark:bg-white/20"}`}>
+              <span className={`absolute top-[2px] size-[27px] rounded-full bg-white shadow transition-all ${draft.popular ? "left-[22px]" : "left-[2px]"}`} />
+            </span>
+          </button>
         </div>
 
         <div className="mt-6">
-          <CateringPhotos venueId={venueId} photos={draft.photos} onChange={(update) => setDraft((d) => ({ ...d, photos: update(d.photos) }))} onBusyChange={setUploading} />
+          <CateringPhotos photos={draft.photos} onChange={(update) => setDraft((d) => ({ ...d, photos: update(d.photos) }))} onBusyChange={setUploading} />
         </div>
 
         <div className="mt-6 flex flex-col gap-6">
@@ -249,6 +330,8 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
           })}
           {error && <p role="alert" className="text-[14px] text-[#EF4444]">{error}</p>}
         </div>
+
+        <ClientPreview draft={draft} dishCount={itemsText ? itemsText.split(/\n/).reduce((n, line) => n + (line.includes(":") ? line.split(":")[1].split(",").filter((x) => x.trim()).length : 1), 0) : 0} />
 
         <div className="mt-auto flex flex-col gap-3 pt-8">
           <button type="button" disabled={saving || uploading} onClick={save} className={primary}>
@@ -343,6 +426,12 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
                 <span className="text-[12px] font-medium text-[#6B7280]">{" "}{tr("/ kishi")}</span>
               </span>
             </div>
+            {(p.is_popular || p.min_guests || p.table_size) && (
+              <div className="-mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#6B7280] dark:text-white/60">
+                {p.is_popular && <span className="rounded-md bg-[#FFF2EA] px-1.5 py-0.5 text-[11px] font-semibold text-[#B03D00]">{tr("Ommabop")}</span>}
+                <span>{[p.min_guests ? tr("Kamida {0} mehmon", p.min_guests) : null, p.table_size ? tr("{0} kishilik stol", p.table_size) : null].filter(Boolean).join(" · ")}</span>
+              </div>
+            )}
             {parts.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {parts.map((x) => (
@@ -360,5 +449,50 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
       </button>
       {full && <p className="text-center text-[13px] text-[#8D8D8D]">{tr("Ko‘pi bilan")}{" "}{CATERING_LIMITS.maxPackages}{" "}{tr("ta paket qo‘shish mumkin")}</p>}
     </div>
+  );
+}
+
+/** Mijoz ilovasidagi paket kartasi (Bazmly mini app, "Menyu paketlari") — hamkor nima kiritayotganini ko'radi */
+function ClientPreview({ draft, dishCount }: { draft: Draft; dishCount: number }) {
+  const cover = draft.photos[0]?.url;
+  const table = posInt(draft.tableSize);
+  const min = posInt(draft.minGuests);
+  return (
+    <section aria-label={tr("Mijozga ko‘rinishi")} className="mt-8 flex flex-col gap-3">
+      <span className={label}>{tr("Mijozga shunday ko‘rinadi")}</span>
+      <div className="overflow-hidden rounded-[20px] bg-white shadow-[0_2px_12px_rgba(28,20,16,0.08)] dark:bg-[#2C2C2C]">
+        <div className="relative aspect-[16/10] bg-[#F3F3F3] dark:bg-white/5">
+          {cover ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={cover} alt="" className="size-full object-cover" />
+          ) : (
+            <span className="absolute inset-0 grid place-items-center text-[13px] text-[#8D8D8D]">{tr("Rasm qo‘shilmagan")}</span>
+          )}
+          {table && (
+            <span className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 rounded-lg bg-black/55 px-2 py-1 text-[12px] font-semibold text-white">
+              <Users className="size-3.5" /> {tr("{0} kishilik stol", table)}
+            </span>
+          )}
+          {draft.photos.length > 1 && (
+            <span className="absolute right-2.5 bottom-2.5 flex items-center gap-1 rounded-lg bg-black/55 px-2 py-1 text-[12px] font-semibold text-white">
+              <Images className="size-3.5" /> 1 / {draft.photos.length}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-col gap-1.5 p-4">
+          <div className="flex items-center gap-2">
+            <span className="truncate text-[18px] font-bold text-black dark:text-white">{draft.name.trim() || tr("Paket nomi")}</span>
+            {draft.popular && <span className="shrink-0 rounded-md bg-[#FFF2EA] px-2 py-0.5 text-[12px] font-semibold text-[#B03D00]">{tr("Ommabop")}</span>}
+          </div>
+          {draft.description.trim() && <span className="text-[13px] text-[#6B605A] dark:text-white/60">{draft.description.trim()}</span>}
+          <span className="text-[14px] text-[#6B605A] dark:text-white/60">
+            {tr("1 kishi —")} <b className="text-[20px] font-extrabold text-[#E85102]">{draft.price ? `${fmt(draft.price)} ${tr("so‘m")}` : "—"}</b>
+          </span>
+          <span className="text-[13px] text-[#6B605A] dark:text-white/60">
+            {[min ? tr("Kamida {0} mehmon", min) : null, tr("{0} band", dishCount)].filter(Boolean).join(" · ")}
+          </span>
+        </div>
+      </div>
+    </section>
   );
 }
