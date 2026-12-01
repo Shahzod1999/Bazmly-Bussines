@@ -41,22 +41,13 @@ export const partnerService = {
     });
   },
 
-  /**
-   * Muassasa rasmi (multipart, maydon `file`) → VenuePhotoRead. Akkaunt ochishdagi "Media va vizual" qadami.
-   * Backend kontrakti: docs/backend-onboarding-media.md
-   */
-  async uploadVenuePhoto(venueId: number | string, file: Blob, filename: string, isCover = false): Promise<VenuePhotoRead> {
-    const body = new FormData();
-    body.append("file", file, filename);
-    body.append("is_cover", String(isCover));
-    return apiFetch<VenuePhotoRead>(`/api/v1/venue/venues/${venueId}/photos`, { method: "POST", params: { venue_id: venueId }, body });
-  },
-
-  /** Tarmoq logotipi (multipart, maydon `file`) → yangilangan VenueGroupRead (`logo_url`) */
-  async uploadGroupLogo(groupId: number | string, file: Blob, filename: string): Promise<VenueGroupRead> {
-    const body = new FormData();
-    body.append("file", file, filename);
-    return apiFetch<VenueGroupRead>(`/api/v1/venue/groups/${groupId}/logo`, { method: "POST", body });
+  /** Muassasa rasmlari to'plami butunlay almashtiriladi (5 tagacha, birinchisi muqova): ro'yxatda yo'q rasm o'chadi */
+  async replaceVenuePhotos(venueId: number | string, urls: string[]): Promise<VenuePhotoRead[]> {
+    return apiFetch<VenuePhotoRead[]>(`/api/v1/venue/venues/${venueId}/photos`, {
+      method: "PUT",
+      params: { venue_id: venueId },
+      body: JSON.stringify({ urls }),
+    });
   },
 
   async getMyGroup(): Promise<VenueGroupRead> {

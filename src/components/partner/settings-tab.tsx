@@ -7,6 +7,7 @@ import { lang, setLang, tr, type Lang } from "@/lib/i18n";
 import React, { useState } from "react";
 import type { VenueTypeSlug } from "@/lib/api";
 import { Building2, Moon, X } from "lucide-react";
+import { PhotosScreen } from "./photos-screen";
 import { AddressScreen, type VenueAddress } from "./address-screen";
 import { ArrowLeftIcon, ArrowRightIcon, BellIcon, HelpIcon, LanguageIcon, LocationPinIcon, LogoutIcon, SunIcon } from "./settings-icons";
 
@@ -86,6 +87,8 @@ export function SettingsTab({
   name,
   location,
   photo,
+  venueId,
+  onPhotosSaved,
   venue,
   dark,
   saving,
@@ -99,6 +102,9 @@ export function SettingsTab({
   name: string;
   location: string;
   photo: string | null;
+  venueId: number | null;
+  /** Rasmlar saqlandi (birinchisi muqova) */
+  onPhotosSaved: (urls: string[]) => void;
   /** Backenddan yuklangan filial sozlamalari (yuklanmagan bo'lsa null) */
   venue: VenueSettings | null;
   dark: boolean;
@@ -113,7 +119,7 @@ export function SettingsTab({
   onLogout: () => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const [sub, setSub] = useState<null | "time" | "days" | "seats" | "lang" | "address">(null);
+  const [sub, setSub] = useState<null | "time" | "days" | "seats" | "lang" | "address" | "photos">(null);
   const [form, setForm] = useState<VenueSettings | null>(null);
   const [draft, setDraft] = useState<VenueSettings | null>(null);
   const [langDraft, setLangDraft] = useState<Lang>(lang);
@@ -155,6 +161,7 @@ export function SettingsTab({
           }}
         />
       );
+    if (sub === "photos") return venueId === null ? null : <PhotosScreen venueId={venueId} onBack={back} onSaved={onPhotosSaved} />;
     if (sub === "time")
       return (
         <SubScreen title={tr("Vaqt sozlamalari")} hint={tr("Ma‘lumotlarni to‘g‘ri kiritilishiga e‘tiborli bo‘ling!")} onBack={back} onConfirm={apply}>
@@ -256,6 +263,7 @@ export function SettingsTab({
           </div>
           {([
             ["address", tr("Manzil"), [form.address.street, form.address.house].filter(Boolean).join(", ") || tr("Kiritilmagan")],
+            ["photos", tr("Rasmlar"), tr("Muassasa rasmlarini o‘zgartirish")],
             ["seats", tr("Restorandagi umumiy joylar sonini kiriting"), form.totalSeats ? tr("{0} ta", form.totalSeats) : tr("Kiritilmagan")],
             ["time", tr("Ish vaqtini belgilang"), form.opens && form.closes ? `${form.opens} - ${form.closes}` : tr("Belgilanmagan")],
             ["days", tr("Ish kunlarini belgilang"), daysLabel(form.workdays)],

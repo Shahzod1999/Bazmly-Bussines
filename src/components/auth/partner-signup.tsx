@@ -6,7 +6,7 @@ import { CalendarDays, Check, ImagePlus, Loader2, MapPinned, Plus, Rows2, Store,
 import { authService, geoService, getAccessToken, hallService, isApiError, partnerService, type DistrictRead, type RegionRead, type VenueCreate } from "@/lib/api";
 import { getTelegramUser } from "@/lib/telegram";
 import { useAuth } from "@/contexts/AuthContext";
-import { shrink } from "@/lib/image";
+import { VENUE_PHOTOS_MAX, uploadShrunk } from "@/lib/image-upload";
 import { setPanelNotice } from "@/lib/panel-notice";
 import { CodeStep } from "./code-step";
 import { ChoiceChip, Dropdown, NumberField, RowButton, WEEKDAYS, daysLabel } from "./signup-ui";
@@ -56,7 +56,7 @@ const KIND_TEXT: Record<VenueKind, { title: string; label: string; photos: strin
   },
 };
 
-const MAX_PHOTOS = 10;
+const MAX_PHOTOS = VENUE_PHOTOS_MAX;
 const SUBTITLE = tr("Ma’lumotlarni to‘g‘ri kiritilishiga e’tiborli bo‘ling!");
 
 type LocalImage = { file: File; preview: string };
@@ -233,27 +233,37 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
   /** Logo va rasmlarni yuklash (muassasa yaratilgach). Xato muassasani to'xtatmaydi — ogohlantirish qaytadi */
   const uploadMedia = async (venueId: number): Promise<string | null> => {
     if (mediaDone || (!logo && photos.length === 0)) return null;
-    let failed = 0;
     const groupId = createdGroupId ?? (await partnerService.getMyGroup().then((g) => g.id).catch(() => null));
-    if (logo) {
+    const failed = { logo: false, photos: 0 };
+    const saveLogo = async () => {
+      if (!logo) return;
       try {
         if (groupId === null) throw new Error(tr("Tarmoq topilmadi"));
-        const { blob, name: fileName } = await shrink(logo.file, 600);
-        await partnerService.uploadGroupLogo(groupId, blob, fileName);
+        await partnerService.updateGroup(groupId, { logo_url: await uploadShrunk(logo.file, 600) }, venueId);
       } catch {
-        failed++;
+        failed.logo = true;
       }
-    }
-    for (const [i, p] of photos.entries()) {
+    };
+    const savePhotos = async () => {
+      if (photos.length === 0) return;
+      // Parallel yuklanadi, tartibi saqlanadi (birinchisi muqova); yuklanganlari bitta so'rovda yoziladi
+      const results = await Promise.allSettled(photos.map((p) => uploadShrunk(p.file)));
+      const urls = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+      failed.photos = photos.length - urls.length;
+      if (urls.length === 0) return;
       try {
-        const { blob, name: fileName } = await shrink(p.file);
-        await partnerService.uploadVenuePhoto(venueId, blob, fileName, i === 0);
+        await partnerService.replaceVenuePhotos(venueId, urls);
       } catch {
-        failed++;
+        failed.photos = photos.length;
       }
-    }
+    };
+    await Promise.all([saveLogo(), savePhotos()]);
     setMediaDone(true);
-    return failed > 0 ? tr("{0} ta rasm yuklanmadi. Ularni keyin panelda qo‘shishingiz mumkin.", failed) : null;
+    const warnings = [
+      failed.logo && tr("Logo yuklanmadi."),
+      failed.photos > 0 && tr("{0} ta rasm yuklanmadi. Sozlamalar → Tahrirlash → Rasmlar bo‘limida qo‘shing.", failed.photos),
+    ].filter(Boolean);
+    return warnings.length ? warnings.join(" ") : null;
   };
 
   /**
@@ -738,7 +748,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
               </div>
             ))}
           </div>
-          <span className="text-[13px] text-[#667085] dark:text-white/55">{tr("Birinchi rasm — muqova. Rasmlarni keyin panelda ham qo‘shish mumkin.")}</span>
+          <span className="text-[13px] text-[#667085] dark:text-white/55">{tr("Birinchi rasm — muqova. Rasmlarni keyin Sozlamalarda ham o‘zgartirish mumkin.")}</span>
         </div>
 
         <input ref={logoInput} type="file" accept="image/*" hidden onChange={(e) => (pickLogo(e.target.files?.[0]), (e.target.value = ""))} />

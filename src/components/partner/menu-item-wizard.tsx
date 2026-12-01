@@ -6,13 +6,11 @@
 import { tr } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { partnerService, venueService, type MenuCategoryRead } from "@/lib/api";
-import { shrink } from "@/lib/image";
+import { venueService, type MenuCategoryRead } from "@/lib/api";
+import { uploadShrunk } from "@/lib/image-upload";
 import { AddIcon, BackIosIcon, CheckIcon } from "./icons";
 
 export type WizardBranch = { id: number; name: string };
-/** Rasm hajmi chegarasi (POST /media/images) */
-const PHOTO_MAX = 5 * 1024 * 1024;
 export type WizardResult = {
   categoryId: number;
   name: string;
@@ -120,10 +118,7 @@ export function MenuItemWizard({
     setPhoto({ preview, url: null });
     setUploading(true);
     try {
-      const { blob, name: fileName } = await shrink(file);
-      if (blob.size > PHOTO_MAX) throw new Error(tr("Rasm 5 MB dan katta. Kichikroq rasm tanlang."));
-      const { url } = await partnerService.uploadImage(blob, fileName);
-      setPhoto({ preview, url });
+      setPhoto({ preview, url: await uploadShrunk(file) });
     } catch (err) {
       setPhoto(null);
       setError(err instanceof Error && err.message ? err.message : tr("Rasmni yuklab bo‘lmadi"));

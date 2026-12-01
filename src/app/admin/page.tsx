@@ -1369,6 +1369,8 @@ export default function AdminPage() {
           name={partnerName}
           location={partnerLocation}
           photo={venuePhoto}
+          venueId={activeVenueId}
+          onPhotosSaved={(urls) => setVenuePhoto(urls[0] ?? null)}
           venue={venueSettings}
           dark={isDark}
           saving={savingSettings}
