@@ -126,6 +126,7 @@ export default function AdminPage() {
   });
 
   // API Data
+  const [staffKnown, setStaffKnown] = useState(false);
   const [analytics, setAnalytics] = useState<DashboardRead | null>(null);
   const [bookings, setBookings] = useState<BookingListItem[]>([]);
   /** Taxta qaysi filialniki: almashganda boshqa filial stollari ko'rinmasin */
@@ -144,6 +145,8 @@ export default function AdminPage() {
   const [categoryLoading, setCategoryLoading] = useState(false);
   const [sessionError, setSessionError] = useState("");
   const [noVenue, setNoVenue] = useState(false);
+  /** Hisob yaroqli, lekin server muassasani bermadi (hodim filiali aniqlanmadi) */
+  const [noAccess, setNoAccess] = useState(false);
 
   // Tab State: "home" | "bookings" | "menu" | "staff" | "settings"
   const [activeTab, setActiveTab] = useState<"home" | "bookings" | "menu" | "staff" | "settings">("home");
@@ -240,13 +243,20 @@ export default function AdminPage() {
       setPartnerName(mappedBranches[0].name);
       return { venueId: mappedBranches[0].id };
     } catch (err: any) {
-      if (err?.status === 401 || err?.status === 403) {
+      if (err?.status === 401) {
         clearTokens();
         router.replace("/login");
         return null;
       }
+      // 403 — hisob yaroqli, lekin tarmoqni ko'rishga ruxsat yo'q (masalan, hodim): sababsiz chiqarib yuborilmaydi
+      if (err?.status === 403) {
+        setNoAccess(true);
+        return null;
+      }
       if (err?.status === 404) {
-        setNoVenue(true);
+        const profile = await refreshUser();
+        if (profile?.role === "venue_staff") setNoAccess(true);
+        else setNoVenue(true);
         return null;
       }
       throw err;
@@ -359,6 +369,7 @@ export default function AdminPage() {
 
   const startSession = () => {
     setSessionError("");
+    setNoAccess(false);
     ensurePartnerSession()
       .then(() => refreshUser())
       .catch((err) => setSessionError(err instanceof Error && err.message ? err.message : tr("Noma'lum xatolik")));
@@ -415,15 +426,15 @@ export default function AdminPage() {
         const [ana, items, staffList] = await Promise.all([
           partnerService.getDashboardAnalytics(currentGroup, activeVenueId).catch(() => null),
           partnerService.listMenuItems(activeVenueId).catch(() => []),
-          partnerService.listStaff(currentGroup).catch(() => []),
+          partnerService.listStaff(currentGroup).catch(() => null),
         ]);
-        if (ana) {
-          setAnalytics(ana);
-        }
+        // Yuklanmasa — noma'lum: boshqa filialning raqamlari yoki nol ko'rsatilmaydi
+        setAnalytics(ana);
+        setStaffKnown(!!staffList);
         setMenuItems(items);
         setAllMenuItems(items);
         setTotalMenuCount(items.length);
-        setStaff(staffList);
+        setStaff(staffList ?? []);
         if (homeView === "queue") await fetchBookings(activeVenueId, bookingDays);
       } else if (activeTab === "bookings") {
         const [, tbList, zoneList] = await Promise.all([
@@ -656,7 +667,9 @@ export default function AdminPage() {
 
   // Qoralama (`draft`) muassasalar avtomatik nashr qilinadi: egasi alohida tugma bosmaydi.
   // Ish vaqtisiz (chala yaratilgan) muassasa nashr qilinmaydi. Har biri panel ochilganda bir marta uriniladi.
+  // Nashr — egasining ishi: hodim nomidan boshlanmaydi.
   useEffect(() => {
+    if (!user || user.role === "venue_staff") return;
     for (const { id, status } of venuesList) {
       if (status !== "draft" || publishTried.current.has(id)) continue;
       publishTried.current.add(id);
@@ -669,7 +682,7 @@ export default function AdminPage() {
         }
       })();
     }
-  }, [venuesList]);
+  }, [venuesList, user]);
 
   const detectVenueLocation = () => {
     if (!navigator.geolocation) return showToast(tr("Qurilma joylashuvni aniqlay olmaydi"));
@@ -907,7 +920,7 @@ export default function AdminPage() {
 
   if (!mounted || !authorized) return null;
 
-  const viewLoading = !noVenue && !sessionError && !loadedViews.has(`${activeVenueId}:${activeTab}:${homeView}`);
+  const viewLoading = !noVenue && !noAccess && !sessionError && !loadedViews.has(`${activeVenueId}:${activeTab}:${homeView}`);
 
   const activeStatus: string | undefined = venuesList.find((v) => v.id === activeVenueId)?.status;
   const publishError = activeVenueId ? publishErrors[activeVenueId] : undefined;
@@ -938,6 +951,22 @@ export default function AdminPage() {
           <button type="button" onClick={startSession} className="mt-3 h-10 rounded-lg bg-[#FF6A00] px-4 text-[14px] font-medium text-white active:scale-95">
             {tr("Qayta urinish")}
           </button>
+        </div>
+      )}
+
+      {/* Hodim filiali aniqlanmadi: ro'yxatdan o'tish taklif qilinmaydi */}
+      {mounted && noAccess && (
+        <div role="alert" className="mx-[18px] mt-3 rounded-2xl border border-[#FFE1CC] bg-[#FFF0E5] px-4 py-3 text-[14px] text-[#0F172A]">
+          <p className="font-semibold">{tr("Filialingiz aniqlanmadi")}</p>
+          <p className="mt-1 text-[#64748B]">{tr("Server bu hisobga muassasa ma’lumotini bermadi. Muassasa egasiga murojaat qiling.")}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={startSession} className="h-10 rounded-lg bg-[#FF6A00] px-4 text-[14px] font-medium text-white active:scale-95">
+              {tr("Qayta urinish")}
+            </button>
+            <button type="button" onClick={handleLogout} className="h-10 rounded-lg border border-[#FF6A00] px-4 text-[14px] font-medium text-[#FF6A00] active:scale-95">
+              {tr("Boshqa akkaunt bilan kirish")}
+            </button>
+          </div>
         </div>
       )}
 
@@ -1054,12 +1083,12 @@ export default function AdminPage() {
         <HomeTab
           hours={venueHours}
           isOpen={analytics?.is_open_now ?? null}
-          queueCount={analytics?.queue_count ?? bookings.filter((b) => b.status === "pending" || b.status === "confirmed").length}
-          week={(analytics?.week ?? []).map((w) => ({ weekday: w.weekday, bookings_count: Number(w.bookings_count) || 0 }))}
+          queueCount={analytics?.queue_count ?? null}
+          week={analytics && (analytics.week ?? []).map((w) => ({ weekday: w.weekday, bookings_count: Number(w.bookings_count) || 0 }))}
           monthBookings={analytics?.month_bookings ?? null}
           bookingsDelta={analytics?.comparison?.bookings_delta_percent}
-          branchesTotal={analytics?.branches_total ?? venuesList.length}
-          staffTotal={analytics?.staff_total ?? staff.length}
+          branchesTotal={analytics?.branches_total ?? (venuesList.length || null)}
+          staffTotal={analytics?.staff_total ?? (staffKnown ? staff.length : null)}
           onQueue={() => setHomeView("queue")}
           onBranches={() => setHomeView("branches")}
           onStaff={() => setActiveTab("staff")}

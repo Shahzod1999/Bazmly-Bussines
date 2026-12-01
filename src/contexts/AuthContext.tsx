@@ -122,7 +122,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loginStaff = async (data: StaffLogin): Promise<TokenPair> => {
     const tokens = await authService.loginStaff(data);
-    await refreshUser();
+    // Vaqtinchalik parol almashtirilguncha server boshqa so'rovlarni rad etishi (403) mumkin — profil undan keyin o'qiladi
+    if (!tokens.must_change_password) await refreshUser();
     return tokens;
   };
 

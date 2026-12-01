@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Search } from "lucide-react";
 import Navbar from "@/components/navbar";
 import { useAuth } from "@/contexts/AuthContext";
-import { isApiError, partnerService } from "@/lib/api";
+import { isApiError, partnerService, userService } from "@/lib/api";
 import { PartnerLogin } from "@/components/auth/partner-login";
 import { PartnerSignup, type VenueKind } from "@/components/auth/partner-signup";
 
@@ -56,8 +56,10 @@ export default function LoginPage() {
       const group = await partnerService.getMyGroup();
       hasVenue = Boolean(group?.id);
     } catch (err) {
-      // 404 — tarmoq yo'q; boshqa xatolarda (masalan, hodim akkaunti) panel o'zi hal qiladi
-      hasVenue = !(isApiError(err) && err.status === 404);
+      // 404 — tarmoq yo'q; boshqa xatolarda panel o'zi hal qiladi. Hodimga muassasa ochish taklif qilinmaydi
+      // (AuthContext'dagi `user` yangilanmaydi: pastdagi effekt qayta ishga tushib, so'rov aylanib qolardi)
+      const missing = isApiError(err) && err.status === 404;
+      hasVenue = !missing || (await userService.getMe().catch(() => null))?.role === "venue_staff";
     }
     if (hasVenue) {
       router.replace("/admin");

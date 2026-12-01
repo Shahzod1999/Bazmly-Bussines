@@ -15,7 +15,7 @@ import { Field, LinkButton, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, Use
  * - Hodimlar: login va parol (raqamsiz).
  */
 
-type Step = "phone" | "login_code" | "set_password" | "reset_code" | "reset_password" | "staff";
+type Step = "phone" | "login_code" | "set_password" | "reset_code" | "reset_password" | "staff" | "staff_password";
 
 export function PasswordInput({
   value,
@@ -76,6 +76,8 @@ export function PartnerLogin({
   const [password2, setPassword2] = useState("");
   const [resetToken, setResetToken] = useState("");
   const [staffLogin, setStaffLogin] = useState("");
+  /** Hodimning vaqtinchalik paroli: yangisini o'rnatishda talab qilinadi */
+  const [tempPassword, setTempPassword] = useState("");
   const [check, setCheck] = useState<PhoneCheckResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -254,10 +256,43 @@ export function PartnerLogin({
     );
   }
 
+  // Hodim vaqtinchalik parol bilan kirdi: yangi parol o'rnatadi
+  if (step === "staff_password") {
+    const same = password !== "" && password === tempPassword;
+    const valid = newPasswordValid && !same;
+    const submit = () =>
+      run(async () => {
+        await authService.setPassword({ current_password: tempPassword, new_password: password });
+        await refreshUser();
+        await onDone();
+      }, tr("Parolni saqlab bo‘lmadi"));
+    return (
+      <Screen
+        title={tr("Yangi parol")}
+        subtitle={tr("Vaqtinchalik parolni o‘zingizning parolingizga almashtiring")}
+        error={error}
+        footer={
+          <PrimaryButton onClick={submit} disabled={!valid} loading={busy}>
+            {tr("Saqlash va kirish")}
+          </PrimaryButton>
+        }
+      >
+        {newPasswordFields(() => valid && !busy && submit())}
+        {same && <p className="text-sm text-red-500 font-medium">{tr("Yangi parol vaqtinchalik paroldan farq qilsin")}</p>}
+      </Screen>
+    );
+  }
+
   // Hodim: login va parol
   const submitStaff = () =>
     run(async () => {
-      await loginStaff({ login: staffLogin.trim(), password });
+      const tokens = await loginStaff({ login: staffLogin.trim(), password });
+      if (tokens.must_change_password) {
+        setTempPassword(password);
+        setPassword("");
+        setPassword2("");
+        return go("staff_password");
+      }
       await onDone();
     }, tr("Login yoki parol noto‘g‘ri"));
   return (

@@ -23,6 +23,8 @@ function Delta({ value, tone }: { value: string | null | undefined; tone: "green
   );
 }
 
+const countText = (n: number | null) => (n === null ? "—" : `${n} ${tr("ta")}`);
+
 export function HomeTab({
   hours,
   isOpen,
@@ -39,18 +41,19 @@ export function HomeTab({
   /** "10:00 - 22:30" yoki bo'sh */
   hours: string;
   isOpen: boolean | null;
-  queueCount: number;
-  week: { weekday: number; bookings_count: number }[];
+  /** null — server bermadi (xato yoki ruxsat yo'q): nol emas, "—" ko'rsatiladi */
+  queueCount: number | null;
+  week: { weekday: number; bookings_count: number }[] | null;
   monthBookings: number | null;
   bookingsDelta: string | null | undefined;
-  branchesTotal: number;
-  staffTotal: number;
+  branchesTotal: number | null;
+  staffTotal: number | null;
   onQueue: () => void;
   onBranches: () => void;
   onStaff: () => void;
 }) {
   const [opens, closes] = hours ? hours.split(/\s*[-–]\s*/) : ["", ""];
-  const bars = DAYS.map((_, weekday) => Number(week.find((w) => w.weekday === weekday)?.bookings_count ?? 0));
+  const bars = DAYS.map((_, weekday) => Number(week?.find((w) => w.weekday === weekday)?.bookings_count ?? 0));
   const max = Math.max(...bars, 1);
   const peak = bars.some((b) => b > 0) ? bars.indexOf(Math.max(...bars)) : -1;
   const month = MONTHS[new Date().getMonth()];
@@ -88,7 +91,7 @@ export function HomeTab({
               {tr("Hozirgi navbat")}{" "}<ChevronIcon className="size-[18px]" />
             </span>
             <span className="flex flex-col gap-1">
-              <span className="text-[28px] leading-none font-semibold">{queueCount}{" "}{tr("ta")}</span>
+              <span className="text-[28px] leading-none font-semibold">{countText(queueCount)}</span>
               <span className="text-[14px]">{tr("mijoz band qilgan")}</span>
             </span>
           </span>
@@ -105,7 +108,7 @@ export function HomeTab({
                     {DAYS[peak]}/<span className="font-semibold">{bars[peak]}{" "}{tr("ta")}</span>
                   </>
                 ) : (
-                  <span className="font-semibold">{tr("0 ta")}</span>
+                  <span className="font-semibold">{week ? tr("0 ta") : "—"}</span>
                 )}
               </span>
             </div>
@@ -118,7 +121,7 @@ export function HomeTab({
                   style={{ height: `${Math.max(30, Math.round((count / max) * 131))}px` }}
                   className={`flex flex-1 justify-center rounded-lg p-1.5 text-[12px] ${i === peak ? "bg-[#FF6A00] font-semibold text-white" : "bg-white font-medium text-black dark:bg-[#664D3E] dark:text-white"}`}
                 >
-                  {count}
+                  {week ? count : ""}
                 </div>
               ))}
             </div>
@@ -142,7 +145,7 @@ export function HomeTab({
               </span>
               <span className="flex items-center gap-5">
                 {c.icon}
-                <span className="text-[28px] leading-[35px] font-semibold">{c.value}{" "}{tr("ta")}</span>
+                <span className="text-[28px] leading-[35px] font-semibold">{countText(c.value)}</span>
               </span>
             </button>
           ))}
@@ -153,7 +156,7 @@ export function HomeTab({
           <div className="flex flex-col gap-2.5">
             <span className="text-[16px] font-medium">{tr("1 oylik band qilishlar")}</span>
             <span className="flex flex-col">
-              <span className="text-[32px] leading-10 font-semibold">{monthBookings ?? 0}{" "}{tr("ta")}</span>
+              <span className="text-[32px] leading-10 font-semibold">{countText(monthBookings)}</span>
               <span className="text-[14px]">{tr("mijoz band qildi")}</span>
             </span>
           </div>
