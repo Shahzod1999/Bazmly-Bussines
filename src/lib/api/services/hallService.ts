@@ -4,6 +4,14 @@ import { apiFetch } from "../config";
 // va yopiq joylar (hall/blocks). PUT /hall/settings butun hujjatni qayta yozadi, shuning uchun
 // GET javobidagi boshqa maydonlar (zallar, seanslar, narxlar, to'lov qoidalari) o'zgarmasdan qaytariladi.
 
+/** Dasturxon rasmi. `spots` — rasmdagi raqamli taomlar (x, y — foiz), panelda o'zgartirilmaydi, saqlanadi. */
+export interface CateringPhoto {
+  url: string;
+  caption?: string | null;
+  spots?: { label: string; x: number; y: number }[] | null;
+  [extra: string]: unknown;
+}
+
 /** Dasturxon paketi (HallCateringSchema). `norms` va noma'lum maydonlar saqlanadi. */
 export interface HallCatering {
   key: string;
@@ -13,6 +21,8 @@ export interface HallCatering {
   /** Har qatorda bitta taom (maks. 1000 belgi) */
   items?: string;
   norms?: unknown[];
+  /** Mijoz ilovasida paket kartasi va galereyada ko'rinadi; birinchisi — muqova */
+  photos?: CateringPhoto[] | null;
   [extra: string]: unknown;
 }
 
@@ -77,7 +87,17 @@ export interface HallBlockRead {
   reason: string;
 }
 
-export const CATERING_LIMITS = { maxPackages: 20, keyMax: 40, nameMax: 120, itemsMax: 1000 } as const;
+export const CATERING_LIMITS = {
+  maxPackages: 20,
+  keyMax: 40,
+  nameMax: 120,
+  itemsMax: 1000,
+  /** Bitta paketga rasm soni */
+  photosMax: 8,
+  captionMax: 80,
+  /** Yuklashdan oldin siqilgan rasm hajmi chegarasi */
+  photoBytesMax: 5 * 1024 * 1024,
+} as const;
 
 /** GET javobidan PUT tanasi: faqat o'qiladigan maydonlar olib tashlanadi, qolgani o'zgarmaydi */
 function toWrite(current: HallSettingsRead) {
@@ -103,6 +123,17 @@ export const hallService = {
   /** Faqat `catering` almashtiriladi. */
   async saveCatering(venueId: number, current: HallSettingsRead, catering: HallCatering[]): Promise<HallSettingsRead> {
     return hallService.saveSettings(venueId, current, { catering });
+  },
+
+  /**
+   * Dasturxon rasmini yuklash (multipart, maydon: `file`) → `{ url }`.
+   * URL paketning `photos[].url` iga yoziladi va `saveCatering` bilan saqlanadi.
+   * Backend kontrakti: docs/backend-catering-photos.md
+   */
+  async uploadCateringPhoto(venueId: number, file: Blob, filename: string): Promise<{ url: string }> {
+    const body = new FormData();
+    body.append("file", file, filename);
+    return apiFetch<{ url: string }>("/api/v1/venue/hall/catering/photos", { method: "POST", params: { venue_id: venueId }, body });
   },
 
   async getEvents(venueId: number, dateFrom: string, dateTo: string): Promise<HallEventRead[]> {
