@@ -31,6 +31,14 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        {/* Saqlangan mavzu birinchi chizishdan oldin: yuklanish ekrani qorong'i rejimda oq bo'lib miltillamaydi */}
+        <Script
+          id="bazmly-theme-init"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem("bazmly-theme")==="dark"){var r=document.documentElement;r.classList.add("dark");r.style.colorScheme="dark"}}catch(e){}`,
+          }}
+        />
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
       </head>
       <body className="min-h-full bg-[var(--background)] text-foreground transition-colors duration-300 flex justify-center items-stretch">

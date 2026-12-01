@@ -7,11 +7,12 @@
 // Saqlash: GET/PUT /api/v1/venue/hall/settings (`catering`), qolgan maydonlar GET'dagidek.
 // Backend'da taomlar bitta matn (`items`, har qatorda bittasi, 1000 belgigacha) — bo'limlar shu matnda
 // "Mevalar: Olma, Uzum" ko'rinishidagi qatorlar bo'lib saqlanadi; mijoz ilovasi ham har qatorni shunday ko'rsatadi.
-// Bo'lim rasmlari uchun backend'da maydon yo'q (HallCateringSchema), shuning uchun rasm qo'shilmaydi.
+// Dasturxon rasmlari paketning `photos` maydonida (birinchisi — muqova); yuklash: ./catering-photos.tsx.
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, Plus } from "lucide-react";
-import { CATERING_LIMITS, hallService, type HallCatering, type HallSettingsRead } from "@/lib/api";
+import { CATERING_LIMITS, hallService, type CateringPhoto, type HallCatering, type HallSettingsRead } from "@/lib/api";
+import { CateringPhotos } from "./catering-photos";
 import { ArrowLeftIcon } from "./settings-icons";
 import { CutleryIcon } from "./icons";
 
@@ -74,7 +75,11 @@ function makeKey(name: string, taken: Set<string>): string {
   return key;
 }
 
-type Draft = { name: string; price: string; dishes: Dishes };
+type Draft = { name: string; price: string; dishes: Dishes; photos: CateringPhoto[] };
+
+/** Saqlashga tayyor rasmlar: bo'sh izoh — null, qolgan maydonlar (spots va h.k.) o'zgarmaydi */
+const cleanPhotos = (list: CateringPhoto[]) =>
+  list.filter((p) => p.url).map((p) => ({ ...p, caption: p.caption?.replace(/\s+/g, " ").trim() || null }));
 
 // Figma o'lchamlari (393 kenglikdagi freym): maydon 51px, radius 12, oraliq 15
 const field = "h-[51px] w-full rounded-[12px] border border-[#2C2C2C]/70 bg-white px-[15px] text-[16px] text-black outline-none placeholder:text-[#98A2B3] focus:border-[#E85102] dark:border-white/30 dark:bg-white/5 dark:text-white";
@@ -87,7 +92,8 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
   const [loading, setLoading] = useState(true);
   /** null — Menyu ko'rinishi; -1 — yangi paket; aks holda tahrirlanayotgan paket indeksi */
   const [editing, setEditing] = useState<number | null>(null);
-  const [draft, setDraft] = useState<Draft>({ name: "", price: "", dishes: emptyDishes() });
+  const [draft, setDraft] = useState<Draft>({ name: "", price: "", dishes: emptyDishes(), photos: [] });
+  const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -130,7 +136,12 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
 
   const openEditor = (index: number) => {
     const p = packages[index];
-    setDraft(p ? { name: p.name, price: toInt(p.price_per_guest), dishes: parseDishes(p.items) } : { name: "", price: "", dishes: emptyDishes() });
+    setDraft(
+      p
+        ? { name: p.name, price: toInt(p.price_per_guest), dishes: parseDishes(p.items), photos: [...(p.photos ?? [])] }
+        : { name: "", price: "", dishes: emptyDishes(), photos: [] }
+    );
+    setUploading(false);
     setConfirmDelete(false);
     setError("");
     setEditing(index);
@@ -148,9 +159,11 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
       if (!draft.price || Number(draft.price) <= 0) return setError("Bir kishilik narxni kiriting");
       if (!itemsText) return setError("Kamida bitta taom kiriting");
       if (itemsText.length > CATERING_LIMITS.itemsMax) return setError(`Taomlar jami ${CATERING_LIMITS.itemsMax} belgidan oshmasin (hozir ${itemsText.length})`);
+      if (uploading) return setError("Rasmlar yuklanmoqda, biroz kuting");
+      const photos = cleanPhotos(draft.photos);
       const pkg: HallCatering = original
-        ? { ...original, name, price_per_guest: draft.price, items: itemsText }
-        : { key: makeKey(name, new Set(packages.map((p) => p.key))), name, price_per_guest: draft.price, items: itemsText };
+        ? { ...original, name, price_per_guest: draft.price, items: itemsText, photos }
+        : { key: makeKey(name, new Set(packages.map((p) => p.key))), name, price_per_guest: draft.price, items: itemsText, photos };
       const next = isNew ? [...packages, pkg] : packages.map((p, i) => (i === editing ? pkg : p));
       if (await persist(next, isNew ? "Paket qo'shildi" : "Paket saqlandi")) setEditing(null);
     };
@@ -185,6 +198,10 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
             className={field}
           />
           <span className="-mt-1.5 text-[13px] text-[#8D8D8D]">So‘m, bir mehmon uchun. Xizmat haqi shu narx ichida.</span>
+        </div>
+
+        <div className="mt-6">
+          <CateringPhotos venueId={venueId} photos={draft.photos} onChange={(update) => setDraft((d) => ({ ...d, photos: update(d.photos) }))} onBusyChange={setUploading} />
         </div>
 
         <div className="mt-6 flex flex-col gap-6">
@@ -233,8 +250,8 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
         </div>
 
         <div className="mt-auto flex flex-col gap-3 pt-8">
-          <button type="button" disabled={saving} onClick={save} className={primary}>
-            {saving ? "Saqlanmoqda..." : isNew ? "Qo‘shish +" : "Saqlash"}
+          <button type="button" disabled={saving || uploading} onClick={save} className={primary}>
+            {saving ? "Saqlanmoqda..." : uploading ? "Rasm yuklanmoqda..." : isNew ? "Qo‘shish +" : "Saqlash"}
           </button>
           {!isNew &&
             (confirmDelete ? (
@@ -307,14 +324,23 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
       </span>
       {packages.map((p, i) => {
         const d = parseDishes(p.items);
-        const parts = [...SECTIONS.map((s) => ({ label: s.label, n: d[s.key].length })), { label: OTHER_LABEL, n: d.boshqa.length }].filter((x) => x.n > 0);
+        const parts = [
+          ...SECTIONS.map((s) => ({ label: s.label, n: d[s.key].length })),
+          { label: OTHER_LABEL, n: d.boshqa.length },
+          { label: "Rasmlar", n: p.photos?.length ?? 0 },
+        ].filter((x) => x.n > 0);
         return (
           <button key={p.key} type="button" onClick={() => openEditor(i)} className="flex flex-col gap-3 rounded-[20px] border border-[#F1F5F9] bg-white p-4 text-left shadow-[0_2px_8px_rgba(0,0,0,0.04)] active:scale-[0.99] dark:border-white/10 dark:bg-white/5">
             <div className="flex items-start justify-between gap-3">
               <span className="flex min-w-0 items-center gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#FFF0E5] text-[#FF6A00]">
-                  <CutleryIcon className="size-5" />
-                </span>
+                {p.photos?.[0]?.url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.photos[0].url} alt="" className="size-11 shrink-0 rounded-full object-cover" />
+                ) : (
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#FFF0E5] text-[#FF6A00]">
+                    <CutleryIcon className="size-5" />
+                  </span>
+                )}
                 <span className="truncate text-[18px] font-bold text-[#111827] dark:text-white">{p.name}</span>
               </span>
               <span className="shrink-0 pt-0.5 text-[15px] font-semibold text-[#FF6A00]">
