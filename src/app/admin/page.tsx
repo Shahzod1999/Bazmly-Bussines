@@ -542,22 +542,18 @@ export default function AdminPage() {
   };
 
   const generatingTables = React.useRef(false);
-  const handleGenerateTables = async () => {
-    // Ikki marta bosilsa 16 ta stol yaratilib qolmasin
-    if (generatingTables.current) return;
+  const handleGenerateTables = async (counts: Record<string, number>): Promise<boolean> => {
+    // Ikki marta bosilsa stollar ikki barobar yaratilib qolmasin
+    if (generatingTables.current || !activeVenueId) return false;
     generatingTables.current = true;
     try {
-      showToast(tr("Stollar generatsiya qilinmoqda..."));
-      const session = await ensurePartnerSession();
-      if (!session) return;
-      await partnerService.createTablesBulk(session.venueId, {
-        counts: { "4": 4, "6": 4 },
-      });
-      showToast(tr("8 ta stol muvaffaqiyatli yaratildi!"));
+      const created = await partnerService.createTablesBulk(activeVenueId, { counts });
+      showToast(tr("{0} ta stol yaratildi", Array.isArray(created) ? created.length : Object.values(counts).reduce((a, b) => a + b, 0)));
       loadVenueData();
+      return true;
     } catch (err: any) {
-      console.error("Bulk tables error:", err);
       showToast(err?.message || tr("Stollarni yaratishda xatolik yuz berdi."));
+      return false;
     } finally {
       generatingTables.current = false;
     }
@@ -830,6 +826,7 @@ export default function AdminPage() {
             menu_category_id: r.categoryId,
             name: r.name,
             description: r.description || null,
+            photo_url: r.photoUrl,
             base_price: r.basePrice,
             currency: "UZS",
             sort_order: (allMenuItems.length || menuItems.length) + 1,
@@ -845,6 +842,10 @@ export default function AdminPage() {
         { venue_ids: r.branchIds, ...(Object.keys(r.overrides).length ? { price_overrides: r.overrides } : {}) },
         activeVenueId
       );
+      // Yaratish sxemasida holat yo'q: yashirish alohida so'rov. O'tmasa, taom qo'shilgan, lekin ko'rinib turadi
+      if (!r.available) {
+        await partnerService.updateMenuItem(item.id, { is_available: false }, activeVenueId).catch(() => showToast(tr("Taom qo‘shildi, lekin uni yashirib bo‘lmadi"), 5000));
+      }
 
       const [updatedCats, updatedItems] = await Promise.all([
         partnerService.listCategories(currentGroup, activeVenueId).catch(() => categories),
@@ -1098,7 +1099,7 @@ export default function AdminPage() {
               <div className="absolute inset-0" onClick={() => setShowAddCategoryModal(false)} />
               <div
                 className={`w-full max-w-md rounded-t-[32px] px-6 pt-4 pb-[calc(32px+var(--tg-safe-bottom))] flex flex-col gap-4 z-10 border-t relative text-left ${
-                  isDark ? "bg-[#2C2C2E] border-white/10" : "bg-white border-zinc-200"
+                  isDark ? "bg-[#3B3B3B] border-[#5C5C5C]" : "bg-white border-zinc-200"
                 }`}
               >
                 <div className={`w-12 h-1 rounded-full mx-auto mb-2 ${isDark ? "bg-white/20" : "bg-zinc-250"}`} />
@@ -1186,7 +1187,7 @@ export default function AdminPage() {
               <div className="absolute inset-0" onClick={() => setItemToDelete(null)} />
               <div
                 className={`w-full max-w-sm rounded-3xl p-6 flex flex-col gap-4 z-10 border text-center ${
-                  isDark ? "bg-[#2C2C2E] border-white/10 text-white" : "bg-white border-zinc-200 text-zinc-900"
+                  isDark ? "bg-[#3B3B3B] border-[#5C5C5C] text-white" : "bg-white border-zinc-200 text-zinc-900"
                 }`}
               >
                 <div className="w-12 h-12 rounded-2xl bg-red-500/10 text-red-500 flex items-center justify-center mx-auto">
@@ -1241,7 +1242,7 @@ export default function AdminPage() {
             <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
               <div
                 className={`w-full max-w-sm rounded-3xl p-6 flex flex-col gap-4 z-10 border relative text-left shadow-2xl ${
-                  isDark ? "bg-[#2C2C2E] border-white/10" : "bg-white border-zinc-200"
+                  isDark ? "bg-[#3B3B3B] border-[#5C5C5C]" : "bg-white border-zinc-200"
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -1389,7 +1390,7 @@ export default function AdminPage() {
           <div className="absolute inset-0" onClick={() => setShowCheckInModal(false)} />
           <div
             className={`w-full max-w-md rounded-[32px] p-6 flex flex-col gap-4 z-10 border relative text-left shadow-2xl ${
-              isDark ? "bg-[#2C2C2E] border-white/10" : "bg-white border-zinc-200"
+              isDark ? "bg-[#3B3B3B] border-[#5C5C5C]" : "bg-white border-zinc-200"
             }`}
           >
             <div className="flex justify-between items-center">

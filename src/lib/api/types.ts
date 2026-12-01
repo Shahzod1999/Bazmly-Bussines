@@ -548,6 +548,8 @@ export interface MenuItemListItem {
   name: string;
   photo_url: string | null;
   effective_price: string | null;
+  /** Porsiyali taomning eng arzon narxi (o'z narxi yo'q bo'lganda) */
+  price_from?: string | null;
   currency: string;
   discount_percent: string | null;
   has_variants: boolean;

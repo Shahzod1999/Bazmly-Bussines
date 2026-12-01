@@ -52,7 +52,7 @@ export function MenuTab({
   const shown = q ? items.filter((i) => i.name.toLowerCase().includes(q)) : items;
   const chip = (on: boolean) =>
     `flex h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-5 text-[14px] font-medium transition-colors ${
-      on ? "border-[#FFE1CC] bg-[#FFF0E5] text-[#FF6A00] dark:border-[#FF6A00] dark:bg-[#FF6A00] dark:text-white" : "border-[#E2E8F0] bg-white text-[#475569] dark:bg-[#3B3B3B] dark:text-white/70"
+      on ? "border-[#FFE1CC] bg-[#FFF0E5] text-[#FF6A00] dark:border-[#FF6A00] dark:bg-[#FF6A00] dark:text-white" : "border-[#E2E8F0] bg-white text-[#475569] dark:border-[#474747] dark:bg-transparent dark:text-white"
     }`;
 
   const header = (
@@ -85,14 +85,14 @@ export function MenuTab({
       <div className="flex flex-1 flex-col overflow-x-clip pb-[calc(110px+var(--tg-safe-bottom))]">
         {header}
         <div className="relative mt-[124px] flex flex-col items-center gap-10 px-6 text-center">
-          <span className="pointer-events-none absolute -left-[119px] top-[140px] size-64 rounded-full bg-[#FFF8F2] blur dark:bg-[#FF6A00]/10-[50px]" aria-hidden="true" />
-          <span className="pointer-events-none absolute -right-[104px] top-[196px] size-72 rounded-full bg-[#FFF0E5] blur dark:bg-[#FF6A00]/10-[50px]" aria-hidden="true" />
-          <span className="relative grid size-[183px] place-items-center rounded-full bg-[#FFFAF7] text-[#FF6A00] dark:bg-[#383838]">
+          <span className="pointer-events-none absolute -left-[119px] top-[140px] size-64 rounded-full bg-[#FFF8F2] blur-[50px] dark:bg-[#3C3028]" aria-hidden="true" />
+          <span className="pointer-events-none absolute -right-[104px] top-[196px] size-72 rounded-full bg-[#FFF0E5] blur-[50px] dark:bg-[#3C3028]" aria-hidden="true" />
+          <span className="relative grid size-[183px] place-items-center rounded-full bg-[#FFFAF7] text-[#FF6A00] dark:bg-[#474747] dark:text-white">
             <CutleryIcon className="size-[69px]" />
           </span>
           <div className="relative flex flex-col gap-3">
             <h2 className="text-[24px] font-bold text-[#111827] dark:text-white">{tr("Hozircha menyu yo‘q")}</h2>
-            <p className="text-[14px] text-[#6B7280]">{tr("Buyurtmalarni oson belgilash uchun")}<br />{tr("menyuingizni kiriting")}</p>
+            <p className="text-[14px] text-[#6B7280] dark:text-white">{tr("Buyurtmalarni oson belgilash uchun")}<br />{tr("menyuingizni kiriting")}</p>
           </div>
           <button type="button" onClick={onAddItem} className="relative flex h-14 w-full items-center justify-center gap-2 rounded-[60px] bg-[#FF6A00] text-[16px] font-medium text-white active:scale-[0.99]">
             {tr("Menyuni kiritish")}{" "}<Plus className="size-5" />
@@ -116,11 +116,11 @@ export function MenuTab({
             <button key={c.id} type="button" role="tab" aria-selected={selected === c.id} onClick={() => onSelectCategory(c.id)} className={chip(selected === c.id)}>
               {c.name}
               {selected === c.id && !!c.item_count && (
-                <span className="grid h-[19px] min-w-[20px] place-items-center rounded-full bg-[#FF6A00] px-1.5 text-[12px] font-medium text-white">{c.item_count}</span>
+                <span className="grid h-[19px] min-w-[20px] place-items-center rounded-full bg-[#FF6A00] px-1.5 text-[12px] font-medium text-white dark:bg-white dark:text-[#FF6A00]">{c.item_count}</span>
               )}
             </button>
           ))}
-          <button type="button" onClick={onAddCategory} className="flex h-[38px] shrink-0 items-center gap-1 rounded-full border border-dashed border-[#E2E8F0] px-4 text-[14px] font-medium text-[#475569]">
+          <button type="button" onClick={onAddCategory} className="flex h-[38px] shrink-0 items-center gap-1 rounded-full border border-dashed border-[#E2E8F0] px-4 text-[14px] font-medium text-[#475569] dark:border-[#5C5C5C] dark:text-white">
             <Plus className="size-4" />{" "}{tr("Toifa")}
           </button>
         </div>
@@ -128,11 +128,11 @@ export function MenuTab({
         <div className="flex flex-col gap-[30px]">
           <div className="flex flex-col gap-4">
             <span className="text-[16px] font-medium text-black dark:text-white">
-              {tr("Menu")}{" "}<span className="text-[#FF6A00]">({totalCount}{" "}{tr("mahsulot)")}</span>
+              {tr("Menu")}{" "}<span className="text-[#FF6A00] dark:text-white">({totalCount}{" "}{tr("mahsulot)")}</span>
             </span>
-            <label className="flex h-11 items-center gap-2.5 rounded-[14px] bg-[#F3F3F3] px-3.5 dark:bg-[#3B3B3B]">
-              <SearchIcon className="size-6 shrink-0 text-[#FF6A00]" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Qidirish")} className="min-w-0 flex-1 bg-transparent text-[16px] text-black outline-none placeholder:text-[#7A7A7A] dark:text-white" />
+            <label className="flex h-11 items-center gap-2.5 rounded-[14px] bg-[#F3F3F3] px-3.5 dark:bg-[#474747]">
+              <SearchIcon className="size-6 shrink-0 text-[#FF6A00] dark:text-[#8D8D8D]" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Qidirish")} className="min-w-0 flex-1 bg-transparent text-[16px] text-black outline-none placeholder:text-[#7A7A7A] dark:text-white dark:placeholder:text-[#8D8D8D]" />
             </label>
           </div>
 
@@ -162,8 +162,8 @@ export function MenuTab({
                       <Trash2 className="size-5" />
                     </button>
                   </div>
-                  <p className="mt-1.5 text-[20px] leading-[30px] font-bold text-[#181818] dark:text-white">{price(item.effective_price)}</p>
-                  <p className="truncate text-[16px] leading-5 text-[#646464] dark:text-white/60">{item.name}</p>
+                  <p className="mt-1.5 text-[20px] leading-[30px] font-bold text-[#181818] dark:text-white">{item.effective_price === null && item.price_from ? tr("{0} dan", price(item.price_from)) : price(item.effective_price)}</p>
+                  <p className="truncate text-[16px] leading-5 text-[#646464] dark:text-white">{item.name}</p>
                 </li>
               ))}
             </ul>

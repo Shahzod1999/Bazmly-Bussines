@@ -6,7 +6,7 @@
 import { lang, setLang, tr, type Lang } from "@/lib/i18n";
 import React, { useState } from "react";
 import type { VenueTypeSlug } from "@/lib/api";
-import { Building2 } from "lucide-react";
+import { Building2, Moon, X } from "lucide-react";
 import { AddressScreen, type VenueAddress } from "./address-screen";
 import { ArrowLeftIcon, ArrowRightIcon, BellIcon, HelpIcon, LanguageIcon, LocationPinIcon, LogoutIcon, SunIcon } from "./settings-icons";
 
@@ -50,11 +50,12 @@ function Choice({ on, label, onClick }: { on: boolean; label: string; onClick: (
       role="radio"
       aria-checked={on}
       onClick={onClick}
-      className={`flex h-[42px] shrink-0 items-center gap-2.5 rounded-[20px] pr-2.5 pl-4 text-[16px] font-medium ${on ? "bg-[#E85102] text-white" : "border border-[#D0D5DD] bg-white text-[#2C2C2C] dark:bg-[#3B3B3B] dark:text-white"}`}
+      className={`flex h-[42px] shrink-0 items-center gap-2.5 rounded-[20px] pr-2.5 pl-4 text-[16px] font-medium ${on ? "bg-[#E85102] text-white" : "border border-[#D0D5DD] bg-white text-[#2C2C2C] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white"}`}
     >
       {label}
-      <span className={`grid size-[22px] place-items-center rounded-full ${on ? "bg-white" : "border border-[#2C2C2C] bg-[#FDFAFE] dark:border-white/60 dark:bg-transparent"}`}>
-        {on && <span className="size-2.5 rounded-full bg-[#E85102]" />}
+      <span className={`grid size-[22px] place-items-center rounded-full ${on ? "bg-white" : "border border-[#2C2C2C] bg-[#FDFAFE] dark:border-[#5C5C5C] dark:bg-[#2C2C2C]"}`}>
+        {on && <span className="size-2.5 rounded-full bg-[#E85102] dark:hidden" />}
+        {on && <X className="hidden size-3.5 stroke-[2.5] text-[#E85102] dark:block" aria-hidden="true" />}
       </span>
     </button>
   );
@@ -69,7 +70,7 @@ function SubScreen({ title, hint, onBack, onConfirm, confirmLabel = tr("Tasdiqla
           <ArrowLeftIcon className="size-8" />
           <span className="text-[24px] font-bold">{title}</span>
         </button>
-        <p className="max-w-[260px] text-[16px] font-medium text-black dark:text-white/80">{hint}</p>
+        <p className="max-w-[260px] text-[16px] font-medium text-black dark:text-white">{hint}</p>
       </div>
       <div className="mt-10 flex flex-col gap-5">{children}</div>
       <div className="mt-auto pt-8">
@@ -182,7 +183,7 @@ export function SettingsTab({
                   type="button"
                   aria-pressed={on}
                   onClick={() => setDraft({ ...draft, workdays: draft.workdays.map((x, k) => (k === i ? !x : x)) })}
-                  className={`h-[52px] rounded-lg text-[16px] font-semibold ${on ? "bg-[#E85102] text-white" : "border border-[#E85102] bg-white text-[#E85102] dark:bg-transparent"}`}
+                  className={`h-[52px] rounded-lg text-[16px] font-semibold ${on ? "bg-[#E85102] text-white" : "border border-[#E85102] bg-white text-[#E85102] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white"}`}
                 >
                   {d}
                 </button>
@@ -239,7 +240,7 @@ export function SettingsTab({
             </svg>
           </label>
           {location && (
-            <p className="flex items-center gap-2.5 text-[16px] font-medium text-black dark:text-white/70">
+            <p className="flex items-center gap-2.5 text-[16px] font-medium text-black dark:text-white">
               <LocationPinIcon className="size-[22px] shrink-0" />
               {location}
             </p>
@@ -315,7 +316,7 @@ export function SettingsTab({
                 onClick={() => setLangDraft(l.code)}
                 className={`flex h-[65px] items-center gap-5 rounded-[20px] px-5 text-left ${on ? "bg-[#E85102] text-white shadow-[0_4px_12px_rgba(232,81,2,0.25)]" : "bg-[#F2F2F2] text-black dark:bg-[#3B3B3B] dark:text-white"}`}
               >
-                <span className={`grid size-[35px] place-items-center rounded-full text-[12px] font-bold uppercase ${on ? "bg-white text-[#E85102]" : "bg-white text-[#8D8D8D] dark:bg-white/20 dark:text-white"}`}>{l.code}</span>
+                <span className={`grid size-[35px] place-items-center rounded-full text-[12px] font-bold uppercase ${on ? "bg-white text-[#E85102]" : "bg-white text-[#8D8D8D] dark:bg-[#5C5C5C] dark:text-white"}`}>{l.code}</span>
                 <span className="text-[24px] font-semibold">{l.label}</span>
               </button>
             );
@@ -325,18 +326,18 @@ export function SettingsTab({
     );
 
   const rows: { label: string; icon: React.ReactNode; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void; toggle?: boolean }[] = [
-    { label: tr("Xabarlar"), icon: <BellIcon className="size-6 text-[#8D8D8D]" />, onClick: onMessages },
-    { label: tr("Mode"), icon: <SunIcon className="size-6 text-[#8D8D8D]" />, onClick: (e) => {
+    { label: tr("Xabarlar"), icon: <BellIcon className="size-6 text-[#8D8D8D] dark:text-white" />, onClick: onMessages },
+    { label: tr("Mode"), icon: dark ? <Moon className="size-6 fill-white text-white" aria-hidden="true" /> : <SunIcon className="size-6 text-[#8D8D8D]" />, onClick: (e) => {
         // Doira almashtirgichning o'zidan tarqaladi (klaviaturadan bosilganda ham)
         const box = (e.currentTarget.querySelector('[role="switch"]') ?? e.currentTarget).getBoundingClientRect();
         onToggleTheme({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
       }, toggle: true },
-    { label: tr("Tillar"), icon: <LanguageIcon className="size-6 text-[#8D8D8D]" />, onClick: () => {
+    { label: tr("Tillar"), icon: <LanguageIcon className="size-6 text-[#8D8D8D] dark:text-white" />, onClick: () => {
         setLangDraft(lang);
         setSub("lang");
       } },
-    { label: tr("Yordam"), icon: <HelpIcon className="size-[25px] text-[#8D8D8D]" />, onClick: onHelp },
-    { label: tr("Akkauntdan chiqish"), icon: <LogoutIcon className="size-6 text-[#8D8D8D]" />, onClick: onLogout },
+    { label: tr("Yordam"), icon: <HelpIcon className="size-[25px] text-[#8D8D8D] dark:text-white" />, onClick: onHelp },
+    { label: tr("Akkauntdan chiqish"), icon: <LogoutIcon className="size-6 text-[#8D8D8D] dark:text-white" />, onClick: onLogout },
   ];
 
   // Asosiy ekran (Figma 3299:10567): butun ekranga sig'adi, aylantirilmaydi — o'lchamlar ekran balandligiga
@@ -357,13 +358,13 @@ export function SettingsTab({
           </span>
           <h2 className="mt-2 max-w-[calc(100vw-50px)] truncate text-[clamp(16px,2.2dvh,18px)] leading-tight font-semibold text-black dark:text-white">{name}</h2>
           {location && (
-            <p className="mt-[clamp(4px,1dvh,11px)] flex items-center gap-2 text-[13px] font-medium text-black dark:text-white/70">
+            <p className="mt-[clamp(4px,1dvh,11px)] flex items-center gap-2 text-[13px] font-medium text-black dark:text-white">
               <LocationPinIcon className="size-[18px] shrink-0" />
               <span className="truncate">{location}</span>
             </p>
           )}
           <div className="mt-[clamp(10px,1.8dvh,17px)] flex gap-[14px]">
-            <button type="button" disabled={!venue} onClick={() => { if (venue) { setForm(venue); setSub(null); setError(""); setEditing(true); } }} className="h-[35px] min-w-[124px] rounded-[11px] border border-[#E85102] bg-white px-3 text-[15px] text-[#E85102] disabled:opacity-50 dark:bg-transparent">
+            <button type="button" disabled={!venue} onClick={() => { if (venue) { setForm(venue); setSub(null); setError(""); setEditing(true); } }} className="h-[35px] min-w-[124px] rounded-[11px] border border-[#E85102] bg-white px-3 text-[15px] text-[#E85102] disabled:opacity-50 dark:border-[#606060] dark:bg-[#606060] dark:text-white">
               {tr("Tahrirlash")}
             </button>
             <button type="button" onClick={onAddBranch} className="h-[35px] min-w-[124px] rounded-[11px] bg-[#E85102] px-3 text-[15px] text-white">
@@ -372,7 +373,7 @@ export function SettingsTab({
           </div>
         </div>
 
-        <div className="flex w-[calc(100%-50px)] flex-col gap-[clamp(6px,1.5dvh,20px)] rounded-[20px] border-2 border-[#F2F2F2] bg-white px-4 py-[clamp(8px,1.4dvh,12px)] dark:border-white/5 dark:bg-transparent">
+        <div className="flex w-[calc(100%-50px)] flex-col gap-[clamp(6px,1.5dvh,20px)] rounded-[20px] border-2 border-[#F2F2F2] bg-white px-4 py-[clamp(8px,1.4dvh,12px)] dark:border-[#5C5C5C] dark:bg-transparent">
           {rows.map((r) => (
             <button key={r.label} type="button" onClick={r.onClick} className="flex h-[clamp(36px,5.2dvh,44px)] items-center justify-between rounded-[10px] bg-[#F2F2F2] px-2.5 text-left dark:bg-[#3B3B3B]">
               <span className="flex items-center gap-4">

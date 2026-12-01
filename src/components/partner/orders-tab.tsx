@@ -65,7 +65,7 @@ export function OrdersTab({
   onReject: (id: number) => void;
   onCheckIn: () => void;
   onCheckOut: (id: number) => void;
-  onGenerateTables: () => void;
+  onGenerateTables: (counts: Record<string, number>) => Promise<boolean>;
   /** "queue" — Asosiy'dagi "Hozirgi navbat"dan ochiladigan "Kutilayotgan mijozlar" (Figma 3150:10417) */
   mode?: "orders" | "queue";
   onBack?: () => void;
@@ -233,17 +233,19 @@ const TABLE_STYLE: Record<TableState, { label: string; card: string; chip: strin
   yakunlangan: { label: tr("Yakunlangan"), card: "border border-[#F1F5F9] border-l-4 border-l-[#4CCAA0] dark:border-y-[#474747] dark:border-r-[#474747]", chip: "bg-[#ECFDF5] text-[#10B981] dark:bg-[#059669] dark:text-white", foot: "text-[#64748B] dark:text-white", num: "text-[#0F172A]" },
 };
 
-function TablesView({ board, zones, onGenerate }: { board: TableBoardRow[]; zones: VenueZoneRead[]; onGenerate: () => void }) {
+function TablesView({ board, zones, onGenerate }: { board: TableBoardRow[]; zones: VenueZoneRead[]; onGenerate: (counts: Record<string, number>) => Promise<boolean> }) {
   // Figma: "Umumiy" + muassasa zonalari (Tashqari / Ichkari ...); faol — #FFF0E5, chegara #FFE1CC
   const [zone, setZone] = useState<number | "all">("all");
+  const [adding, setAdding] = useState(false);
   const shown = zone === "all" ? board : board.filter((r) => r.zone_id === zone);
   const zoneChips: { id: number | "all"; name: string }[] = [{ id: "all", name: tr("Umumiy") }, ...[...zones].sort((a, b) => a.sort_order - b.sort_order)];
   return (
     <div className="mt-5 px-6">
+      {adding && <TableCountsSheet onClose={() => setAdding(false)} onSubmit={onGenerate} />}
       {/* Izoh: bitta qator, 8px nuqtalar, 14/Medium */}
       <p className="-mx-[11px] flex items-center justify-between gap-2 whitespace-nowrap text-[clamp(11px,3.55vw,14px)] font-medium min-[393px]:justify-start min-[393px]:gap-3 text-black dark:text-white">
         <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#FF6A00]" />{tr("Buyurtma jarayonda")}</span>
-        <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#696969]" />{tr("Bo‘sh")}</span>
+        <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#696969] dark:bg-white" />{tr("Bo‘sh")}</span>
         <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#39CC3F]" />{tr("Buyurtma yetkazildi")}</span>
       </p>
 
@@ -269,8 +271,8 @@ function TablesView({ board, zones, onGenerate }: { board: TableBoardRow[]; zone
         <div className="mt-5 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[#E2E8F0] dark:border-[#5C5C5C] px-6 py-10 text-center">
           <TableIcon className="size-8 text-[#CBD5E1]" />
           <p className="text-[14px] font-medium text-[#0F172A] dark:text-white">{tr("Stollar hali kiritilmagan")}</p>
-          <button type="button" onClick={onGenerate} className="h-11 rounded-lg bg-[#FF6A00] px-5 text-[14px] font-medium text-white active:scale-95">
-            {tr("8 ta stol yaratish")}
+          <button type="button" onClick={() => setAdding(true)} className="h-11 rounded-lg bg-[#FF6A00] px-5 text-[14px] font-medium text-white active:scale-95">
+            {tr("Stollarni kiritish")}
           </button>
         </div>
       ) : (
@@ -443,6 +445,7 @@ function WaitingCard({
 
 /** Buyurtma jarayonda (Figma 3317:13240) */
 function InProgressCard({ b, onCheckOut }: { b: BookingListItem; onCheckOut: (id: number) => void }) {
+  const [ask, setAsk] = useState(false);
   return (
     <article className="overflow-hidden rounded-xl border border-[#F1F5F9] bg-white dark:border-[#3B3B3B] dark:bg-[#3B3B3B]">
       <TableHead b={b} border />
@@ -453,11 +456,89 @@ function InProgressCard({ b, onCheckOut }: { b: BookingListItem; onCheckOut: (id
         </p>
         <CateringLine b={b} inset={false} />
         <Total b={b} inset={false} />
-        <button type="button" onClick={() => onCheckOut(b.id)} className="flex h-12 items-center justify-center gap-2 rounded-lg bg-[#FF6A00] text-[14px] text-white active:scale-[0.98]">
+        <button type="button" onClick={() => setAsk(true)} className="flex h-12 items-center justify-center gap-2 rounded-lg bg-[#FF6A00] text-[14px] text-white active:scale-[0.98]">
           {tr("Yakunlash")}{" "}<CheckIcon className="size-[18px]" />
         </button>
       </div>
+      {ask && (
+        <FinishDialog
+          onClose={() => setAsk(false)}
+          onConfirm={() => {
+            setAsk(false);
+            onCheckOut(b.id);
+          }}
+        />
+      )}
     </article>
+  );
+}
+
+/** "Buyurtmani yakunlaysizmi?" tasdig'i. Chek chop etilmaydi (API'da yo'q), shuning uchun matnda ham yo'q */
+function FinishDialog({ onClose, onConfirm }: { onClose: () => void; onConfirm: () => void }) {
+  return createPortal(
+    <div className="fixed inset-0 z-[60] mx-auto flex max-w-md items-center justify-center bg-black/60 px-[27px]" onClick={onClose}>
+      <div role="alertdialog" aria-modal="true" aria-label={tr("Buyurtmani yakunlaysizmi?")} onClick={(e) => e.stopPropagation()} className="flex w-full max-w-[339px] flex-col items-center rounded-2xl bg-white px-6 pt-6 pb-3 text-center dark:bg-[#3B3B3B]">
+        <span className="grid size-[78px] place-items-center rounded-full bg-[#FFF0E5] text-[#FF6A00] dark:bg-[#2C2C2C] dark:text-white">
+          <svg viewBox="0 0 24 24" className="size-9" fill="currentColor" aria-hidden="true"><path d="M19.5 3.5 18 2l-1.5 1.5L15 2l-1.5 1.5L12 2l-1.5 1.5L9 2 7.5 3.5 6 2v14H3v3c0 1.66 1.34 3 3 3h12c1.66 0 3-1.34 3-3V2l-1.5 1.5zM19 19c0 .55-.45 1-1 1s-1-.45-1-1v-3H8V5h11v14zM9 7h6v2H9zm7 0h2v2h-2zM9 10h6v2H9zm7 0h2v2h-2z" /></svg>
+        </span>
+        <h2 className="mt-5 text-[20px] font-bold text-[#0F172A] dark:text-white">{tr("Buyurtmani yakunlaysizmi?")}</h2>
+        <p className="mt-6 max-w-[240px] text-[15px] leading-[18px] text-[#64748B] dark:text-white">{tr("Mijoz tashrifi yakunlanadi va stol bo‘shaydi.")}</p>
+        <button type="button" onClick={onConfirm} className="mt-8 flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF6A00] text-[16px] font-medium text-white active:scale-[0.99]">
+          {tr("Ha, yakunlash")}{" "}<CheckIcon className="size-5" />
+        </button>
+        <button type="button" onClick={onClose} className="mt-2 h-[52px] w-full text-[16px] font-medium text-[#475569] dark:text-white">
+          {tr("Bekor qilish")}
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+const TABLE_SIZES = ["2", "4", "6", "8", "10"];
+
+/** Stollar sonini sig'im bo'yicha kiritish (bir marta, stollar yo'q paytda: server ularni raqamlangan stollarga yoyadi) */
+function TableCountsSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (counts: Record<string, number>) => Promise<boolean> }) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const counts = Object.fromEntries(TABLE_SIZES.map((s) => [s, Number(values[s] || 0)]).filter(([, n]) => Number(n) > 0)) as Record<string, number>;
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  return createPortal(
+    <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col overflow-y-auto bg-white px-[18px] pt-[calc(var(--tg-safe-top)+24px)] pb-[max(24px,var(--tg-safe-bottom))] text-left dark:bg-[#2C2C2C]">
+      <button type="button" onClick={onClose} aria-label={tr("Orqaga")} className="flex items-center gap-2.5 text-black dark:text-white">
+        <BackIosIcon className="size-7" />
+        <span className="text-[24px] font-bold">{tr("Stollar soni")}</span>
+      </button>
+      <p className="mt-3 max-w-[260px] text-[16px] text-black dark:text-white">{tr("Ma‘lumotlarni to‘g‘ri kiritilishiga e‘tiborli bo‘ling!")}</p>
+      <div className="mt-10 flex flex-col gap-5">
+        {TABLE_SIZES.map((s) => (
+          <label key={s} className="flex flex-col gap-3">
+            <span className="text-[16px] font-semibold text-black dark:text-white">{tr("{0} kishilik stollar soni", s === "10" ? "10+" : s)}</span>
+            <input
+              inputMode="numeric"
+              value={values[s] ?? ""}
+              onChange={(e) => setValues((p) => ({ ...p, [s]: e.target.value.replace(/\D/g, "").slice(0, 3) }))}
+              placeholder="0"
+              className="h-[55px] w-full rounded-lg border border-[#D0D5DD] bg-white px-4 text-[20px] text-black outline-none focus:border-[#E85102] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white dark:placeholder:text-[#8D8D8D]"
+            />
+          </label>
+        ))}
+      </div>
+      <button
+        type="button"
+        disabled={total === 0 || busy}
+        onClick={async () => {
+          setBusy(true);
+          const ok = await onSubmit(counts);
+          setBusy(false);
+          if (ok) onClose();
+        }}
+        className="mt-10 h-14 w-full shrink-0 rounded-[20px] bg-[#E85102] text-[24px] font-semibold text-[#FCFCFD] disabled:bg-[#FADCCC] dark:disabled:bg-[#FF6A00]/40"
+      >
+        {tr("Tasdiqlash")}
+      </button>
+    </div>,
+    document.body
   );
 }
 

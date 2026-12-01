@@ -303,6 +303,22 @@ export const partnerService = {
     });
   },
 
+  /** Taomni tahrirlash: faqat yuborilgan maydonlar o'zgaradi (tarmoqdagi barcha filiallarda) */
+  async updateMenuItem(itemId: number | string, data: { photo_url?: string | null; is_available?: boolean }, venueId?: number | string): Promise<MenuItemRead> {
+    return apiFetch<MenuItemRead>(`/api/v1/venue/menu/items/${itemId}`, {
+      method: "PATCH",
+      params: venueId ? { venue_id: venueId } : undefined,
+      body: JSON.stringify(data),
+    });
+  },
+
+  /** Rasm yuklash: JPG, PNG yoki WEBP, 5 MB gacha. Qaytgan `url` taom yoki muassasa rasmi maydoniga yoziladi */
+  async uploadImage(file: Blob, filename: string): Promise<{ url: string }> {
+    const body = new FormData();
+    body.append("file", file, filename);
+    return apiFetch<{ url: string }>("/api/v1/media/images", { method: "POST", body });
+  },
+
   async getMenuItem(itemId: number | string, venueId?: number | string): Promise<MenuItemRead> {
     return apiFetch<MenuItemRead>(`/api/v1/venue/menu/items/${itemId}`, {
       params: venueId ? { venue_id: venueId } : undefined,
