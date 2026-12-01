@@ -876,7 +876,7 @@ export interface KitchenQueueItem {
 }
 
 // Staff & Roles
-export type StaffRoleScope = "group" | "branch";
+export type StaffRoleScope = "group" | "venue";
 
 export interface StaffRoleRead {
   id: number;

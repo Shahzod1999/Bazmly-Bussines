@@ -53,11 +53,11 @@ export function StaffTab({
   const [rolesError, setRolesError] = useState(false);
 
   useEffect(() => {
-    if (view === "list" || roles) return;
+    if (view === "list" || roles || rolesError) return;
     loadRoles()
       .then((r) => setRoles([...r].filter((x) => x.slug !== "owner").sort((a, b) => a.sort_order - b.sort_order)))
       .catch(() => setRolesError(true));
-  }, [view, roles, loadRoles]);
+  }, [view, roles, rolesError, loadRoles]);
 
   const total = counts?.total ?? staff.length;
   const active = counts?.active ?? staff.filter((s) => s.is_active).length;
@@ -79,7 +79,13 @@ export function StaffTab({
       <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left">
         {formHeader(tr("Xodim qo‘shish"), () => setView("add"))}
         <div className="mt-5 flex flex-col gap-3 px-[18px]">
-          {rolesError && <p className="py-8 text-center text-[14px] text-[#94A3B8]">{tr("Lavozimlarni yuklab bo‘lmadi")}</p>}
+          {rolesError && (
+            <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center text-[14px] text-[#94A3B8]">
+              <p>{tr("Lavozimlarni yuklab bo‘lmadi")}</p>
+              <button type="button" onClick={() => setRolesError(false)} className="text-[16px] font-semibold text-[#FF6A00]">{tr("Qayta urinish")}</button>
+            </div>
+          )}
+          {roles?.length === 0 && <p className="py-8 text-center text-[14px] text-[#94A3B8]">{tr("Serverda lavozimlar kiritilmagan")}</p>}
           {roles?.map((r) => (
             <button
               key={r.id}

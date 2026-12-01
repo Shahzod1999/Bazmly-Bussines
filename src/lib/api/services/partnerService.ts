@@ -17,6 +17,7 @@ import {
   VenueStaffListItem,
   StaffCountsRead,
   StaffRoleRead,
+  StaffRoleScope,
   StaffInvitationCreate,
   StaffInvitationCreated,
   InvitationAccept,
@@ -196,7 +197,7 @@ export const partnerService = {
     });
   },
 
-  async listStaffRoles(scope?: string | null): Promise<StaffRoleRead[]> {
+  async listStaffRoles(scope?: StaffRoleScope | null): Promise<StaffRoleRead[]> {
     return apiFetch<StaffRoleRead[]>("/api/v1/venue/staff/roles", {
       params: scope ? { scope } : undefined,
     });

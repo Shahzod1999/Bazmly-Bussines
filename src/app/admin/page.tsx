@@ -46,7 +46,6 @@ import {
   TableBoardRow,
   VenueZoneRead,
   StaffCountsRead,
-  StaffRoleRead,
   VenueUpdate,
   StaffInvitationCreated,
   getAccessToken,
@@ -688,23 +687,8 @@ export default function AdminPage() {
     );
   };
 
-  // Lavozimlar backenddan; bo'sh/xato bo'lsa — eski panelda ishlatilgan ma'lum id'lar.
-  const loadStaffRoles = useCallback(async (): Promise<StaffRoleRead[]> => {
-    const fallback: StaffRoleRead[] = [
-      { id: 4, slug: "waiter", scope: "branch", name: "Ofitsiant", sort_order: 1 },
-      { id: 3, slug: "manager", scope: "branch", name: "Menejer", sort_order: 2 },
-      { id: 5, slug: "chef", scope: "branch", name: "Bosh oshpaz", sort_order: 3 },
-      { id: 6, slug: "cook", scope: "branch", name: "Oshpaz yordamchisi", sort_order: 4 },
-      { id: 7, slug: "security", scope: "branch", name: "Qo'riqchi", sort_order: 5 },
-      { id: 2, slug: "admin", scope: "branch", name: "Admin", sort_order: 6 },
-    ];
-    try {
-      const roles = await partnerService.listStaffRoles("branch");
-      return roles.length ? roles : fallback;
-    } catch {
-      return fallback;
-    }
-  }, []);
+  // Lavozimlar faqat backenddan: taxminiy id bilan hodimga noto'g'ri lavozim (va ruxsat) berilib qolmasin
+  const loadStaffRoles = useCallback(() => partnerService.listStaffRoles("venue"), []);
 
   const handleToggleStaffActive = async (staffId: number, currentActive: boolean) => {
     if (!activeVenueId) return;
