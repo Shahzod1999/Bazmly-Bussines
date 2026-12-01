@@ -103,6 +103,19 @@ body {
   animation: scaleUp 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
 
+@keyframes splashIn {
+  from { transform: translateY(8px) scale(0.97); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.animate-splash-in {
+  animation: splashIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-splash-in { animation: none; }
+}
+
 @keyframes laser {
   0%, 100% { top: 0%; opacity: 0.3; }
   50% { top: 100%; opacity: 1; }

@@ -2,19 +2,19 @@
 
 import React, { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
-import { authService, type PhoneCheckResult } from "@/lib/api";
+import { authService, isApiError, type PhoneCheckResult } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { CodeStep } from "./code-step";
-import { Field, LinkButton, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, authError, formatPhone, inputCls, toE164 } from "./ui";
+import { Field, LinkButton, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, UserFacingError, authError, inputCls, toE164 } from "./ui";
 
 /*
- * Hamkor kirishi: telefon raqami + parol.
+ * Hamkor kirishi: telefon raqami va uning ostida parol — bitta ekranda.
  * - Parol o'rnatilgan akkaunt: parol bilan kiradi; unutgan bo'lsa Telegram kodi bilan yangi parol o'rnatadi.
  * - Parolsiz akkaunt (masalan, mini ilovada Telegram orqali ochilgan): Telegram kodi bilan kiradi va parol o'rnatadi.
  * - Hodimlar: login va parol (raqamsiz).
  */
 
-type Step = "phone" | "password" | "login_code" | "set_password" | "reset_code" | "reset_password" | "staff";
+type Step = "phone" | "login_code" | "set_password" | "reset_code" | "reset_password" | "staff";
 
 export function PasswordInput({
   value,
@@ -96,7 +96,8 @@ export function PartnerLogin({
     }
   };
 
-  const submitPhone = () =>
+  /** Telefon + parol bitta ekranda. Parolsiz akkaunt (mini ilovada ochilgan) — Telegram kodi va parol o'rnatish */
+  const submitLogin = () =>
     run(async () => {
       const res = await checkPhone(toE164(phone));
       setCheck(res);
@@ -104,14 +105,30 @@ export function PartnerLogin({
         setError("Bu raqam bilan akkaunt yo‘q. Restoran yoki to‘yxona uchun akkaunt oching.");
         return;
       }
-      setPassword("");
-      if (res.password_required) return go("password");
-      if (res.verification_required) return go("login_code");
-      // Parolsiz akkaunt, backend kod talab qilmaydi: raqam bilan kiriladi va parol o'rnatiladi
-      await login({ phone: toE164(phone) });
+      if (res.password_required) {
+        try {
+          await login({ phone: toE164(phone), password });
+        } catch (err) {
+          if (isApiError(err) && (err.status === 400 || err.status === 401)) throw new UserFacingError("Telefon raqami yoki parol noto‘g‘ri");
+          throw err;
+        }
+        onDone();
+        return;
+      }
+      // Akkauntda hali parol yo'q: kiritilgan parol yangi parol sifatida keyingi qadamga o'tadi
       setPassword2("");
+      if (res.verification_required) return go("login_code");
+      await login({ phone: toE164(phone) });
       go("set_password");
-    }, "Raqamni tekshirib bo‘lmadi");
+    }, "Kirib bo‘lmadi");
+
+  const forgotPassword = () => {
+    if (phone.length !== 9) {
+      setError("Avval telefon raqamini kiriting");
+      return;
+    }
+    go("reset_code");
+  };
 
   const newPasswordValid = password.length >= MIN_PASSWORD && password === password2;
   const newPasswordFields = (onEnter: () => void) => (
@@ -127,16 +144,17 @@ export function PartnerLogin({
   );
 
   if (step === "phone") {
+    const valid = phone.length === 9 && password.length > 0;
     return (
       <Screen
         title="Kirish"
-        subtitle="Hamkor akkauntingiz telefon raqamini kiriting"
+        subtitle="Hamkor akkauntingiz telefon raqami va parolini kiriting"
         onBack={onBack}
         error={error}
         footer={
           <>
-            <PrimaryButton onClick={submitPhone} disabled={phone.length !== 9} loading={busy}>
-              Davom etish
+            <PrimaryButton onClick={submitLogin} disabled={!valid} loading={busy}>
+              Kirish
             </PrimaryButton>
             {check && !check.registered && <LinkButton onClick={onSignup}>Akkaunt ochish</LinkButton>}
             <LinkButton onClick={() => go("staff")}>Hodim sifatida kirish</LinkButton>
@@ -146,32 +164,14 @@ export function PartnerLogin({
         <Field label="Telefon raqami">
           <PhoneInput value={phone} onChange={setPhone} autoFocus />
         </Field>
-      </Screen>
-    );
-  }
-
-  if (step === "password") {
-    const submit = () =>
-      run(async () => {
-        await login({ phone: toE164(phone), password });
-        onDone();
-      }, "Parol noto‘g‘ri");
-    return (
-      <Screen
-        title="Parolni kiriting"
-        subtitle={`+998 ${formatPhone(phone)}`}
-        onBack={() => go("phone")}
-        error={error}
-        footer={
-          <>
-            <PrimaryButton onClick={submit} disabled={!password} loading={busy}>
-              Kirish
-            </PrimaryButton>
-            <LinkButton onClick={() => go("reset_code")}>Parolni unutdingizmi?</LinkButton>
-          </>
-        }
-      >
-        <PasswordInput value={password} onChange={setPassword} autoFocus onEnter={() => password && submit()} />
+        <div className="flex flex-col gap-2.5">
+          <Field label="Parol">
+            <PasswordInput value={password} onChange={setPassword} onEnter={() => valid && !busy && submitLogin()} />
+          </Field>
+          <button type="button" onClick={forgotPassword} className="self-end py-1 text-[15px] font-semibold text-[#E85102] cursor-pointer">
+            Parolni unutdingizmi?
+          </button>
+        </div>
       </Screen>
     );
   }
@@ -218,7 +218,7 @@ export function PartnerLogin({
       <CodeStep
         phone={phone}
         purpose="reset_password"
-        onBack={() => go("password")}
+        onBack={() => go("phone")}
         onVerified={(token) => {
           setResetToken(token);
           setPassword("");
@@ -240,7 +240,7 @@ export function PartnerLogin({
       <Screen
         title="Yangi parol"
         subtitle="Parol yangilangach, boshqa qurilmalardagi seanslar yopiladi"
-        onBack={() => go("password")}
+        onBack={() => go("phone")}
         error={error}
         footer={
           <PrimaryButton onClick={submit} disabled={!newPasswordValid} loading={busy}>

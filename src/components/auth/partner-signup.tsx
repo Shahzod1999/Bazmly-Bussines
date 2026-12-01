@@ -1,20 +1,24 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Check, LocateFixed, Loader2 } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { CalendarDays, Check, ImagePlus, Loader2, MapPinned, Plus, Rows2, Store, Users, X } from "lucide-react";
 import { authService, geoService, getAccessToken, hallService, isApiError, partnerService, type DistrictRead, type RegionRead, type VenueCreate } from "@/lib/api";
 import { getTelegramUser } from "@/lib/telegram";
 import { useAuth } from "@/contexts/AuthContext";
 import { publishVenue } from "@/lib/publish-venue";
+import { shrink } from "@/lib/image";
 import { CodeStep } from "./code-step";
+import { ChoiceChip, Dropdown, NumberField, RowButton, WEEKDAYS, daysLabel } from "./signup-ui";
 import { PasswordInput } from "./partner-login";
-import { Field, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, UserFacingError, authError, formatPhone, inputCls, timeInputCls, toE164, twoCols } from "./ui";
+import { Field, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, UserFacingError, authError, formatPhone, inputCls, timeInputCls, toE164 } from "./ui";
 
 /*
- * Hamkor akkaunti va birinchi muassasa (restoran yoki to'yxona).
- *  1) Muassasa: nomi, manzili, joylashuvi
- *  2) Turiga xos: restoran — o'rindiqlar soni; to'yxona — kichik va katta zal sig'imi
- *     (zallar /venue/hall/settings ga yoziladi; filialning capacity_min/max — shu sig'imlar). Ikkalasida ish vaqti
+ * Hamkor akkaunti va birinchi muassasa (restoran yoki to'yxona). Figma oqimi:
+ *  1) "Restoraningizni kiriting": nomi, faoliyat turi (Restoran / To'yxona), manzil (alohida "Manzil" ekrani)
+ *  2) "Vaqt & Zal sozlamalari": joylar (to'yxona — kichik va katta zal, /venue/hall/settings ga yoziladi,
+ *     filialning capacity_min/max — shu sig'imlar; restoran — o'rindiqlar), ish vaqti, ish kunlari,
+ *     minimal oldindan band qilish vaqti
+ *  2b) "Media va vizual": logo va rasmlar (muassasa yaratilgach yuklanadi; o'tkazib yuborsa ham bo'ladi)
  *  3) Egasi: telefon raqami va parol (akkaunt bo'lmasa). Ism so'ralmaydi: backend register'da ism va
  *     familiya majburiy — Telegram profilidagi ism, bo'lmasa (yoki familiya bo'lmasa) muassasa nomi yuboriladi
  *  4) Raqam ro'yxatda bo'lsa — shu parol bilan kirish; bo'lmasa — akkaunt ochiladi.
@@ -26,20 +30,45 @@ import { Field, MIN_PASSWORD, PhoneInput, PrimaryButton, Screen, UserFacingError
 
 export type VenueKind = "restoran" | "toyxona";
 
-type Step = "venue" | "details" | "owner" | "code" | "password" | "submit";
+type Step = "venue" | "address" | "details" | "capacity" | "hours" | "days" | "media" | "owner" | "code" | "password" | "submit";
 
-const KIND_TEXT: Record<VenueKind, { title: string; name: string; namePh: string }> = {
-  restoran: { title: "Restoraningizni kiriting", name: "Restoran nomi", namePh: "Masalan, Rayhon" },
-  toyxona: { title: "To‘yxonangizni kiriting", name: "To‘yxona nomi", namePh: "Masalan, Navro‘z to‘yxonasi" },
+const KIND_TEXT: Record<VenueKind, { title: string; label: string; photos: string; advance: { value: number; label: string }[] }> = {
+  restoran: {
+    title: "Restoraningizni kiriting",
+    label: "Restoran",
+    photos: "Restoran rasmlari",
+    advance: [
+      { value: 0, label: "Shu kun" },
+      { value: 1, label: "1 kun" },
+      { value: 2, label: "2 kun" },
+    ],
+  },
+  toyxona: {
+    title: "To‘yxonangizni kiriting",
+    label: "To‘yxona",
+    photos: "To‘yxona rasmlari",
+    advance: [
+      { value: 1, label: "1 kun" },
+      { value: 2, label: "2 kun" },
+      { value: 3, label: "3 kun" },
+    ],
+  },
 };
+
+const MAX_PHOTOS = 10;
+const SUBTITLE = "Ma’lumotlarni to‘g‘ri kiritilishiga e’tiborli bo‘ling!";
+
+type LocalImage = { file: File; preview: string };
 
 const positiveInt = (v: string) => {
   const n = Number(v);
   return Number.isInteger(n) && n > 0 ? n : null;
 };
 
-export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBack: () => void; onDone: () => void }) {
+export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: VenueKind; onBack: () => void; onDone: () => void }) {
   const { user, refreshUser } = useAuth();
+  /** Faoliyat turi birinchi ekranda almashtiriladi */
+  const [kind, setKind] = useState<VenueKind>(initialKind);
   const text = KIND_TEXT[kind];
   const [step, setStep] = useState<Step>("venue");
   const [error, setError] = useState<string | null>(null);
@@ -62,8 +91,26 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
   const [bigHall, setBigHall] = useState("");
   /** Yaratilgan filial — qayta urinishda ikkinchi filial ochilmaydi */
   const [createdVenueId, setCreatedVenueId] = useState<number | null>(null);
-  const [opens, setOpens] = useState(kind === "toyxona" ? "10:00" : "09:00");
-  const [closes, setCloses] = useState("23:00");
+  const [createdGroupId, setCreatedGroupId] = useState<number | null>(null);
+  /** Ish vaqti: "Vaqt sozlamalari" da tasdiqlangach to'ladi */
+  const [opens, setOpens] = useState("");
+  const [closes, setCloses] = useState("");
+  const [hoursDraft, setHoursDraft] = useState({ opens: "10:00", closes: "23:00" });
+  /** Ish kunlari: 0 = Dushanba … 6 = Yakshanba */
+  const [days, setDays] = useState<number[]>([]);
+  const [daysDraft, setDaysDraft] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
+  const [minAdvance, setMinAdvance] = useState<number>(initialKind === "toyxona" ? 3 : 0);
+  /** Zal / o'rindiq qiymatlari alohida ekranda tahrirlanadi, "Keyingisi" bosilganda saqlanadi */
+  const [capDraft, setCapDraft] = useState({ seats: "", small: "", big: "" });
+
+  // 2b) Media
+  const [logo, setLogo] = useState<LocalImage | null>(null);
+  const [photos, setPhotos] = useState<LocalImage[]>([]);
+  const [mediaDone, setMediaDone] = useState(false);
+  /** Muassasa yaratildi, lekin rasmlar yuklanmadi — foydalanuvchiga aytiladi */
+  const [mediaWarning, setMediaWarning] = useState<string | null>(null);
+  const logoInput = useRef<HTMLInputElement>(null);
+  const photosInput = useRef<HTMLInputElement>(null);
 
   // 3–4) Egasi va akkaunt (ism-familiya — Telegram profilidan)
   const [tgUser] = useState(() => getTelegramUser());
@@ -146,6 +193,7 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
         latitude: lat,
         longitude: lng,
         phone: venuePhone,
+        min_advance_booking_days: minAdvance,
         ...(kind === "restoran"
           ? { total_seats: positiveInt(seats) }
           : { capacity_min: capacities.length > 1 ? Math.min(...capacities) : null, capacity_max: Math.max(...capacities) }),
@@ -153,11 +201,13 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
       try {
         const res = await partnerService.createGroupWithBranch({ group: { name: name.trim(), primary_venue_type: kind }, branch });
         venueId = res.branches[0].id;
+        setCreatedGroupId(res.group.id);
       } catch (err) {
         if (isApiError(err) && err.status === 409) {
           // Bir egaga bitta tarmoq: mavjud tarmoqqa yangi filial sifatida
           const group = await partnerService.getMyGroup();
           venueId = (await partnerService.createVenue(branch, group.id)).id;
+          setCreatedGroupId(group.id);
         } else {
           throw err;
         }
@@ -165,7 +215,11 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
       setCreatedVenueId(venueId);
     }
     await partnerService.updateWorkingHours(venueId, {
-      days: Array.from({ length: 7 }, (_, weekday) => ({ weekday, opens_at: `${opens}:00`, closes_at: `${closes}:00`, is_closed: false })),
+      days: Array.from({ length: 7 }, (_, weekday) =>
+        days.includes(weekday)
+          ? { weekday, opens_at: `${opens}:00`, closes_at: `${closes}:00`, is_closed: false }
+          : { weekday, opens_at: null, closes_at: null, is_closed: true },
+      ),
     });
     if (kind === "toyxona") {
       // Zallar: qolgan sozlamalar (seanslar, narxlar) backend standartidan o'zgarmaydi
@@ -175,6 +229,33 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
     // Yangi muassasa backend'da `draft` — mijozlar katalogida ko'rinmaydi. Nashr qilinmasa ham akkaunt va
     // muassasa tayyor: panel ochilganda qayta uriniladi va o'tmasa, sababi ko'rsatiladi.
     await publishVenue(venueId).catch(() => undefined);
+    return venueId;
+  };
+
+  /** Logo va rasmlarni yuklash (muassasa yaratilgach). Xato muassasani to'xtatmaydi — ogohlantirish qaytadi */
+  const uploadMedia = async (venueId: number): Promise<string | null> => {
+    if (mediaDone || (!logo && photos.length === 0)) return null;
+    let failed = 0;
+    const groupId = createdGroupId ?? (await partnerService.getMyGroup().then((g) => g.id).catch(() => null));
+    if (logo) {
+      try {
+        if (groupId === null) throw new Error("Tarmoq topilmadi");
+        const { blob, name: fileName } = await shrink(logo.file, 600);
+        await partnerService.uploadGroupLogo(groupId, blob, fileName);
+      } catch {
+        failed++;
+      }
+    }
+    for (const [i, p] of photos.entries()) {
+      try {
+        const { blob, name: fileName } = await shrink(p.file);
+        await partnerService.uploadVenuePhoto(venueId, blob, fileName, i === 0);
+      } catch {
+        failed++;
+      }
+    }
+    setMediaDone(true);
+    return failed > 0 ? `${failed} ta rasm yuklanmadi. Ularni keyin panelda qo‘shishingiz mumkin.` : null;
   };
 
   /**
@@ -205,8 +286,14 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
       return;
     }
     try {
-      await createVenue();
+      const venueId = await createVenue();
+      const warning = await uploadMedia(venueId);
       await refreshUser();
+      if (warning) {
+        setMediaWarning(warning);
+        setStep("submit");
+        return;
+      }
       onDone();
     } catch (err) {
       setError(authError(err, `${kind === "toyxona" ? "To‘yxona" : "Restoran"}ni yaratib bo‘lmadi`));
@@ -216,126 +303,453 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
     }
   };
 
-  // ---------- 1) Muassasa ----------
+  const region = regions.find((r) => r.id === regionId) ?? null;
+  const addressDone = Boolean(districtId && street.trim() && house.trim());
+  const addressLabel = addressDone
+    ? [region?.name, district?.name, `${street.trim()} ${house.trim()}`].filter(Boolean).join(", ")
+    : null;
+
+  // ---------- 1) Muassasa: nomi, faoliyat turi, manzil ----------
   if (step === "venue") {
-    const valid = name.trim() && districtId && street.trim() && house.trim();
+    const valid = name.trim() && addressDone;
     return (
       <Screen
         title={text.title}
-        subtitle="Ma’lumotlarni to‘g‘ri kiritilishiga e’tiborli bo‘ling!"
+        subtitle={SUBTITLE}
         onBack={onBack}
         error={error}
         footer={
           <PrimaryButton onClick={() => go("details")} disabled={!valid}>
-            Keyingisi
+            Tasdiqlash
           </PrimaryButton>
         }
       >
-        <Field label={text.name}>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={text.namePh} maxLength={255} className={inputCls} />
+        <Field label="Joyingiz nomini kiriting">
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Yozish" maxLength={255} className={inputCls} />
         </Field>
-        <Field label="Viloyat">
-          <select
-            value={regionId ?? ""}
-            onChange={(e) => {
-              setRegionId(Number(e.target.value) || null);
-              setDistrictId(null);
-              setDistricts([]);
-            }}
-            className={inputCls}
-          >
-            <option value="">Tanlang</option>
-            {regions.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
+        <div className="flex flex-col gap-2.5">
+          <span className="text-base font-semibold text-black dark:text-white">Faoliyat turini tanlang</span>
+          <div role="radiogroup" aria-label="Faoliyat turi" className="flex flex-wrap gap-3">
+            {(["restoran", "toyxona"] as const).map((k) => (
+              <ChoiceChip
+                key={k}
+                label={KIND_TEXT[k].label}
+                selected={kind === k}
+                onClick={() => {
+                  setKind(k);
+                  setMinAdvance(KIND_TEXT[k].advance.some((a) => a.value === minAdvance) ? minAdvance : KIND_TEXT[k].advance[0].value);
+                }}
+              />
             ))}
-          </select>
-        </Field>
-        <Field label="Tuman">
-          <select value={districtId ?? ""} onChange={(e) => setDistrictId(Number(e.target.value) || null)} disabled={!regionId} className={`${inputCls} disabled:opacity-50`}>
-            <option value="">Tanlang</option>
-            {districts.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-3">
-          <Field label="Ko‘cha">
-            <input value={street} onChange={(e) => setStreet(e.target.value)} placeholder="Amir Temur ko‘chasi" className={inputCls} />
-          </Field>
-          <Field label="Uy">
-            <input value={house} onChange={(e) => setHouse(e.target.value)} placeholder="12A" className={inputCls} />
-          </Field>
+          </div>
         </div>
-        <Field
-          label="Joylashuv"
-          hint={coords ? undefined : "Muassasada turib aniqlang, shunda mijozlar xaritada aniq joyni ko‘radi. Aniqlanmasa, tuman markazi belgilanadi"}
-        >
-          <button
-            type="button"
-            onClick={detectLocation}
-            className={`${inputCls} flex items-center justify-between cursor-pointer text-left`}
-          >
-            <span className={coords ? "" : "text-[#98A2B3]"}>{coords ? `${coords.lat}, ${coords.lng}` : "Joriy joylashuvni aniqlash"}</span>
-            {locating ? <Loader2 className="h-5 w-5 animate-spin" /> : coords ? <Check className="h-5 w-5 text-[#E85102]" /> : <LocateFixed className="h-5 w-5" />}
-          </button>
-        </Field>
+        <div className="flex flex-col gap-2.5">
+          <span className="text-base font-semibold text-black dark:text-white">Manzilni kiritish</span>
+          <RowButton value={addressLabel} placeholder="Manzilni kiriting" onClick={() => go("address")} />
+        </div>
       </Screen>
     );
   }
 
-  // ---------- 2) Turiga xos ma'lumot ----------
+  // ---------- 1b) Manzil: viloyat, tuman (shahar), ko'cha, uy, xaritada joy ----------
+  if (step === "address") {
+    const picked = Boolean(regionId && districtId);
+    const valid = picked && street.trim() && house.trim();
+    return (
+      <Screen
+        title="Manzil"
+        onBack={() => go("venue")}
+        error={error}
+        footer={
+          picked ? (
+            <PrimaryButton onClick={() => go("venue")} disabled={!valid}>
+              Tasdiqlash
+            </PrimaryButton>
+          ) : (
+            <PrimaryButton onClick={() => go("venue")}>Ortga</PrimaryButton>
+          )
+        }
+      >
+        <Dropdown
+          label={picked ? "Viloyat" : "Qaysi viloyat"}
+          value={regionId}
+          options={regions.map((r) => ({ value: r.id, label: r.name }))}
+          onChange={(id) => {
+            if (id === regionId) return;
+            setRegionId(id);
+            setDistrictId(null);
+            setDistricts([]);
+          }}
+        />
+        <Dropdown
+          label={picked ? "Shahar" : "Tumanni kiriting"}
+          value={districtId}
+          options={districts.map((d) => ({ value: d.id, label: d.name }))}
+          onChange={setDistrictId}
+          disabled={!regionId}
+        />
+        {picked && (
+          <>
+            <Field label="Ko‘cha">
+              <input value={street} onChange={(e) => setStreet(e.target.value)} placeholder="Ko‘cha nomini yozing" className={inputCls} />
+            </Field>
+            <Field label="Uy">
+              <input value={house} onChange={(e) => setHouse(e.target.value)} placeholder="Uy raqamini yozing" className={inputCls} />
+            </Field>
+          </>
+        )}
+        <div className="flex flex-col items-center gap-1.5 pt-2">
+          <button
+            type="button"
+            onClick={detectLocation}
+            className="flex min-h-11 items-center gap-4 px-2 text-[20px] font-semibold tracking-[-0.01em] text-black cursor-pointer dark:text-white"
+          >
+            {coords ? "Joylashuv belgilandi" : "Xarita orqali belgilash"}
+            {locating ? (
+              <Loader2 className="size-7 animate-spin" />
+            ) : coords ? (
+              <Check className="size-7 text-[#E85102]" />
+            ) : (
+              <MapPinned className="size-7 stroke-[1.5]" />
+            )}
+          </button>
+          <span className="text-center text-[13px] text-[#667085] dark:text-white/55">
+            {coords
+              ? `${coords.lat}, ${coords.lng}`
+              : "Muassasada turib bosing — joriy joylashuv belgilanadi. Belgilanmasa, tuman markazi olinadi"}
+          </span>
+        </div>
+      </Screen>
+    );
+  }
+
+  const small = positiveInt(smallHall);
+  const big = positiveInt(bigHall);
+  const capacityLabel =
+    kind === "toyxona"
+      ? [small && `Kichik zal ${small}`, big && `Katta zal ${big}`].filter(Boolean).join(" · ") || null
+      : positiveInt(seats)
+        ? `${positiveInt(seats)} o‘rindiq`
+        : null;
+
+  // ---------- 2) Vaqt & Zal sozlamalari ----------
   if (step === "details") {
-    const hoursValid = /^\d{2}:\d{2}$/.test(opens) && /^\d{2}:\d{2}$/.test(closes) && opens !== closes;
-    const small = positiveInt(smallHall);
-    const big = positiveInt(bigHall);
-    const capError = kind === "toyxona" && small && big && small > big ? "Kichik zal sig‘imi kattasidan oshmasin" : null;
-    const valid = hoursValid && (kind === "restoran" ? positiveInt(seats) !== null : (small !== null || big !== null) && !capError);
+    const valid = capacityLabel !== null && Boolean(opens && closes) && days.length > 0;
+    return (
+      <Screen
+        title={kind === "toyxona" ? "Vaqt & Zal sozlamalari" : "Vaqt & Stol sozlamalari"}
+        subtitle={SUBTITLE}
+        onBack={() => go("venue")}
+        error={error}
+        footer={
+          <PrimaryButton onClick={() => go("media")} disabled={!valid}>
+            Keyingisi
+          </PrimaryButton>
+        }
+      >
+        <div className="flex flex-col gap-2.5">
+          <span className="text-base font-semibold text-black dark:text-white">
+            {kind === "toyxona" ? "To‘yxonadagi zallar sig‘imini belgilang" : "Restorandagi o‘rindiqlar sonini belgilang"}
+          </span>
+          <RowButton
+            value={capacityLabel}
+            placeholder="00"
+            onClick={() => {
+              setCapDraft({ seats, small: smallHall, big: bigHall });
+              go("capacity");
+            }}
+          />
+        </div>
+        <div className="flex flex-col gap-2.5">
+          <span className="text-base font-semibold text-black dark:text-white">Ish vaqtini belgilang</span>
+          <RowButton
+            value={opens && closes ? `${opens} – ${closes}` : null}
+            placeholder="00 : 00"
+            onClick={() => {
+              if (opens && closes) setHoursDraft({ opens, closes });
+              go("hours");
+            }}
+          />
+        </div>
+        <div className="flex flex-col gap-2.5">
+          <span className="text-base font-semibold text-black dark:text-white">Ish kunlarini belgilang</span>
+          <RowButton
+            value={daysLabel(days) || null}
+            placeholder="Dush / Yak"
+            onClick={() => {
+              if (days.length) setDaysDraft(days);
+              go("days");
+            }}
+          />
+        </div>
+        <div className="flex flex-col gap-2.5">
+          <span className="text-base font-semibold text-black dark:text-white">Minimal oldindan band qilish vaqti</span>
+          <div role="radiogroup" aria-label="Minimal oldindan band qilish vaqti" className="flex gap-2.5">
+            {text.advance.map((a) => (
+              <ChoiceChip key={a.value} size="sm" label={a.label} selected={minAdvance === a.value} onClick={() => setMinAdvance(a.value)} />
+            ))}
+          </div>
+        </div>
+      </Screen>
+    );
+  }
+
+  // ---------- 2a) Joylar: to'yxona — kichik va katta zal; restoran — o'rindiqlar ----------
+  if (step === "capacity") {
+    const dSmall = positiveInt(capDraft.small);
+    const dBig = positiveInt(capDraft.big);
+    const capError = kind === "toyxona" && dSmall && dBig && dSmall > dBig ? "Kichik zal sig‘imi kattasidan oshmasin" : null;
+    const valid = kind === "restoran" ? positiveInt(capDraft.seats) !== null : (dSmall !== null || dBig !== null) && !capError;
+    const save = () => {
+      setSeats(capDraft.seats);
+      setSmallHall(capDraft.small);
+      setBigHall(capDraft.big);
+      go("details");
+    };
+    return (
+      <Screen
+        title={kind === "toyxona" ? "Zallar" : "Stollar"}
+        subtitle={SUBTITLE}
+        onBack={() => go("details")}
+        error={error || capError}
+        footer={
+          <PrimaryButton onClick={save} disabled={!valid}>
+            Keyingisi
+          </PrimaryButton>
+        }
+      >
+        {kind === "toyxona" ? (
+          <>
+            <NumberField
+              label="Kichik zal"
+              value={capDraft.small}
+              onChange={(v) => setCapDraft({ ...capDraft, small: v })}
+              icon={<Rows2 className="size-6" />}
+              hint="Necha kishi sig‘adi. Kichik zal bo‘lmasa — bo‘sh qoldiring"
+              autoFocus
+            />
+            <NumberField
+              label="Katta zal"
+              value={capDraft.big}
+              onChange={(v) => setCapDraft({ ...capDraft, big: v })}
+              icon={<Users className="size-6" />}
+              hint="Necha kishi sig‘adi. Narxlar va dasturxon paketlari keyin panelda kiritiladi"
+            />
+          </>
+        ) : (
+          <NumberField
+            label="O‘rindiqlar soni"
+            value={capDraft.seats}
+            onChange={(v) => setCapDraft({ ...capDraft, seats: v })}
+            icon={<Users className="size-6" />}
+            hint="Stollar va menyu keyin hamkor panelida qo‘shiladi"
+            autoFocus
+          />
+        )}
+      </Screen>
+    );
+  }
+
+  // ---------- 2b) Vaqt sozlamalari: ish boshlash va tugash vaqti ----------
+  if (step === "hours") {
+    const valid = /^\d{2}:\d{2}$/.test(hoursDraft.opens) && /^\d{2}:\d{2}$/.test(hoursDraft.closes) && hoursDraft.opens !== hoursDraft.closes;
+    return (
+      <Screen
+        title="Vaqt sozlamalari"
+        subtitle={SUBTITLE}
+        onBack={() => go("details")}
+        error={error}
+        footer={
+          <PrimaryButton
+            onClick={() => {
+              setOpens(hoursDraft.opens);
+              setCloses(hoursDraft.closes);
+              go("details");
+            }}
+            disabled={!valid}
+          >
+            Tasdiqlash
+          </PrimaryButton>
+        }
+      >
+        {(
+          [
+            ["opens", "Ish boshlash vaqti"],
+            ["closes", "Ish tugash vaqti"],
+          ] as const
+        ).map(([key, label]) => (
+          <Field key={key} label={label}>
+            <input type="time" value={hoursDraft[key]} onChange={(e) => setHoursDraft({ ...hoursDraft, [key]: e.target.value })} className={timeInputCls} />
+          </Field>
+        ))}
+        {hoursDraft.closes && hoursDraft.closes < hoursDraft.opens && (
+          <p className="text-[13px] text-[#667085] dark:text-white/55">Yopilish vaqti ertasi kunga o‘tadi (tungi ish vaqti).</p>
+        )}
+      </Screen>
+    );
+  }
+
+  // ---------- 2c) Ish kunlari ----------
+  if (step === "days") {
+    const toggle = (d: number) => setDaysDraft((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d].sort((a, b) => a - b)));
+    const confirm = () => {
+      setDays(daysDraft);
+      go("details");
+    };
+    return (
+      <Screen
+        title="Vaqt sozlamalari"
+        subtitle={SUBTITLE}
+        onBack={() => go("details")}
+        error={error}
+        footer={
+          <PrimaryButton onClick={confirm} disabled={daysDraft.length === 0}>
+            Tasdiqlash
+          </PrimaryButton>
+        }
+      >
+        <div className="flex flex-col gap-2.5">
+          <span className="text-base font-semibold text-black dark:text-white">Hafta davomidagi ish kunlarini kiriting</span>
+          <div className="flex h-[55px] items-center justify-between rounded-[20px] border-2 border-[#E85102] bg-white px-4 text-lg font-medium text-black dark:bg-white/5 dark:text-white">
+            <span className={daysDraft.length ? "" : "text-[#98A2B3]"}>{daysLabel(daysDraft) || "Kunlarni tanlang"}</span>
+            <CalendarDays className="size-6 stroke-[1.5]" aria-hidden="true" />
+          </div>
+          <div className="flex flex-col gap-3 rounded-[16px] border border-[#D0D5DD] p-3 dark:border-white/10">
+            <div role="group" aria-label="Ish kunlari" className="grid grid-cols-5 gap-2.5">
+              {WEEKDAYS.map((label, d) => {
+                const on = daysDraft.includes(d);
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggle(d)}
+                    className={`h-11 rounded-[10px] border text-[15px] font-semibold transition-colors cursor-pointer ${
+                      on
+                        ? "border-[#E85102] bg-[#E85102] text-white"
+                        : "border-black/70 bg-white text-black dark:border-white/40 dark:bg-transparent dark:text-white"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex gap-2 text-[13px] font-semibold">
+              <button type="button" onClick={() => setDaysDraft([0, 1, 2, 3, 4, 5, 6])} className="h-9 rounded-full px-3 text-[#E85102] cursor-pointer">
+                Har kuni
+              </button>
+              <button type="button" onClick={() => setDaysDraft([0, 1, 2, 3, 4])} className="h-9 rounded-full px-3 text-[#E85102] cursor-pointer">
+                Dush–Jum
+              </button>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={confirm}
+            disabled={daysDraft.length === 0}
+            className="self-end h-11 rounded-[14px] bg-[#E85102] px-4 text-[16px] font-semibold text-white cursor-pointer disabled:opacity-40"
+          >
+            Belgilash
+          </button>
+        </div>
+      </Screen>
+    );
+  }
+
+  // ---------- 2d) Media va vizual: logo va rasmlar (ixtiyoriy) ----------
+  if (step === "media") {
+    const pickLogo = (file?: File) => {
+      if (!file || !file.type.startsWith("image/")) return;
+      if (logo) URL.revokeObjectURL(logo.preview);
+      setLogo({ file, preview: URL.createObjectURL(file) });
+    };
+    const addPhotos = (list: FileList | null) => {
+      const files = Array.from(list ?? []).filter((f) => f.type.startsWith("image/"));
+      setPhotos((prev) => [...prev, ...files.slice(0, MAX_PHOTOS - prev.length).map((file) => ({ file, preview: URL.createObjectURL(file) }))]);
+    };
+    const removePhoto = (i: number) =>
+      setPhotos((prev) => {
+        URL.revokeObjectURL(prev[i].preview);
+        return prev.filter((_, k) => k !== i);
+      });
     const next = () => {
       if (accountReady) go(user && hasPassword === false ? "password" : "submit");
       else go("owner");
     };
     return (
       <Screen
-        title={kind === "toyxona" ? "Zal sig‘imi va ish vaqti" : "O‘rindiqlar va ish vaqti"}
-        subtitle={
-          kind === "toyxona"
-            ? "Har bir zalga necha kishi sig‘ishini kiriting. Bitta zal bo‘lsa — faqat bittasini. Narxlar va dasturxon paketlari keyin panelda kiritiladi."
-            : "Stollar va menyu keyin hamkor panelida qo‘shiladi."
-        }
-        onBack={() => go("venue")}
-        error={error || capError}
+        title="Media va vizual"
+        onBack={() => go("details")}
+        error={error}
         footer={
-          <PrimaryButton onClick={next} disabled={!valid}>
-            Keyingisi
-          </PrimaryButton>
+          <PrimaryButton onClick={next}>{logo || photos.length ? "Keyingisi" : "O‘tkazib yuborish"}</PrimaryButton>
         }
       >
-        {kind === "restoran" ? (
-          <Field label="O‘rindiqlar soni">
-            <input inputMode="numeric" value={seats} onChange={(e) => setSeats(e.target.value.replace(/\D/g, ""))} placeholder="Masalan, 80" className={inputCls} />
-          </Field>
-        ) : (
-          <div className={twoCols}>
-            <Field label="Kichik zal sig‘imi">
-              <input inputMode="numeric" value={smallHall} onChange={(e) => setSmallHall(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="150" aria-label="Kichik zal sig‘imi, kishi" className={inputCls} />
-            </Field>
-            <Field label="Katta zal sig‘imi">
-              <input inputMode="numeric" value={bigHall} onChange={(e) => setBigHall(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="500" aria-label="Katta zal sig‘imi, kishi" className={inputCls} />
-            </Field>
+        <div className="flex items-center gap-5">
+          <button
+            type="button"
+            onClick={() => logoInput.current?.click()}
+            aria-label="Logo tanlash"
+            className="grid size-[116px] shrink-0 place-items-center overflow-hidden rounded-full border-2 border-[#D0D5DD] bg-white text-[#98A2B3] cursor-pointer dark:border-white/15 dark:bg-white/5"
+          >
+            {logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={logo.preview} alt="" className="size-full object-cover" />
+            ) : (
+              <Store className="size-8 stroke-[1.5]" />
+            )}
+          </button>
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-[20px] font-semibold text-black dark:text-white">Logo</span>
+            <span className="text-[13px] leading-[18px] text-[#667085] dark:text-white/60">Tavsiya: 500×500px. Xaritada va profil rasmida ko‘rinadi.</span>
+            <button type="button" onClick={() => logoInput.current?.click()} className="self-start py-1 text-[15px] font-semibold text-[#E85102] cursor-pointer">
+              {logo ? "Boshqa fayl tanlash" : "Fayl tanlash"}
+            </button>
           </div>
-        )}
-        <div className={twoCols}>
-          <Field label="Ochiladi">
-            <input type="time" value={opens} onChange={(e) => setOpens(e.target.value)} className={timeInputCls} />
-          </Field>
-          <Field label="Yopiladi">
-            <input type="time" value={closes} onChange={(e) => setCloses(e.target.value)} className={timeInputCls} />
-          </Field>
         </div>
+
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[18px] font-semibold text-black dark:text-white">{text.photos}</span>
+            <span className="rounded-md bg-[#F2F4F7] px-2 py-0.5 text-[13px] font-medium text-[#475467] dark:bg-white/10 dark:text-white/70">
+              {photos.length}/{MAX_PHOTOS}
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2.5">
+            {photos.length < MAX_PHOTOS && (
+              <button
+                type="button"
+                onClick={() => photosInput.current?.click()}
+                className="flex aspect-square flex-col items-center justify-center gap-1 rounded-[12px] border-2 border-[#D0D5DD] bg-white text-[13px] font-medium text-[#475467] cursor-pointer active:scale-[0.98] dark:border-white/15 dark:bg-white/5 dark:text-white/70"
+              >
+                {photos.length ? <ImagePlus className="size-6 stroke-[1.5]" /> : <Plus className="size-6 stroke-[1.5]" />}
+                Qo‘shish
+              </button>
+            )}
+            {photos.map((p, i) => (
+              <div key={p.preview} className="relative aspect-square overflow-hidden rounded-[12px] bg-[#F2F4F7] dark:bg-white/5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.preview} alt={`${i + 1}-rasm`} className="size-full object-cover" />
+                {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-md bg-[#E85102] px-1.5 py-0.5 text-[10px] font-semibold text-white">Muqova</span>}
+                <button
+                  type="button"
+                  onClick={() => removePhoto(i)}
+                  aria-label={`${i + 1}-rasmni olib tashlash`}
+                  className="absolute right-0.5 top-0.5 grid size-9 place-items-center text-white cursor-pointer"
+                >
+                  <span className="grid size-6 place-items-center rounded-full bg-black/55">
+                    <X className="size-3.5" />
+                  </span>
+                </button>
+              </div>
+            ))}
+          </div>
+          <span className="text-[13px] text-[#667085] dark:text-white/55">Birinchi rasm — muqova. Rasmlarni keyin panelda ham qo‘shish mumkin.</span>
+        </div>
+
+        <input ref={logoInput} type="file" accept="image/*" hidden onChange={(e) => (pickLogo(e.target.files?.[0]), (e.target.value = ""))} />
+        <input ref={photosInput} type="file" accept="image/*" multiple hidden onChange={(e) => (addPhotos(e.target.files), (e.target.value = ""))} />
       </Screen>
     );
   }
@@ -402,7 +816,7 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
       <Screen
         title="Muassasa egasi"
         subtitle="Hamkor paneliga shu telefon raqami va parol bilan kirasiz"
-        onBack={() => go("details")}
+        onBack={() => go("media")}
         error={error}
         footer={
           <PrimaryButton onClick={submit} disabled={!valid} loading={busy}>
@@ -440,7 +854,7 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
       <Screen
         title="Parol o‘rnating"
         subtitle="Hamkor paneliga telefon raqami va shu parol bilan kirasiz"
-        onBack={() => go("details")}
+        onBack={() => go("media")}
         error={error}
         footer={
           <PrimaryButton onClick={submit} disabled={!valid} loading={busy}>
@@ -459,12 +873,27 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
     );
   }
 
+  // ---------- 5a) Yaratildi, lekin ba'zi rasmlar yuklanmadi ----------
+  if (mediaWarning) {
+    return (
+      <Screen
+        title={kind === "toyxona" ? "To‘yxona yaratildi" : "Restoran yaratildi"}
+        subtitle={name.trim()}
+        footer={<PrimaryButton onClick={onDone}>Panelga o‘tish</PrimaryButton>}
+      >
+        <p role="status" className="rounded-2xl border border-[#E85102]/25 bg-[#FFF5EF] p-3 text-[15px] font-medium text-[#B03D00] dark:bg-[#E85102]/10 dark:text-[#FF8A4C]">
+          {mediaWarning}
+        </p>
+      </Screen>
+    );
+  }
+
   // ---------- 5) Yaratish (kirgan akkaunt yoki xatodan keyin qayta urinish) ----------
   return (
     <Screen
       title={kind === "toyxona" ? "To‘yxonani yaratish" : "Restoranni yaratish"}
       subtitle={`${name.trim()} · ${[street.trim(), house.trim()].filter(Boolean).join(", ")}`}
-      onBack={() => go("details")}
+      onBack={() => go("media")}
       error={error}
       footer={
         <PrimaryButton onClick={() => finish()} loading={busy}>
