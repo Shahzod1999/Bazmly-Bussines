@@ -2,16 +2,15 @@
 
 // "Dasturxon tuzash" → Dasturxon rasmlari. Mijoz ilovasida paket kartasi karuselida va galereyada ko'rinadi.
 // Rasm tanlanganda brauzerning o'zida kichraytiriladi (eng uzun tomoni 1600px, WebP/JPEG), keyin
-// POST /api/v1/venue/hall/catering/photos ga yuklanadi; qaytgan URL paketning `photos` maydoniga yoziladi
+// POST /api/v1/media/images ga yuklanadi (taom rasmlari bilan bir xil); qaytgan URL paketning `photos` maydoniga yoziladi
 // va "Saqlash" bosilganda sozlamalar bilan birga saqlanadi.
 import { tr } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, Star, X } from "lucide-react";
-import { CATERING_LIMITS, hallService, isApiError, type CateringPhoto } from "@/lib/api";
+import { CATERING_LIMITS, isApiError, partnerService, type CateringPhoto } from "@/lib/api";
 import { shrink } from "@/lib/image";
 
 function uploadError(e: unknown): string {
-  if (isApiError(e) && (e.status === 404 || e.status === 405)) return tr("Rasm yuklash serverda hali yoqilmagan. Backend jamoasiga xabar bering.");
   if (isApiError(e) && e.status === 413) return tr("Rasm juda katta. Kichikroq rasm tanlang.");
   return (e as Error)?.message || tr("Rasmni yuklab bo‘lmadi");
 }
@@ -19,7 +18,6 @@ function uploadError(e: unknown): string {
 type Pending = { id: number; preview: string };
 
 interface CateringPhotosProps {
-  venueId: number;
   photos: CateringPhoto[];
   /** Funksional yangilash: yuklash tugaganda ro'yxat eskirgan bo'lmasin */
   onChange: (update: (prev: CateringPhoto[]) => CateringPhoto[]) => void;
@@ -27,7 +25,7 @@ interface CateringPhotosProps {
   onBusyChange: (busy: boolean) => void;
 }
 
-export function CateringPhotos({ venueId, photos, onChange, onBusyChange }: CateringPhotosProps) {
+export function CateringPhotos({ photos, onChange, onBusyChange }: CateringPhotosProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Pending[]>([]);
   const [error, setError] = useState("");
@@ -47,7 +45,7 @@ export function CateringPhotos({ venueId, photos, onChange, onBusyChange }: Cate
       try {
         const { blob, name } = await shrink(file);
         if (blob.size > CATERING_LIMITS.photoBytesMax) throw new Error(tr("Rasm 5 MB dan katta. Kichikroq rasm tanlang."));
-        const { url } = await hallService.uploadCateringPhoto(venueId, blob, name);
+        const { url } = await partnerService.uploadImage(blob, name);
         if (!url) throw new Error(tr("Server rasm manzilini qaytarmadi"));
         onChange((prev) => [...prev, { url, caption: "" }]);
       } catch (e) {

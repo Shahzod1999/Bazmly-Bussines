@@ -23,6 +23,14 @@ export interface HallCatering {
   norms?: unknown[];
   /** Mijoz ilovasida paket kartasi va galereyada ko'rinadi; birinchisi — muqova */
   photos?: CateringPhoto[] | null;
+  /** Mijoz ilovasida paket nomi ostidagi qisqa jumla */
+  description?: string | null;
+  /** "Kamida N mehmon": mehmonlar kam bo'lsa mijoz bu paketni tanlay olmaydi */
+  min_guests?: number | null;
+  /** Bitta stol necha kishilik ("10 kishilik stol" — rasm ustida) */
+  table_size?: number | null;
+  /** "Ommabop" belgisi */
+  is_popular?: boolean | null;
   [extra: string]: unknown;
 }
 
@@ -134,6 +142,9 @@ export const CATERING_LIMITS = {
   captionMax: 80,
   /** Yuklashdan oldin siqilgan rasm hajmi chegarasi */
   photoBytesMax: 5 * 1024 * 1024,
+  descriptionMax: 160,
+  minGuestsMax: 5000,
+  tableSizeMax: 30,
 } as const;
 
 /** GET javobidan PUT tanasi: faqat o'qiladigan maydonlar olib tashlanadi, qolgani o'zgarmaydi */
@@ -162,16 +173,6 @@ export const hallService = {
     return hallService.saveSettings(venueId, current, { catering });
   },
 
-  /**
-   * Dasturxon rasmini yuklash (multipart, maydon: `file`) → `{ url }`.
-   * URL paketning `photos[].url` iga yoziladi va `saveCatering` bilan saqlanadi.
-   * Backend kontrakti: docs/backend-catering-photos.md
-   */
-  async uploadCateringPhoto(venueId: number, file: Blob, filename: string): Promise<{ url: string }> {
-    const body = new FormData();
-    body.append("file", file, filename);
-    return apiFetch<{ url: string }>("/api/v1/venue/hall/catering/photos", { method: "POST", params: { venue_id: venueId }, body });
-  },
 
   async getEvents(venueId: number, dateFrom: string, dateTo: string): Promise<HallEventRead[]> {
     return apiFetch<HallEventRead[]>("/api/v1/venue/hall/events", { params: { venue_id: venueId, date_from: dateFrom, date_to: dateTo } });
