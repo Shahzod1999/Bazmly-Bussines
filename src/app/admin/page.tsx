@@ -11,6 +11,7 @@ import { HomeTab } from "@/components/partner/home-tab";
 import { takePanelNotice } from "@/lib/panel-notice";
 import { publishVenue } from "@/lib/publish-venue";
 import { MenuTab } from "@/components/partner/menu-tab";
+import type { CartLine } from "@/components/partner/order-flow";
 import { CateringPackages } from "@/components/partner/catering-packages";
 import { SettingsTab, type VenueSettings } from "@/components/partner/settings-tab";
 import { StaffTab } from "@/components/partner/staff-tab";
@@ -91,6 +92,8 @@ const VENUE_STATUS_NOTE: Record<string, { title: string; text: string }> = {
   pending: { title: tr("Muassasa tekshirilmoqda"), text: tr("Tasdiqlangach, mijozlar ilovasida ko‘rinadi.") },
   blocked: { title: tr("Muassasa bloklangan"), text: tr("Mijozlar ilovasida ko‘rinmaydi.") },
 };
+
+const NO_LINES: CartLine[] = [];
 
 export default function AdminPage() {
   const router = useRouter();
@@ -183,6 +186,8 @@ export default function AdminPage() {
   const [showAddCategoryModal, setShowAddCategoryModal] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [isSubmittingMenu, setIsSubmittingMenu] = useState(false);
+  /** Ofitsiant buyurtmasi savati: filialga bog'langan */
+  const [orderCart, setOrderCart] = useState<{ venueId: number | null; lines: CartLine[] }>({ venueId: null, lines: NO_LINES });
   const [itemToDelete, setItemToDelete] = useState<MenuItemListItem | null>(null);
 
   const toastTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1090,6 +1095,9 @@ export default function AdminPage() {
             onAddItem={() => setShowAddMenuModal(true)}
             onDeleteItem={(item) => setItemToDelete(item)}
             onBell={() => setActiveTab("bookings")}
+            venueId={activeVenueId}
+            cart={activeVenueId !== null && orderCart.venueId === activeVenueId ? orderCart.lines : NO_LINES}
+            onCart={(fn) => activeVenueId !== null && setOrderCart((p) => ({ venueId: activeVenueId, lines: fn(p.venueId === activeVenueId ? p.lines : NO_LINES) }))}
             cateringSlot={hallVenueId ? <CateringPackages key={hallVenueId} venueId={hallVenueId} onToast={showToast} /> : undefined}
           />
 

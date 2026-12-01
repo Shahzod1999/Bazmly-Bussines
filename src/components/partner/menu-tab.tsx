@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import type { MenuCategoryRead, MenuItemListItem } from "@/lib/api";
 import { BellIcon, CutleryIcon } from "./icons";
+import { OrderFlow, Stepper, VariantSheet, changeQty, type CartLine } from "./order-flow";
 
 const price = (v: string | null) => {
   const n = Math.round(Number(v) || 0);
@@ -32,6 +33,9 @@ export function MenuTab({
   onDeleteItem,
   onBell,
   cateringSlot,
+  venueId,
+  cart,
+  onCart,
 }: {
   categories: MenuCategoryRead[];
   items: MenuItemListItem[];
@@ -46,7 +50,14 @@ export function MenuTab({
   onBell: () => void;
   /** To'yxona: taomlar o'rniga dasturxon paketlari bo'limi */
   cateringSlot?: React.ReactNode;
+  venueId: number | null;
+  /** Ofitsiant buyurtmasi: tanlangan taomlar (bo'lim almashganda ham saqlanadi) */
+  cart: CartLine[];
+  onCart: (fn: (prev: CartLine[]) => CartLine[]) => void;
 }) {
+  const [ordering, setOrdering] = useState(false);
+  const [variantItem, setVariantItem] = useState<MenuItemListItem | null>(null);
+  const count = cart.reduce((n, l) => n + l.qty, 0);
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const shown = q ? items.filter((i) => i.name.toLowerCase().includes(q)) : items;
@@ -103,7 +114,7 @@ export function MenuTab({
   }
 
   return (
-    <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left">
+    <div className={`flex flex-col text-left ${count > 0 ? "pb-[calc(190px+var(--tg-safe-bottom))]" : "pb-[calc(110px+var(--tg-safe-bottom))]"}`}>
       {header}
 
       <div className="mt-[35px] flex flex-col gap-[30px] px-[18px]">
@@ -144,32 +155,56 @@ export function MenuTab({
             <p className="py-8 text-center text-[14px] text-[#94A3B8]">{q ? tr("Hech narsa topilmadi") : tr("Bu toifada taomlar yo‘q")}</p>
           ) : (
             <ul className="grid grid-cols-2 gap-x-[13px] gap-y-5">
-              {shown.map((item) => (
-                <li key={item.id} className="flex flex-col">
-                  <div className="relative aspect-[172/166] overflow-hidden rounded-[18px] bg-[#F3F3F3] ring-1 ring-inset ring-white/15 dark:bg-[#3B3B3B]">
-                    {item.photo_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={item.photo_url} alt="" className="size-full object-cover" />
-                    ) : (
-                      <CutleryIcon className="absolute inset-0 m-auto size-10 text-[#FF6A00]/40" />
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onDeleteItem(item)}
-                      aria-label={tr("{0} — menyudan olib tashlash", item.name)}
-                      className="absolute bottom-1.5 right-1.5 grid size-[45px] place-items-center rounded-full bg-white text-black active:scale-95"
-                    >
-                      <Trash2 className="size-5" />
-                    </button>
-                  </div>
-                  <p className="mt-1.5 text-[20px] leading-[30px] font-bold text-[#181818] dark:text-white">{item.effective_price === null && item.price_from ? tr("{0} dan", price(item.price_from)) : price(item.effective_price)}</p>
-                  <p className="truncate text-[16px] leading-5 text-[#646464] dark:text-white">{item.name}</p>
-                </li>
-              ))}
+              {shown.map((item) => {
+                const qty = cart.reduce((n, l) => (l.itemId === item.id ? n + l.qty : n), 0);
+                const available = item.is_available && item.status === "active";
+                const change = (d: number) => onCart((p) => changeQty(p, { itemId: item.id, variantId: null, name: item.name, variantName: null, price: Number(item.effective_price) || 0 }, d));
+                return (
+                  <li key={item.id} className="flex flex-col">
+                    <div className="relative aspect-[172/166] overflow-hidden rounded-[18px] bg-[#F3F3F3] ring-1 ring-inset ring-white/15 dark:bg-[#3B3B3B]">
+                      {item.photo_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={item.photo_url} alt="" className={`size-full object-cover ${available ? "" : "opacity-40"}`} />
+                      ) : (
+                        <CutleryIcon className="absolute inset-0 m-auto size-10 text-[#FF6A00]/40" />
+                      )}
+                      <button type="button" onClick={() => onDeleteItem(item)} aria-label={tr("{0} — menyudan olib tashlash", item.name)} className="absolute right-0 top-0 grid size-11 place-items-center">
+                        <span className="grid size-8 place-items-center rounded-full bg-black/55 text-white"><Trash2 className="size-4" /></span>
+                      </button>
+                      {!available ? (
+                        <span className="absolute bottom-2 left-2 rounded-lg bg-black/70 px-2 py-1 text-[12px] font-medium text-white">{tr("Mavjud emas")}</span>
+                      ) : qty > 0 && !item.has_variants ? (
+                        <Stepper qty={qty} name={item.name} onChange={change} className="absolute inset-x-1.5 bottom-1.5" />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => (item.has_variants ? setVariantItem(item) : change(1))}
+                          aria-label={tr("{0} — buyurtmaga qo‘shish", item.name)}
+                          className="absolute bottom-1.5 right-1.5 grid h-[45px] min-w-[45px] place-items-center rounded-full bg-white px-2 text-[20px] font-medium text-black active:scale-95"
+                        >
+                          {qty > 0 ? qty : <Plus className="size-6" />}
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-[20px] leading-[30px] font-bold text-[#181818] dark:text-white">{item.effective_price === null && item.price_from ? tr("{0} dan", price(item.price_from)) : price(item.effective_price)}</p>
+                    <p className="truncate text-[16px] leading-5 text-[#646464] dark:text-white">{item.name}</p>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
       </div>
+
+      {count > 0 && venueId !== null && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(110px+var(--tg-safe-bottom))] z-40 mx-auto max-w-md px-[18px]">
+          <button type="button" onClick={() => setOrdering(true)} className="pointer-events-auto h-14 w-full rounded-[28px] bg-[#FF6A00] text-[20px] font-medium text-white shadow-lg active:scale-[0.99]">
+            {tr("Keyingisi")} ({count})
+          </button>
+        </div>
+      )}
+      {variantItem && venueId !== null && <VariantSheet item={variantItem} venueId={venueId} cart={cart} onCart={onCart} onClose={() => setVariantItem(null)} />}
+      {ordering && venueId !== null && <OrderFlow venueId={venueId} cart={cart} onCart={onCart} onClose={() => setOrdering(false)} onSent={() => onCart(() => [])} />}
     </div>
   );
 }
