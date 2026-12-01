@@ -6,7 +6,6 @@
 import { tr } from "@/lib/i18n";
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Loader2 } from "lucide-react";
 import type { MenuCategoryRead } from "@/lib/api";
 import { AddIcon, BackIosIcon, CheckIcon } from "./icons";
 
@@ -351,7 +350,6 @@ export function MenuItemWizard({
 
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-white via-white to-white/0 px-6 pt-6 pb-[max(24px,var(--tg-safe-bottom))] dark:from-[#1E1E1E] dark:via-[#1E1E1E] dark:to-transparent">
         <button type="button" onClick={next} disabled={submitting} className="flex h-14 w-full items-center justify-center gap-2 rounded-[64px] bg-[#FF6A00] text-[20px] font-bold text-white disabled:opacity-60 active:scale-[0.99]">
-          {submitting && <Loader2 className="size-5 animate-spin" />}
           {step < 3 ? tr("Keyingisi") : tr("Saqlash")}
         </button>
       </div>

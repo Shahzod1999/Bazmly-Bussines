@@ -7,7 +7,6 @@
 // Ma'lumot: GET /venue/hall/settings (zallar, seanslar), /venue/hall/events (bronlar), /venue/hall/blocks (yopiq joylar).
 import { tr } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
 import {
   hallService,
   type HallBlockRead,
@@ -86,13 +85,7 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
     load();
   }, [load]);
 
-  if (loading) {
-    return (
-      <div className="flex justify-center py-12">
-        <Loader2 className="size-8 animate-spin text-[#FF6A00]" />
-      </div>
-    );
-  }
+  if (loading) return null;
   if (error || !settings) {
     return (
       <div className="mx-5 mt-5 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[#E2E8F0] px-6 py-8 text-center">

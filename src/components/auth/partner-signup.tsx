@@ -6,8 +6,8 @@ import { CalendarDays, Check, ImagePlus, Loader2, MapPinned, Plus, Rows2, Store,
 import { authService, geoService, getAccessToken, hallService, isApiError, partnerService, type DistrictRead, type RegionRead, type VenueCreate } from "@/lib/api";
 import { getTelegramUser } from "@/lib/telegram";
 import { useAuth } from "@/contexts/AuthContext";
-import { publishVenue } from "@/lib/publish-venue";
 import { shrink } from "@/lib/image";
+import { setPanelNotice } from "@/lib/panel-notice";
 import { CodeStep } from "./code-step";
 import { ChoiceChip, Dropdown, NumberField, RowButton, WEEKDAYS, daysLabel } from "./signup-ui";
 import { PasswordInput } from "./partner-login";
@@ -67,7 +67,7 @@ const positiveInt = (v: string) => {
 };
 
 export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: VenueKind; onBack: () => void; onDone: () => void }) {
-  const { user, refreshUser } = useAuth();
+  const { user } = useAuth();
   /** Faoliyat turi birinchi ekranda almashtiriladi */
   const [kind, setKind] = useState<VenueKind>(initialKind);
   const text = KIND_TEXT[kind];
@@ -109,7 +109,6 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
   const [photos, setPhotos] = useState<LocalImage[]>([]);
   const [mediaDone, setMediaDone] = useState(false);
   /** Muassasa yaratildi, lekin rasmlar yuklanmadi — foydalanuvchiga aytiladi */
-  const [mediaWarning, setMediaWarning] = useState<string | null>(null);
   const logoInput = useRef<HTMLInputElement>(null);
   const photosInput = useRef<HTMLInputElement>(null);
 
@@ -227,9 +226,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
       const current = await hallService.getSettings(venueId);
       await hallService.saveSettings(venueId, current, { halls });
     }
-    // Yangi muassasa backend'da `draft` — mijozlar katalogida ko'rinmaydi. Nashr qilinmasa ham akkaunt va
-    // muassasa tayyor: panel ochilganda qayta uriniladi va o'tmasa, sababi ko'rsatiladi.
-    await publishVenue(venueId).catch(() => undefined);
+    // Yangi muassasa `draft`: nashrni panelning o'zi yuboradi (admin/page.tsx) — bu yerda kutilmaydi
     return venueId;
   };
 
@@ -289,12 +286,8 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
     try {
       const venueId = await createVenue();
       const warning = await uploadMedia(venueId);
-      await refreshUser();
-      if (warning) {
-        setMediaWarning(warning);
-        setStep("submit");
-        return;
-      }
+      // Profilni panel o'zi yuklaydi. Yuklanmagan rasmlar haqida panel xabar beradi
+      if (warning) setPanelNotice(warning);
       onDone();
     } catch (err) {
       setError(authError(err, kind === "toyxona" ? tr("To‘yxonani yaratib bo‘lmadi") : tr("Restoranni yaratib bo‘lmadi")));
@@ -486,7 +479,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
         </div>
         <div className="flex flex-col gap-2.5">
           <span className="text-base font-semibold text-black dark:text-white">{tr("Minimal oldindan band qilish vaqti")}</span>
-          <div role="radiogroup" aria-label={tr("Minimal oldindan band qilish vaqti")} className="flex gap-2.5">
+          <div role="radiogroup" aria-label={tr("Minimal oldindan band qilish vaqti")} className="flex flex-wrap gap-2.5">
             {text.advance.map((a) => (
               <ChoiceChip key={a.value} size="sm" label={a.label} selected={minAdvance === a.value} onClick={() => setMinAdvance(a.value)} />
             ))}
@@ -527,8 +520,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
               value={capDraft.small}
               onChange={(v) => setCapDraft({ ...capDraft, small: v })}
               icon={<Rows2 className="size-6" />}
-              hint={tr("Necha kishi sig‘adi. Kichik zal bo‘lmasa — bo‘sh qoldiring")}
-              autoFocus
+              hint={tr("Necha kishi sig‘adi. Kichik zal bo‘lmasa — bo‘sh qoldiring")} 
             />
             <NumberField
               label="Katta zal"
@@ -544,8 +536,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
             value={capDraft.seats}
             onChange={(v) => setCapDraft({ ...capDraft, seats: v })}
             icon={<Users className="size-6" />}
-            hint={tr("Stollar va menyu keyin hamkor panelida qo‘shiladi")}
-            autoFocus
+            hint={tr("Stollar va menyu keyin hamkor panelida qo‘shiladi")} 
           />
         )}
       </Screen>
@@ -827,7 +818,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
         }
       >
         <Field label={tr("Telefon raqami")}>
-          <PhoneInput value={phone} onChange={setPhone} autoFocus />
+          <PhoneInput value={phone} onChange={setPhone}  />
         </Field>
         <Field label={tr("Parol")} hint={tr("Yangi akkaunt uchun kamida {0} ta belgi. Akkauntingiz bo‘lsa — joriy parolingiz", MIN_PASSWORD)}>
           <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" onEnter={() => valid && !busy && submit()} />
@@ -865,27 +856,12 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
         }
       >
         <Field label={tr("Parol")} hint={tr("Kamida {0} ta belgi", MIN_PASSWORD)}>
-          <PasswordInput value={password} onChange={setPassword} autoFocus autoComplete="new-password" />
+          <PasswordInput value={password} onChange={setPassword}  autoComplete="new-password" />
         </Field>
         <Field label={tr("Parolni takrorlang")}>
           <PasswordInput value={password2} onChange={setPassword2} autoComplete="new-password" onEnter={() => valid && submit()} />
         </Field>
         {password2 && password !== password2 && <p className="text-sm text-red-500 font-medium">{tr("Parollar bir xil emas")}</p>}
-      </Screen>
-    );
-  }
-
-  // ---------- 5a) Yaratildi, lekin ba'zi rasmlar yuklanmadi ----------
-  if (mediaWarning) {
-    return (
-      <Screen
-        title={kind === "toyxona" ? tr("To‘yxona yaratildi") : tr("Restoran yaratildi")}
-        subtitle={name.trim()}
-        footer={<PrimaryButton onClick={onDone}>{tr("Panelga o‘tish")}</PrimaryButton>}
-      >
-        <p role="status" className="rounded-2xl border border-[#E85102]/25 bg-[#FFF5EF] p-3 text-[15px] font-medium text-[#B03D00] dark:bg-[#E85102]/10 dark:text-[#FF8A4C]">
-          {mediaWarning}
-        </p>
       </Screen>
     );
   }

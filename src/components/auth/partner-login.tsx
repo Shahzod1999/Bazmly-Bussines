@@ -65,7 +65,7 @@ export function PartnerLogin({
 }: {
   onBack: () => void;
   /** Kirish muvaffaqiyatli — sahifa muassasani tekshirib yo'naltiradi */
-  onDone: () => void;
+  onDone: () => void | Promise<void>;
   /** Raqam ro'yxatdan o'tmagan — akkaunt ochishga */
   onSignup: () => void;
 }) {
@@ -113,7 +113,7 @@ export function PartnerLogin({
           if (isApiError(err) && (err.status === 400 || err.status === 401)) throw new UserFacingError(tr("Telefon raqami yoki parol noto‘g‘ri"));
           throw err;
         }
-        onDone();
+        await onDone();
         return;
       }
       // Akkauntda hali parol yo'q: kiritilgan parol yangi parol sifatida keyingi qadamga o'tadi
@@ -135,7 +135,7 @@ export function PartnerLogin({
   const newPasswordFields = (onEnter: () => void) => (
     <>
       <Field label={tr("Yangi parol")} hint={tr("Kamida {0} ta belgi", MIN_PASSWORD)}>
-        <PasswordInput value={password} onChange={setPassword} autoFocus autoComplete="new-password" />
+        <PasswordInput value={password} onChange={setPassword}  autoComplete="new-password" />
       </Field>
       <Field label={tr("Parolni takrorlang")}>
         <PasswordInput value={password2} onChange={setPassword2} autoComplete="new-password" onEnter={onEnter} />
@@ -163,7 +163,7 @@ export function PartnerLogin({
         }
       >
         <Field label={tr("Telefon raqami")}>
-          <PhoneInput value={phone} onChange={setPhone} autoFocus />
+          <PhoneInput value={phone} onChange={setPhone}  />
         </Field>
         <div className="flex flex-col gap-2.5">
           <Field label={tr("Parol")}>
@@ -196,7 +196,7 @@ export function PartnerLogin({
     const submit = () =>
       run(async () => {
         await authService.setPassword({ new_password: password });
-        onDone();
+        await onDone();
       }, tr("Parolni saqlab bo‘lmadi"));
     return (
       <Screen
@@ -235,7 +235,7 @@ export function PartnerLogin({
       run(async () => {
         await authService.resetPassword({ phone: toE164(phone), verification_token: resetToken, new_password: password });
         await refreshUser();
-        onDone();
+        await onDone();
       }, tr("Parolni yangilab bo‘lmadi"));
     return (
       <Screen
@@ -258,7 +258,7 @@ export function PartnerLogin({
   const submitStaff = () =>
     run(async () => {
       await loginStaff({ login: staffLogin.trim(), password });
-      onDone();
+      await onDone();
     }, tr("Login yoki parol noto‘g‘ri"));
   return (
     <Screen
@@ -273,7 +273,7 @@ export function PartnerLogin({
       }
     >
       <Field label={tr("Login")}>
-        <input value={staffLogin} onChange={(e) => setStaffLogin(e.target.value)} autoComplete="username" autoFocus className={inputCls} />
+        <input value={staffLogin} onChange={(e) => setStaffLogin(e.target.value)} autoComplete="username"  className={inputCls} />
       </Field>
       <Field label={tr("Parol")}>
         <PasswordInput value={password} onChange={setPassword} onEnter={() => staffLogin.trim() && password && submitStaff()} />

@@ -63,7 +63,7 @@ function Choice({ on, label, onClick }: { on: boolean; label: string; onClick: (
 /** Kichik ekran (vaqt / kunlar / joylar / til): orqaga + 24/Bold sarlavha, izoh, pastda "Tasdiqlash" */
 function SubScreen({ title, hint, onBack, onConfirm, confirmLabel = tr("Tasdiqlash"), children }: { title: string; hint: string; onBack: () => void; onConfirm: () => void; confirmLabel?: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-110px)] flex-col px-[18px] pt-[38px] pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in">
+    <div className="flex min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-110px)] flex-col px-[18px] pt-[38px] pb-[calc(110px+var(--tg-safe-bottom))] text-left">
       <div className="flex flex-col gap-4">
         <button type="button" onClick={onBack} className="flex items-center gap-2.5 text-black dark:text-white">
           <ArrowLeftIcon className="size-8" />
@@ -216,7 +216,7 @@ export function SettingsTab({
   if (editing && form) {
     const dirty = !!venue && !same(form, venue);
     return (
-      <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
+      <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))]">
         <div className="relative flex h-8 items-center justify-center px-5 pt-[38px] box-content">
           <button type="button" onClick={() => setEditing(false)} aria-label={tr("Orqaga")} className="absolute left-5 text-black dark:text-white">
             <ArrowLeftIcon className="size-8" />
@@ -269,7 +269,7 @@ export function SettingsTab({
           ))}
           <div className="flex flex-col gap-3.5">
             <span className="text-[16px] font-medium text-black dark:text-white">{tr("Minimal oldindan band qilish vaqti")}</span>
-            <div role="radiogroup" className="flex gap-5">
+            <div role="radiogroup" className="flex flex-wrap gap-x-5 gap-y-3 max-[374px]:gap-x-2.5">
               {[1, 2, 3].map((d) => <Choice key={d} on={form.minAdvanceDays === d} label={tr("{0} kun", d)} onClick={() => set({ minAdvanceDays: d })} />)}
             </div>
           </div>
@@ -342,7 +342,7 @@ export function SettingsTab({
   // Asosiy ekran (Figma 3299:10567): butun ekranga sig'adi, aylantirilmaydi — o'lchamlar ekran balandligiga
   // qarab kichrayadi (Telegram to'liq ekran: yuqori zona va pastki menyu chiqarib tashlanadi)
   return (
-    <div className="flex h-[calc(var(--tg-viewport-height)-var(--tg-safe-top))] flex-col items-center overflow-hidden pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
+    <div className="flex h-[calc(var(--tg-viewport-height)-var(--tg-safe-top))] flex-col items-center overflow-hidden [@media(max-height:560px)]:h-auto [@media(max-height:560px)]:overflow-visible pb-[calc(110px+var(--tg-safe-bottom))]">
       <h1 className="flex shrink-0 items-center pt-[clamp(8px,3dvh,38px)] text-[clamp(18px,2.4dvh,20px)] font-bold text-black dark:text-white">{tr("Sozlamalar")}</h1>
 
       <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-evenly">

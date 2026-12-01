@@ -50,6 +50,20 @@ body {
     var(--font-jakarta-cyrillic-ext), "Plus Jakarta Sans Fallback", system-ui, -apple-system, sans-serif;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* iOS: 16px dan kichik maydonga bosilganda sahifa kattalashib sakraydi */
+@supports (-webkit-touch-callout: none) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
 /* Premium micro-interactions and custom utility styles */
 .glass-effect {
   backdrop-filter: blur(12px);
@@ -74,42 +88,6 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 107, 0, 0.4);
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
-}
-
-.animate-float {
-  animation: float 6s ease-in-out infinite;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes scaleUp {
-  from { transform: scale(0.95); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.2s ease-out forwards;
-}
-
-.animate-scale-up {
-  animation: scaleUp 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-}
-
-@keyframes laser {
-  0%, 100% { top: 0%; opacity: 0.3; }
-  50% { top: 100%; opacity: 1; }
-}
-
-.animate-laser {
-  animation: laser 2s ease-in-out infinite;
 }
 
 .filter-primary {
@@ -188,6 +166,9 @@ body {
   border: 1.5px solid var(--splash-ring);
   animation: splashRing 2.2s cubic-bezier(0.2, 0.6, 0.35, 1) both infinite;
 }
+html[data-splash="off"] .splash {
+  display: none;
+}
 /* Chiqish */
 .splash-out {
   pointer-events: none;
@@ -252,28 +233,6 @@ body {
   to { opacity: 0; }
 }
 
-/* ===== Ekran elementlari ketma-ket chiqadi; splash ochilguncha kutadi ===== */
-.enter-up {
-  /* backwards: tugagach stacking context qolmaydi, ochiluvchi ro'yxatlar pastki tugma ustida chiqadi */
-  animation: enterUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: calc(var(--enter-i, 0) * 70ms + 80ms);
-}
-.enter-line {
-  animation: enterLine 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: calc(var(--enter-i, 0) * 70ms + 80ms);
-}
-html:not([data-entered]) :is(.enter-up, .enter-line) {
-  animation-play-state: paused;
-}
-@keyframes enterUp {
-  from { transform: translateY(22px); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
-@keyframes enterLine {
-  from { transform: scaleX(0); }
-  to { transform: none; }
-}
-
 /* ===== Mavzu almashishi (theme-provider.tsx) ===== */
 .theme-reveal::view-transition-old(root),
 .theme-reveal::view-transition-new(root) {
@@ -297,9 +256,7 @@ html:not([data-entered]) :is(.enter-up, .enter-line) {
   .splash-logo,
   .splash-letter,
   .splash-tag,
-  .splash-glow,
-  .enter-up,
-  .enter-line {
+  .splash-glow {
     animation: none;
   }
   .splash-ring,

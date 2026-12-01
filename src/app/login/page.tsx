@@ -3,11 +3,10 @@
 import { LANG_KEY, lang as activeLang, setLang as applyLang, tr, type Lang } from "@/lib/i18n";
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Loader2, Search } from "lucide-react";
+import { ArrowRight, Check, Search } from "lucide-react";
 import Navbar from "@/components/navbar";
 import { useAuth } from "@/contexts/AuthContext";
 import { isApiError, partnerService } from "@/lib/api";
-import { enterDelay } from "@/components/auth/ui";
 import { PartnerLogin } from "@/components/auth/partner-login";
 import { PartnerSignup, type VenueKind } from "@/components/auth/partner-signup";
 
@@ -69,6 +68,11 @@ export default function LoginPage() {
     setChecking(false);
   }, [router]);
 
+  // Panel sahifasi oldindan yuklanadi: akkaunt ochilgach darhol o'tadi
+  useEffect(() => {
+    router.prefetch("/admin");
+  }, [router]);
+
   useEffect(() => {
     // Kirish/ochish oqimi ichida emas: ular tugagach o'zi yo'naltiradi (parol o'rnatish qadami uzilmasin)
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -77,13 +81,8 @@ export default function LoginPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, user]);
 
-  if (loading || checking) {
-    return (
-      <div className="flex flex-1 items-center justify-center py-24" aria-label={tr("Yuklanmoqda")}>
-        <Loader2 className="h-8 w-8 animate-spin text-[#FF6A00]" />
-      </div>
-    );
-  }
+  // Sessiya tekshirilayotganda (splash ostida) ekran bo'sh; kirish ekranidan o'tishda u joyida qoladi
+  if (loading || (checking && (view === "language" || view === "welcome"))) return null;
 
   const languages = LANGUAGES.filter((l) => l.name.toLowerCase().includes(query.trim().toLowerCase()));
 
@@ -95,8 +94,8 @@ export default function LoginPage() {
           {view === "language" && (
             <div className="flex-1 flex flex-col justify-between gap-6 min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-140px)]">
               <div className="space-y-4">
-                <h2 className="text-xl font-bold enter-up">{tr("Tizim tilini tanlang")}</h2>
-                <div className="relative enter-up" style={enterDelay(1)}>
+                <h2 className="text-xl font-bold">{tr("Tizim tilini tanlang")}</h2>
+                <div className="relative">
                   <Search className="absolute inset-y-0 left-3.5 h-5 w-5 my-auto text-zinc-400" aria-hidden="true" />
                   <input
                     type="search"
@@ -116,8 +115,7 @@ export default function LoginPage() {
                         role="radio"
                         aria-checked={active}
                         onClick={() => setLang(l.code)}
-                        style={enterDelay(2 + i)}
-                        className={`enter-up w-full flex items-center justify-between p-3.5 px-4 rounded-[18px] text-left cursor-pointer ${
+                        className={`w-full flex items-center justify-between p-3.5 px-4 rounded-[18px] text-left cursor-pointer ${
                           active ? "bg-[#FF5A00]/5 dark:bg-[#FF5A00]/10" : "hover:bg-zinc-50 dark:hover:bg-white/5"
                         }`}
                       >
@@ -144,8 +142,7 @@ export default function LoginPage() {
                   // Til almashsa sahifa qayta yuklanadi va til saqlangani uchun "welcome" dan davom etadi
                   if (!applyLang(lang)) setView("welcome");
                 }}
-                style={enterDelay(5)}
-                className="enter-up w-full flex items-center justify-center gap-2 rounded-[20px] bg-[#FF5A00] hover:bg-[#E04F00] py-4 text-sm font-bold text-white active:scale-[0.99] cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 rounded-[20px] bg-[#FF5A00] hover:bg-[#E04F00] py-4 text-sm font-bold text-white active:scale-[0.99] cursor-pointer"
               >
                 {tr("Keyingisi")}{" "}<ArrowRight className="h-4 w-4" />
               </button>
@@ -155,7 +152,7 @@ export default function LoginPage() {
           {view === "welcome" && (
             <div className="flex-1 flex flex-col justify-center gap-[30px] px-[15px] min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-140px)]">
               {noVenue && user ? (
-                <div className="flex flex-col gap-3 text-center enter-up">
+                <div className="flex flex-col gap-3 text-center">
                   <p className="text-base font-semibold">
                     {user.first_name}{tr(", akkauntingizda hali muassasa yo‘q")}
                   </p>
@@ -166,7 +163,7 @@ export default function LoginPage() {
                 </div>
               ) : (
                 <>
-                  <div className="flex flex-col gap-4 enter-up">
+                  <div className="flex flex-col gap-4">
                     <p className="text-center text-base font-semibold">{tr("Akkauntingiz allaqachon mavjudmi?")}</p>
                     <button
                       type="button"
@@ -176,11 +173,11 @@ export default function LoginPage() {
                       {tr("Kirish")}
                     </button>
                   </div>
-                  <div className="enter-line border-b border-[#B6B6B6] dark:border-white/20" style={enterDelay(1)} />
+                  <div className="border-b border-[#B6B6B6] dark:border-white/20" />
                 </>
               )}
               <div className="flex flex-col gap-5">
-                {!noVenue && <p className="text-center text-base font-semibold enter-up" style={enterDelay(2)}>{tr("Akkaunt ochmoqchimisiz?")}</p>}
+                {!noVenue && <p className="text-center text-base font-semibold">{tr("Akkaunt ochmoqchimisiz?")}</p>}
                 {(
                   [
                     ["restoran", tr("Restoran uchun akkaunt"), tr("Restoran ochish")],
@@ -191,8 +188,7 @@ export default function LoginPage() {
                     key={kind}
                     type="button"
                     onClick={() => setView(kind)}
-                    style={enterDelay(3 + i)}
-                    className="enter-up w-full h-[55px] rounded-[20px] border-2 border-[#FF6A00] text-[#FF6A00] text-lg font-semibold active:scale-[0.99] cursor-pointer bg-transparent"
+                    className="w-full h-[55px] rounded-[20px] border-2 border-[#FF6A00] text-[#FF6A00] text-lg font-semibold active:scale-[0.99] cursor-pointer bg-transparent"
                   >
                     {noVenue ? openLabel : label}
                   </button>

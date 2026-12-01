@@ -36,8 +36,8 @@ export function PanelTopBar({
 }) {
   return (
     <header className="relative z-30 flex items-center justify-between gap-3 px-[18px] pt-2.5">
-      <div className="relative min-w-0">
-        <button type="button" onClick={onNameClick} className="flex min-w-0 items-center gap-3.5 text-left">
+      <div className="relative min-w-0 flex-1">
+        <button type="button" onClick={onNameClick} className="flex max-w-full min-w-0 items-center gap-3.5 text-left">
           <span className="grid size-[45px] shrink-0 place-items-center overflow-hidden rounded-full bg-[#F2F2F2]">
             {avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -84,7 +84,7 @@ export function PanelBottomNav({ active, onChange, dark }: { active: PanelTab; o
             className={`flex w-[57px] cursor-pointer flex-col items-center gap-[3px] transition-colors ${isActive ? "text-[#FF6A00]" : "text-[#8D8D8D]"}`}
           >
             <Icon className="size-6" active={isActive} />
-            <span className="whitespace-nowrap text-[12px] leading-[19px] font-bold">{t.label}</span>
+            <span className="whitespace-nowrap text-[clamp(10.5px,3.3vw,12px)] leading-[19px] font-bold">{t.label}</span>
           </button>
         );
       })}

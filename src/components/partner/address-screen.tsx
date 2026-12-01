@@ -103,7 +103,7 @@ export function AddressScreen({ value, onBack, onConfirm }: { value: VenueAddres
   };
 
   return (
-    <div className="flex min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-110px)] flex-col px-[18px] pt-[38px] pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in">
+    <div className="flex min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-110px)] flex-col px-[18px] pt-[38px] pb-[calc(110px+var(--tg-safe-bottom))] text-left">
       <button type="button" onClick={onBack} className="flex items-center gap-2.5 text-black dark:text-white">
         <ArrowLeftIcon className="size-8" />
         <span className="text-[24px] font-bold">{tr("Manzil")}</span>
@@ -123,11 +123,7 @@ export function AddressScreen({ value, onBack, onConfirm }: { value: VenueAddres
             {tr("Qayta urinish")}
           </button>
         </div>
-      ) : !geo ? (
-        <div className="mt-16 flex justify-center" aria-label={tr("Yuklanmoqda")}>
-          <Loader2 className="size-8 animate-spin text-[#E85102]" />
-        </div>
-      ) : (
+      ) : !geo ? null : (
         <div className="mt-8 flex flex-col gap-5">
           <Dropdown
             label={tr("Viloyat")}

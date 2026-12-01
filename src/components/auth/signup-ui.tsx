@@ -123,14 +123,13 @@ export function Dropdown<T extends string | number>({
         <span className={`truncate ${current ? "" : "text-black/80 dark:text-white/70"}`}>{current?.label ?? placeholder}</span>
         <ChevronDown className={`size-6 shrink-0 stroke-[2] transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
-      {open && (
+      {open && options.length > 0 && (
         <ul
           id={listId}
           role="listbox"
           aria-label={label}
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-[280px] overflow-y-auto rounded-[16px] bg-white shadow-[0_12px_32px_rgba(0,0,0,0.14)] animate-fade-in dark:bg-[#3A3A3A]"
+          className="absolute inset-x-0 top-full z-30 mt-1 max-h-[280px] overflow-y-auto rounded-[16px] bg-white shadow-[0_12px_32px_rgba(0,0,0,0.14)] dark:bg-[#3A3A3A]"
         >
-          {options.length === 0 && <li className="px-4 py-4 text-base text-[#667085]">{tr("Yuklanmoqda…")}</li>}
           {options.map((o) => (
             <li key={o.value} role="option" aria-selected={o.value === value} className="border-b border-[#F2F4F7] last:border-0 dark:border-white/5">
               <button

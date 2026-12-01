@@ -3,7 +3,7 @@
 // Figma (hamkor, telefon) "Menyu" 3318:14454 va bo'sh holat 3197:9246.
 import { tr } from "@/lib/i18n";
 import { useState } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import type { MenuCategoryRead, MenuItemListItem } from "@/lib/api";
 import { BellIcon, CutleryIcon } from "./icons";
 
@@ -69,17 +69,20 @@ export function MenuTab({
   // To'yxona: taomlar menyusi o'rniga dasturxon paketlari (ro'yxat va bo'sh holat — CateringPackages)
   if (cateringSlot) {
     return (
-      <div className="flex flex-1 flex-col overflow-x-clip pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
+      <div className="flex flex-1 flex-col overflow-x-clip pb-[calc(110px+var(--tg-safe-bottom))]">
         {header}
         {cateringSlot}
       </div>
     );
   }
 
+  // Hali yuklanmagan: bo'sh holat noto'g'ri chiqib ketmasin
+  if (loading && totalCount === 0 && categories.length === 0) return <div className="flex flex-1 flex-col">{header}</div>;
+
   // Bo'sh holat (Figma 3197:9246): umuman taom yo'q
   if (!loading && totalCount === 0 && categories.length === 0) {
     return (
-      <div className="flex flex-1 flex-col overflow-x-clip pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
+      <div className="flex flex-1 flex-col overflow-x-clip pb-[calc(110px+var(--tg-safe-bottom))]">
         {header}
         <div className="relative mt-[124px] flex flex-col items-center gap-10 px-6 text-center">
           <span className="pointer-events-none absolute -left-[119px] top-[140px] size-64 rounded-full bg-[#FFF8F2] blur-[50px]" aria-hidden="true" />
@@ -100,7 +103,7 @@ export function MenuTab({
   }
 
   return (
-    <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in">
+    <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left">
       {header}
 
       <div className="mt-[35px] flex flex-col gap-[30px] px-[18px]">
@@ -137,9 +140,7 @@ export function MenuTab({
             {tr("Taom qo‘shish")}{" "}<Plus className="size-5" />
           </button>
 
-          {loading ? (
-            <div className="flex justify-center py-10"><Loader2 className="size-7 animate-spin text-[#FF6A00]" /></div>
-          ) : shown.length === 0 ? (
+          {loading && shown.length === 0 ? null : shown.length === 0 ? (
             <p className="py-8 text-center text-[14px] text-[#94A3B8]">{q ? tr("Hech narsa topilmadi") : tr("Bu toifada taomlar yo‘q")}</p>
           ) : (
             <ul className="grid grid-cols-2 gap-x-[13px] gap-y-5">

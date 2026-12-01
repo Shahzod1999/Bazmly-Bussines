@@ -5,7 +5,6 @@
 import { tr } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Loader2 } from "lucide-react";
 import { HallsBoard } from "./halls-board";
 import type { BookingListItem, TableBoardRow, VenueZoneRead } from "@/lib/api";
 import { BackIosIcon, CheckCircleIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, FilterListIcon, GroupIcon, PaymentsIcon, PersonIcon, ScheduleIcon, TableIcon } from "./icons";
@@ -118,7 +117,7 @@ export function OrdersTab({
   const TABS = queue ? QUEUE_TABS : ORDER_TABS;
 
   return (
-    <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] font-sans text-left animate-fade-in">
+    <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] font-sans text-left">
       {/* Sarlavha (Figma "header": p8/20, oraliq 16) */}
       <div className="flex flex-col gap-4 px-5 pt-[22px]">
         <div className="flex h-[49px] items-center justify-between">
@@ -175,13 +174,9 @@ export function OrdersTab({
         </div>
       </div>
 
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="size-8 animate-spin text-[#FF6A00]" />
-        </div>
-      ) : tab === "zallar" && hallVenueId ? (
+      {tab === "zallar" && hallVenueId ? (
         <HallsBoard venueId={hallVenueId} days={days} />
-      ) : tab === "stollar" || tab === "zallar" ? (
+      ) : loading && (tab === "stollar" || tab === "zallar" ? tableBoard.length === 0 : lists[tab].length === 0) ? null : tab === "stollar" || tab === "zallar" ? (
         <TablesView board={tableBoard} zones={zones} onGenerate={onGenerateTables} />
       ) : (
         <div className="mt-[10px] flex flex-col gap-4 px-[19px]">
@@ -241,7 +236,7 @@ function TablesView({ board, zones, onGenerate }: { board: TableBoardRow[]; zone
   return (
     <div className="mt-5 px-6">
       {/* Izoh: bitta qator, 8px nuqtalar, 14/Medium */}
-      <p className="-mx-[11px] flex items-center gap-3 whitespace-nowrap text-[14px] font-medium text-black dark:text-white">
+      <p className="-mx-[11px] flex items-center justify-between gap-2 whitespace-nowrap text-[clamp(11px,3.55vw,14px)] font-medium min-[393px]:justify-start min-[393px]:gap-3 text-black dark:text-white">
         <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#FF6A00]" />{tr("Buyurtma jarayonda")}</span>
         <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#696969]" />{tr("Bo‘sh")}</span>
         <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#39CC3F]" />{tr("Buyurtma yetkazildi")}</span>
@@ -475,7 +470,7 @@ function DatePickerSheet({ initial, onClose, onPick }: { initial: string; onClos
   const today = isoDay(new Date());
   const shift = (k: number) => setView((v) => ({ y: new Date(v.y, v.m + k, 1).getFullYear(), m: new Date(v.y, v.m + k, 1).getMonth() }));
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-black/60 px-[10px] animate-fade-in" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-black/60 px-[10px]" onClick={onClose}>
       <div role="dialog" aria-label={tr("Sana tanlash")} className="w-full max-w-[373px] rounded-[17px] bg-white p-[14px] shadow-xl dark:bg-[#2C2C2E]" onClick={(e) => e.stopPropagation()}>
         <div className="flex h-[51px] items-center justify-between">
           <span className="text-[18px] font-medium text-[#FF6A00]">{MON_SHORT[view.m]} {view.y}</span>

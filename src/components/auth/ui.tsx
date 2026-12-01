@@ -1,14 +1,11 @@
 "use client";
 
 import { tr } from "@/lib/i18n";
-import React from "react";
-import { ChevronLeft, Loader2 } from "lucide-react";
+import React, { useLayoutEffect } from "react";
+import { ChevronLeft } from "lucide-react";
 import { isApiError } from "@/lib/api";
 
 /* Kirish va ro'yxatdan o'tish ekranlari uchun umumiy qismlar (dizayn: 55px maydonlar, 20px burchak, #E85102) */
-
-/** Ketma-ket chiqish (globals.css: .enter-up): har element oldingisidan 70 ms keyin */
-export const enterDelay = (index: number) => ({ "--enter-i": index }) as React.CSSProperties;
 
 export function Screen({
   title,
@@ -28,11 +25,15 @@ export function Screen({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const screenKey = stepKey ?? title;
+  // Yangi qadam doim tepadan boshlanadi (avvalgi qadamning aylantirilgan joyida qolib sakramasin)
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screenKey]);
   return (
-    // key: qadam almashganda ham chiqish animatsiyasi qaytadan o'ynaydi
-    <div key={stepKey ?? title} className="flex-1 flex flex-col justify-between gap-8 min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-120px)] text-left">
+    <div key={screenKey} className="flex-1 flex flex-col justify-between gap-8 min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-120px)] text-left">
       <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-2 enter-up">
+        <div className="flex flex-col gap-2">
           <div className="flex items-center gap-1.5 -ml-2">
             {onBack && (
               <button
@@ -53,9 +54,9 @@ export function Screen({
             {error}
           </p>
         )}
-        <div className="flex flex-col gap-5 enter-up" style={enterDelay(1)}>{children}</div>
+        <div className="flex flex-col gap-5">{children}</div>
       </div>
-      {footer && <div className="flex flex-col gap-3 pb-2 enter-up" style={enterDelay(2)}>{footer}</div>}
+      {footer && <div className="flex flex-col gap-3 pb-2">{footer}</div>}
     </div>
   );
 }
@@ -100,9 +101,9 @@ export function PrimaryButton({
       type={type}
       onClick={onClick}
       disabled={disabled || loading}
+      aria-busy={loading || undefined}
       className="w-full h-[55px] rounded-[20px] bg-[#E85102] disabled:bg-[#FADCCC] dark:disabled:bg-[#E85102]/30 text-[#FCFCFD] text-xl font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer disabled:cursor-not-allowed"
     >
-      {loading && <Loader2 className="h-5 w-5 animate-spin" />}
       {children}
     </button>
   );

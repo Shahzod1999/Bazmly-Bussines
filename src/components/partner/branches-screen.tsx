@@ -4,7 +4,6 @@
 // Ma'lumot: filiallar ro'yxati + har bir filial tafsiloti (ish vaqti, hozir ochiqmi) va bugungi bronlar soni.
 import { tr } from "@/lib/i18n";
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { orderService, venueService, type VenueTypeSlug } from "@/lib/api";
 import { AddIcon, BackIosIcon, ScheduleIcon, StoreIcon } from "./icons";
 
@@ -72,7 +71,7 @@ export function BranchesScreen({
   const closedN = vals.filter((x) => x?.open === false).length;
 
   return (
-    <div className="flex flex-col gap-5 px-5 pt-2 pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in">
+    <div className="flex flex-col gap-5 px-5 pt-2 pb-[calc(110px+var(--tg-safe-bottom))] text-left">
       <header className="flex h-[51px] items-center justify-between">
         <div className="flex items-center gap-5">
           <button type="button" onClick={onBack} aria-label={tr("Orqaga")} className="grid h-[51px] w-10 place-items-center text-[#FF6A00]">
@@ -144,7 +143,6 @@ export function BranchesScreen({
                       {x?.hours && (
                         <span className="flex items-center gap-3"><ScheduleIcon className="size-[18px] shrink-0 text-[#9CA3AF]" />{x.hours}</span>
                       )}
-                      {!x && loading && <Loader2 className="size-5 animate-spin text-[#FF6A00]" />}
                     </div>
                     <div className="flex items-center justify-between rounded-xl bg-[#F8F7F5] p-3 dark:bg-white/5">
                       <span className="flex items-center gap-2 text-[14px] font-medium text-[#374151] dark:text-white/80">

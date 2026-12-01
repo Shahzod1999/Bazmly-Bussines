@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { SPLASH_KEY } from "@/lib/theme-script";
 
 const HOLD_MS = 1900;
 const EXIT_MS = 900;
@@ -11,22 +12,28 @@ const WORD = "bussines";
  * Figma: light — oq fon, orange logo; dark — #2B2B2B fon, oq logo. Mavzuni layout'dagi skript birinchi
  * chizishdan oldin qo'yadi, shuning uchun qorong'i rejimda oq ekran "miltillamaydi".
  * Kirish: logo chapdan ochiladi, "bussines" harflab chiqadi. Chiqish: markazdan to'q sariq to'lqin,
- * ortidan sahifa ochiladi; sahifa elementlari (.enter-up) shu paytda boshlanadi.
+ * ortidan sahifa ochiladi. Ilova ochilganda bir marta ko'rinadi.
  */
 export default function SplashScreen() {
   const [phase, setPhase] = useState<"in" | "out" | "done">("in");
 
   useEffect(() => {
+    if (document.documentElement.dataset.splash === "off") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPhase("done");
+      return;
+    }
+    try {
+      sessionStorage.setItem(SPLASH_KEY, "1");
+    } catch {
+      // sessionStorage yo'q — keyingi yuklanishda yana ko'rinadi
+    }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const hold = reduced ? 900 : HOLD_MS;
     const exit = setTimeout(() => setPhase("out"), hold);
-    const enter = setTimeout(() => {
-      document.documentElement.dataset.entered = "true";
-    }, hold + (reduced ? 0 : 250));
     const remove = setTimeout(() => setPhase("done"), hold + EXIT_MS);
     return () => {
       clearTimeout(exit);
-      clearTimeout(enter);
       clearTimeout(remove);
     };
   }, []);

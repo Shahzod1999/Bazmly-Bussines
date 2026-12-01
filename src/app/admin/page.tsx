@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { PanelBottomNav, PanelTopBar } from "@/components/partner/chrome";
 import { OrdersTab } from "@/components/partner/orders-tab";
 import { HomeTab } from "@/components/partner/home-tab";
+import { takePanelNotice } from "@/lib/panel-notice";
 import { publishVenue } from "@/lib/publish-venue";
 import { MenuTab } from "@/components/partner/menu-tab";
 import { CateringPackages } from "@/components/partner/catering-packages";
@@ -102,7 +103,7 @@ export default function AdminPage() {
   // Active Venue Selection
   const [activeVenueId, setActiveVenueId] = useState<number | null>(null);
   const [venuesList, setVenuesList] = useState<VenueRead[]>([]);
-  const [partnerName, setPartnerName] = useState("Tinchlik Plaza");
+  const [partnerName, setPartnerName] = useState("");
   // Muassasa ma'lumotlari backend'dan (/venues/{id}) — qo'lda yozilgan qiymatlarsiz
   const [venueHours, setVenueHours] = useState("");
   const [partnerLocation, setPartnerLocation] = useState("");
@@ -132,7 +133,10 @@ export default function AdminPage() {
   const [allMenuItems, setAllMenuItems] = useState<MenuItemListItem[]>([]);
   const [totalMenuCount, setTotalMenuCount] = useState<number>(0);
   const [categories, setCategories] = useState<MenuCategoryRead[]>([]);
-  const [loadingData, setLoadingData] = useState(false);
+  /** Bir marta yuklangan bo'limlar: qayta kirilganda eski ma'lumot ko'rinib turadi, bo'sh holat chaqnamaydi */
+  const [loadedViews, setLoadedViews] = useState<ReadonlySet<string>>(() => new Set());
+  const [categoryLoading, setCategoryLoading] = useState(false);
+  const [sessionError, setSessionError] = useState("");
   const [noVenue, setNoVenue] = useState(false);
 
   // Tab State: "home" | "bookings" | "menu" | "staff" | "settings"
@@ -181,9 +185,12 @@ export default function AdminPage() {
   const [isSubmittingMenu, setIsSubmittingMenu] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<MenuItemListItem | null>(null);
 
-  const showToast = (msg: string) => {
+  const toastTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToast = (msg: string, ms = 3000) => {
+    // Yangi xabar avvalgisining taymeri bilan erta yopilib qolmasin
+    if (toastTimer.current) clearTimeout(toastTimer.current);
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(""), 3000);
+    toastTimer.current = setTimeout(() => setToastMessage(""), ms);
   };
 
   // Hamkor sessiyasi: faqat mavjud token va backend'dagi muassasa bilan ishlaydi.
@@ -342,6 +349,13 @@ export default function AdminPage() {
 
   const initDoneRef = React.useRef(false);
 
+  const startSession = () => {
+    setSessionError("");
+    ensurePartnerSession()
+      .then(() => refreshUser())
+      .catch((err) => setSessionError(err instanceof Error && err.message ? err.message : tr("Noma'lum xatolik")));
+  };
+
   // Auth check and initial load - run ONLY once on mount
   useEffect(() => {
     setMounted(true);
@@ -353,10 +367,11 @@ export default function AdminPage() {
     const name = user?.first_name || "";
     setPartnerName(name);
 
-    ensurePartnerSession()
-      .then(() => refreshUser())
-      .catch((e) => console.error("Partner session init error:", e));
-  }, [ensurePartnerSession, user, refreshUser]);
+    startSession();
+    const notice = takePanelNotice();
+    if (notice) showToast(notice, 6000);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Joriy hamkor guruhi ID'si; noma'lum bo'lsa null (avval 1 ga — boshqa hamkorning guruhiga — tushib qolardi) */
   const resolveGroupId = (): number | null => {
@@ -384,7 +399,6 @@ export default function AdminPage() {
   // Load venue data whenever activeVenueId or tab changes
   const loadVenueData = useCallback(async () => {
     if (!activeVenueId) return;
-    setLoadingData(true);
     try {
       const currentGroup = resolveGroupId();
     if (!currentGroup) return;
@@ -439,7 +453,7 @@ export default function AdminPage() {
         }
       }
     } finally {
-      setLoadingData(false);
+      setLoadedViews((prev) => new Set(prev).add(`${activeVenueId}:${activeTab}:${homeView}`));
     }
   }, [activeVenueId, activeTab, myGroupId, selectedMenuCategory, homeView, bookingDays, fetchBookings]);
 
@@ -527,8 +541,11 @@ export default function AdminPage() {
     }
   };
 
+  const generatingTables = React.useRef(false);
   const handleGenerateTables = async () => {
-    setLoadingData(true);
+    // Ikki marta bosilsa 16 ta stol yaratilib qolmasin
+    if (generatingTables.current) return;
+    generatingTables.current = true;
     try {
       showToast(tr("Stollar generatsiya qilinmoqda..."));
       const session = await ensurePartnerSession();
@@ -542,7 +559,7 @@ export default function AdminPage() {
       console.error("Bulk tables error:", err);
       showToast(err?.message || tr("Stollarni yaratishda xatolik yuz berdi."));
     } finally {
-      setLoadingData(false);
+      generatingTables.current = false;
     }
   };
 
@@ -756,7 +773,8 @@ export default function AdminPage() {
       setMenuItems(allMenuItems);
       return;
     }
-    setLoadingData(true);
+    setMenuItems([]);
+    setCategoryLoading(true);
     try {
       const items = await partnerService.listMenuItems(
         activeVenueId,
@@ -766,7 +784,7 @@ export default function AdminPage() {
     } catch {
       setMenuItems([]);
     } finally {
-      setLoadingData(false);
+      setCategoryLoading(false);
     }
   };
 
@@ -877,14 +895,9 @@ export default function AdminPage() {
     }
   };
 
-  if (!mounted || !authorized) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top))] bg-[var(--background)]">
-        <Loader2 className="animate-spin h-10 w-10 text-primary" />
-        <p className="mt-4 text-xs font-semibold text-zinc-500">{tr("Yuklanmoqda...")}</p>
-      </div>
-    );
-  }
+  if (!mounted || !authorized) return null;
+
+  const viewLoading = !noVenue && !sessionError && !loadedViews.has(`${activeVenueId}:${activeTab}:${homeView}`);
 
   const activeStatus: string | undefined = venuesList.find((v) => v.id === activeVenueId)?.status;
   const publishError = activeVenueId ? publishErrors[activeVenueId] : undefined;
@@ -902,9 +915,19 @@ export default function AdminPage() {
     >
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-[calc(var(--tg-safe-top)+16px)] left-1/2 transform -translate-x-1/2 z-[100] px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-xl animate-fade-in flex items-center gap-2 border border-white/20">
+        <div className="fixed top-[calc(var(--tg-safe-top)+16px)] left-1/2 transform -translate-x-1/2 z-[100] px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-xl flex items-center gap-2 border border-white/20">
           <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-white" />
           <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* Sessiya yuklanmadi (aloqa yoki server xatosi): bo'sh panel o'rniga sabab va qayta urinish */}
+      {sessionError && (
+        <div role="alert" className="mx-[18px] mt-3 rounded-2xl border border-[#FFE1CC] bg-[#FFF0E5] px-4 py-3 text-[14px] text-[#0F172A]">
+          <p className="font-semibold">{sessionError}</p>
+          <button type="button" onClick={startSession} className="mt-3 h-10 rounded-lg bg-[#FF6A00] px-4 text-[14px] font-medium text-white active:scale-95">
+            {tr("Qayta urinish")}
+          </button>
         </div>
       )}
 
@@ -933,7 +956,7 @@ export default function AdminPage() {
         >
               {/* Venue Switcher Dropdown */}
               {showVenueDropdown && (
-                <div className="absolute top-12 left-0 w-64 rounded-2xl bg-[#2C2C2E] border border-white/10 shadow-2xl p-2 z-50 animate-scale-up text-left">
+                <div className="absolute top-12 left-0 w-64 rounded-2xl bg-[#2C2C2E] border border-white/10 shadow-2xl p-2 z-50 text-left">
                   <div className="px-3 py-1.5 text-[10px] font-bold text-zinc-400 uppercase">
                     {tr("Mening filiallarim (")}{venuesList.length})
                   </div>
@@ -983,7 +1006,7 @@ export default function AdminPage() {
           bookings={bookings}
           tableBoard={tableBoard}
           zones={zones}
-          loading={loadingData}
+          loading={viewLoading}
           onConfirm={(id) => handleBookingAction(id, "confirmed")}
           onReject={(id) => handleBookingAction(id, "rejected")}
           onCheckIn={() => setShowCheckInModal(true)}
@@ -1039,7 +1062,7 @@ export default function AdminPage() {
           bookings={bookings}
           tableBoard={tableBoard}
           zones={zones}
-          loading={loadingData}
+          loading={viewLoading}
           onConfirm={(id) => handleBookingAction(id, "confirmed")}
           onReject={(id) => handleBookingAction(id, "rejected")}
           onCheckIn={() => setShowCheckInModal(true)}
@@ -1059,7 +1082,7 @@ export default function AdminPage() {
             items={menuItems}
             totalCount={totalMenuCount}
             selected={selectedMenuCategory}
-            loading={loadingData}
+            loading={viewLoading || categoryLoading}
             hasNotice={pendingCount > 0}
             onSelectCategory={handleSelectCategory}
             onAddCategory={() => setShowAddCategoryModal(true)}
@@ -1071,7 +1094,7 @@ export default function AdminPage() {
 
           {/* Modal 1: Add Category Modal */}
           {showAddCategoryModal && (
-            <div className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-end justify-center animate-fade-in">
+            <div className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-end justify-center">
               <div className="absolute inset-0" onClick={() => setShowAddCategoryModal(false)} />
               <div
                 className={`w-full max-w-md rounded-t-[32px] px-6 pt-4 pb-[calc(32px+var(--tg-safe-bottom))] flex flex-col gap-4 z-10 border-t relative text-left ${
@@ -1137,7 +1160,6 @@ export default function AdminPage() {
                     disabled={isSubmittingMenu}
                     className="w-full py-3.5 bg-[#FF5A00] hover:bg-[#FF5A00]/90 text-white font-extrabold text-xs rounded-2xl shadow-lg mt-2 cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
                   >
-                    {isSubmittingMenu && <Loader2 className="h-4 w-4 animate-spin" />}
                     <span>{tr("Toifani saqlash")}</span>
                   </button>
                 </form>
@@ -1160,7 +1182,7 @@ export default function AdminPage() {
 
           {/* Modal 3: Delete Confirmation Modal */}
           {itemToDelete && (
-            <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+            <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
               <div className="absolute inset-0" onClick={() => setItemToDelete(null)} />
               <div
                 className={`w-full max-w-sm rounded-3xl p-6 flex flex-col gap-4 z-10 border text-center ${
@@ -1192,7 +1214,6 @@ export default function AdminPage() {
                     onClick={() => handleDeleteMenuItem(itemToDelete.id)}
                     className="flex-1 py-3 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-md shadow-red-500/20 cursor-pointer disabled:opacity-50"
                   >
-                    {isSubmittingMenu && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     <span>{tr("O'chirish")}</span>
                   </button>
                 </div>
@@ -1208,7 +1229,7 @@ export default function AdminPage() {
           <StaffTab
             staff={staff}
             counts={staffCounts}
-            loading={loadingData}
+            loading={viewLoading}
             submitting={isSubmittingStaff}
             loadRoles={loadStaffRoles}
             onToggleActive={handleToggleStaffActive}
@@ -1217,7 +1238,7 @@ export default function AdminPage() {
 
           {/* Created Staff Invitation Credentials Modal */}
           {createdInvitation && (
-            <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+            <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
               <div
                 className={`w-full max-w-sm rounded-3xl p-6 flex flex-col gap-4 z-10 border relative text-left shadow-2xl ${
                   isDark ? "bg-[#2C2C2E] border-white/10" : "bg-white border-zinc-200"
@@ -1291,7 +1312,7 @@ export default function AdminPage() {
                     disabled={isSubmittingStaff}
                     className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all cursor-pointer disabled:opacity-50"
                   >
-                    {isSubmittingStaff ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                    <Check className="w-4 h-4" />
                     <span>{tr("Darhol faollashtirish (ro'yxatga qo'shish)")}</span>
                   </button>
                   <button
@@ -1314,7 +1335,7 @@ export default function AdminPage() {
 
       {/* Faollashtirilgan xodimning yangi paroli — bir marta ko'rsatiladi */}
       {activatedStaff && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 animate-fade-in">
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className={`w-full max-w-sm rounded-3xl p-6 flex flex-col gap-4 text-left ${isDark ? "bg-[#2C2C2E]" : "bg-white"}`}>
             <h3 className="text-base font-bold">{activatedStaff.name}{" "}{tr("faollashtirildi")}</h3>
             <p className="text-xs text-zinc-500">
@@ -1364,7 +1385,7 @@ export default function AdminPage() {
 
       {/* QR Check-in Modal */}
       {showCheckInModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center animate-fade-in p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
           <div className="absolute inset-0" onClick={() => setShowCheckInModal(false)} />
           <div
             className={`w-full max-w-md rounded-[32px] p-6 flex flex-col gap-4 z-10 border relative text-left shadow-2xl ${
@@ -1393,7 +1414,7 @@ export default function AdminPage() {
             </div>
 
             {checkInResult ? (
-              <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center space-y-3 animate-scale-up">
+              <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center space-y-3">
                 <div className="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/20">
                   <Check className="w-6 h-6 stroke-[3px]" />
                 </div>
@@ -1458,14 +1479,8 @@ export default function AdminPage() {
                   disabled={checkInLoading}
                   className="w-full py-4 bg-[#FF6B00] hover:bg-[#E05000] text-white font-extrabold text-xs tracking-wider rounded-2xl shadow-lg shadow-[#FF6B00]/20 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
                 >
-                  {checkInLoading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <CheckCircle2 className="h-4 w-4" />
-                      <span>{tr("MIJOZNI QABUL QILISH (CHECK-IN)")}</span>
-                    </>
-                  )}
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>{tr("MIJOZNI QABUL QILISH (CHECK-IN)")}</span>
                 </button>
               </form>
             )}
@@ -1476,7 +1491,7 @@ export default function AdminPage() {
       {/* Add Venue Modal */}
       {/* Yangi filial qo'shish — Figma 3149:9390 (to'liq ekran) */}
       {showAddVenueModal && (
-        <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col bg-white text-left animate-fade-in dark:bg-[#1E1E1E]">
+        <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col bg-white text-left dark:bg-[#1E1E1E]">
           <header className="relative flex h-[75px] shrink-0 items-center justify-center border-b border-[#E5E7EB] px-4 pt-[var(--tg-safe-top)] box-content dark:border-white/10">
             <button type="button" onClick={() => setShowAddVenueModal(false)} aria-label={tr("Orqaga")} className="absolute left-4 grid h-[51px] w-10 place-items-center text-[#FF6A00]">
               <svg viewBox="0 0 24 24" className="size-6" fill="currentColor" aria-hidden="true"><path d="M17.77 3.77L16 2 6 12l10 10 1.77-1.77L9.54 12z" /></svg>
@@ -1596,7 +1611,6 @@ export default function AdminPage() {
                     disabled={isAddingVenue}
                     className="mt-2 flex h-14 shrink-0 items-center justify-center gap-2 rounded-[64px] bg-[#FF6A00] text-[18px] font-bold text-white disabled:opacity-60 active:scale-[0.99]"
                   >
-                    {isAddingVenue && <Loader2 className="size-5 animate-spin" />}
                     {tr("Filialni qo‘shish")}
                   </button>
                   <p className="text-center text-[12px] text-[#6B7280]">{tr("Filial qo‘shilgach, mijozlar katalogida ko‘rinadi.")}</p>

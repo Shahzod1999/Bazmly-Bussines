@@ -11,7 +11,7 @@
 import { tr } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { CATERING_LIMITS, hallService, type CateringPhoto, type HallCatering, type HallSettingsRead } from "@/lib/api";
 import { CateringPhotos } from "./catering-photos";
 import { ArrowLeftIcon } from "./settings-icons";
@@ -178,7 +178,7 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
 
     // Portal: Menyu konteyneri animatsiyasi o'z qatlamini yaratadi, oyna uning ichida pastki menyu ostida qolardi
     return createPortal(
-      <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col overflow-y-auto bg-[var(--background)] px-[18px] pt-[calc(var(--tg-safe-top)+24px)] pb-[calc(24px+var(--tg-safe-bottom))] text-left animate-fade-in">
+      <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col overflow-y-auto bg-[var(--background)] px-[18px] pt-[calc(var(--tg-safe-top)+24px)] pb-[calc(24px+var(--tg-safe-bottom))] text-left">
         <div className="flex flex-col gap-4">
           <button type="button" onClick={() => !saving && setEditing(null)} className="flex items-center gap-2.5 text-left text-black dark:text-white">
             <ArrowLeftIcon className="size-8 shrink-0" />
@@ -279,13 +279,7 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
   }
 
   // ---------- Menyu ko'rinishi ----------
-  if (loading) {
-    return (
-      <div className="flex flex-1 justify-center py-24">
-        <Loader2 className="size-8 animate-spin text-[#FF6A00]" aria-label={tr("Yuklanmoqda")} />
-      </div>
-    );
-  }
+  if (loading) return null;
   if (loadError || !settings) {
     return (
       <div className="mt-24 flex flex-col items-center gap-3 px-6 text-center">

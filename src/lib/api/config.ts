@@ -58,46 +58,47 @@ export function clearTokens() {
   document.cookie = "access_token=; path=/; max-age=0";
 }
 
-let isRefreshing = false;
-let refreshSubscribers: ((token: string) => void)[] = [];
+/** Bir vaqtda bitta yangilash: parallel so'rovlar shu natijani kutadi */
+let refreshing: Promise<RefreshResult> | null = null;
 
-function onTokenRefreshed(newToken: string) {
-  refreshSubscribers.forEach((cb) => cb(newToken));
-  refreshSubscribers = [];
-}
+/** token — yangilandi; "rejected" — server rad etdi (qayta kirish kerak); "offline" — aloqa yoki server xatosi (sessiya saqlanadi) */
+type RefreshResult = { token: string } | "rejected" | "offline";
 
-function addRefreshSubscriber(cb: (token: string) => void) {
-  refreshSubscribers.push(cb);
-}
-
-async function tryRefreshToken(): Promise<string | null> {
+async function requestRefresh(): Promise<RefreshResult> {
   const refreshToken = getRefreshToken();
-  if (!refreshToken) {
-    clearTokens();
-    return null;
-  }
-
+  if (!refreshToken) return "rejected";
   try {
     const res = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
-
-    if (!res.ok) {
-      clearTokens();
-      return null;
-    }
-
+    if (res.status === 429 || res.status >= 500) return "offline";
+    if (!res.ok) return "rejected";
     const data: TokenPair = await res.json();
-    setTokens({
-      access_token: data.access_token,
-      refresh_token: data.refresh_token,
-    });
-    return data.access_token;
+    setTokens({ access_token: data.access_token, refresh_token: data.refresh_token });
+    return { token: data.access_token };
   } catch {
-    clearTokens();
-    return null;
+    return "offline";
+  }
+}
+
+function refreshTokens(): Promise<RefreshResult> {
+  refreshing ??= requestRefresh().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+/** Aloqa xatosi: status 0 (brauzerning "Failed to fetch" matni o'rniga tushunarli xabar) */
+const offlineError = () => new BazmlyApiError(0, { code: "network_error", message: tr("Internet aloqasini tekshiring.") });
+
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    throw offlineError();
   }
 }
 
@@ -134,45 +135,20 @@ export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}):
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  let response = await fetch(url, {
-    ...restOptions,
-    headers,
-  });
+  let response = await send(url, { ...restOptions, headers });
 
-  // Handle 401 token refresh
+  // Token eskirgan: bir marta yangilab, so'rov qaytariladi
   if (response.status === 401 && !skipAuth) {
-    if (getRefreshToken()) {
-      if (!isRefreshing) {
-        isRefreshing = true;
-        const newToken = await tryRefreshToken();
-        isRefreshing = false;
-
-        if (newToken) {
-          onTokenRefreshed(newToken);
-          headers.set("Authorization", `Bearer ${newToken}`);
-          response = await fetch(url, { ...restOptions, headers });
-        } else {
-          clearTokens();
-          if (typeof window !== "undefined") {
-            window.dispatchEvent(new Event("auth:logout"));
-          }
-        }
-      } else {
-        // Wait for existing refresh to complete
-        const retryPromise = new Promise<Response>((resolve) => {
-          addRefreshSubscriber(async (newToken) => {
-            headers.set("Authorization", `Bearer ${newToken}`);
-            const retryRes = await fetch(url, { ...restOptions, headers });
-            resolve(retryRes);
-          });
-        });
-        response = await retryPromise;
-      }
-    } else {
+    // Boshqa so'rov tokenni allaqachon yangilagan bo'lsa — yangisi bilan qaytariladi
+    const latest = getAccessToken();
+    const result: RefreshResult = latest && latest !== token ? { token: latest } : await refreshTokens();
+    if (result === "offline") throw offlineError();
+    if (result === "rejected") {
       clearTokens();
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new Event("auth:logout"));
-      }
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("auth:logout"));
+    } else {
+      headers.set("Authorization", `Bearer ${result.token}`);
+      response = await send(url, { ...restOptions, headers });
     }
   }
 

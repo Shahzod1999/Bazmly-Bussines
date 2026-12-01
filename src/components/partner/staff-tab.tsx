@@ -3,7 +3,6 @@
 // Figma (hamkor, telefon): "Hodimlar" ro'yxati 3294:9489, "Xodim qo'shish" 3294:9364, lavozim tanlash 3147:8308.
 import { tr } from "@/lib/i18n";
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
 import type { StaffCountsRead, StaffRoleRead, VenueStaffListItem } from "@/lib/api";
 import { AddIcon, BackIosIcon, BadgeIcon, CallFillIcon, ChevronIcon, ExpandMoreIcon, InfoIcon, MoreVertIcon, PersonIcon } from "./icons";
 
@@ -77,10 +76,9 @@ export function StaffTab({
   // ---- Lavozim tanlash (3147:8308) ----
   if (view === "role") {
     return (
-      <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in">
+      <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left">
         {formHeader(tr("Xodim qo‘shish"), () => setView("add"))}
         <div className="mt-5 flex flex-col gap-3 px-[18px]">
-          {!roles && !rolesError && <Loader2 className="mx-auto my-8 size-7 animate-spin text-[#FF6A00]" />}
           {rolesError && <p className="py-8 text-center text-[14px] text-[#94A3B8]">{tr("Lavozimlarni yuklab bo‘lmadi")}</p>}
           {roles?.map((r) => (
             <button
@@ -117,7 +115,7 @@ export function StaffTab({
             setView("list");
           }
         }}
-        className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in"
+        className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left"
       >
         {formHeader(tr("Xodim qo‘shish"), () => setView("list"))}
         <div className="mt-5 flex flex-col gap-8 px-[30px]">
@@ -150,7 +148,6 @@ export function StaffTab({
               <p className="text-[14px] leading-[17px] text-black">{tr("Login va vaqtinchalik parol avtomatik yaratiladi — keyingi oynada ko‘rsatiladi, ularni xodimga yetkazing.")}</p>
             </div>
             <button type="submit" disabled={submitting || !name.trim() || !phone.trim()} className="flex h-14 items-center justify-center gap-2 rounded-[64px] bg-[#FF6A00] text-[16px] font-medium text-white disabled:bg-[#FADCCC]">
-              {submitting && <Loader2 className="size-4 animate-spin" />}
               {tr("Xodimni taklif qilish")}
             </button>
           </div>
@@ -168,7 +165,7 @@ export function StaffTab({
     { id: "inactive", label: tr("Noaktiv") },
   ];
   return (
-    <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in" onClick={() => setMenuFor(null)}>
+    <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left" onClick={() => setMenuFor(null)}>
       <header className="flex flex-col gap-1 border-b border-[#E5E7EB] pt-0 dark:border-white/10">
         <div className="flex h-[68px] items-center justify-between pl-5 pr-[18px]">
           <h1 className="text-[16px] font-bold text-[#111827] dark:text-white">{tr("Hodimlar")}</h1>
@@ -196,9 +193,7 @@ export function StaffTab({
       </header>
 
       <main className="mt-5 flex flex-col gap-3 px-[18px]">
-        {loading ? (
-          <Loader2 className="mx-auto my-10 size-7 animate-spin text-[#FF6A00]" />
-        ) : shown.length === 0 ? (
+        {loading && shown.length === 0 ? null : shown.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-12 text-center">
             <p className="text-[14px] text-[#94A3B8]">{staff.length === 0 ? tr("Hali xodimlar qo‘shilmagan") : tr("Bu bo‘limda xodim yo‘q")}</p>
             {staff.length === 0 && (
