@@ -18,6 +18,7 @@ import {
   StaffCountsRead,
   StaffRoleRead,
   StaffRoleScope,
+  VenueStaffUpdate,
   StaffInvitationCreate,
   StaffInvitationCreated,
   InvitationAccept,
@@ -224,6 +225,15 @@ export const partnerService = {
       params: { phone },
       body: JSON.stringify(data),
       skipAuth: true,
+    });
+  },
+
+  /** Hodimni tahrirlash: egasini tahrirlab bo'lmaydi (server rad etadi) */
+  async updateStaff(staffId: number | string, venueId: number | string, data: VenueStaffUpdate): Promise<VenueStaffListItem> {
+    return apiFetch<VenueStaffListItem>(`/api/v1/venue/staff/${staffId}`, {
+      method: "PATCH",
+      params: { venue_id: venueId },
+      body: JSON.stringify(data),
     });
   },
 

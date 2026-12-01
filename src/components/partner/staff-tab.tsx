@@ -25,6 +25,8 @@ const matches = (m: VenueStaffListItem, f: Filter) => {
   return n.includes("ofits") || n.includes("waiter");
 };
 
+const staffName = (m: VenueStaffListItem) => [m.user.first_name, m.user.last_name].filter(Boolean).join(" ") || tr("Xodim");
+
 export function StaffTab({
   staff,
   counts,
@@ -32,6 +34,7 @@ export function StaffTab({
   submitting,
   loadRoles,
   onToggleActive,
+  onChangeRole,
   onInvite,
 }: {
   staff: VenueStaffListItem[];
@@ -40,6 +43,8 @@ export function StaffTab({
   submitting: boolean;
   loadRoles: () => Promise<StaffRoleRead[]>;
   onToggleActive: (id: number, active: boolean) => void;
+  /** null — saqlandi, aks holda xato matni */
+  onChangeRole: (member: VenueStaffListItem, roleId: number) => Promise<string | null>;
   /** true qaytarsa — forma yopiladi */
   onInvite: (data: { name: string; phone: string; roleId: number }) => Promise<boolean>;
 }) {
@@ -51,6 +56,11 @@ export function StaffTab({
   const [role, setRole] = useState<StaffRoleRead | null>(null);
   const [roles, setRoles] = useState<StaffRoleRead[] | null>(null);
   const [rolesError, setRolesError] = useState(false);
+  /** Lavozimi o'zgartirilayotgan hodim (bo'lmasa — yangi hodim uchun tanlanadi) */
+  const [editing, setEditing] = useState<VenueStaffListItem | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState("");
 
   useEffect(() => {
     if (view === "list" || roles || rolesError) return;
@@ -73,11 +83,29 @@ export function StaffTab({
     </div>
   );
 
+  const selectedRole = editing ? picked : role?.id;
+  const closeEdit = () => {
+    if (saving) return;
+    setEditing(null);
+    setView("list");
+  };
+  const saveRole = async () => {
+    if (!editing || picked === null || saving) return;
+    setSaving(true);
+    setEditError("");
+    const failed = await onChangeRole(editing, picked);
+    setSaving(false);
+    if (failed) return setEditError(failed);
+    setEditing(null);
+    setView("list");
+  };
+
   // ---- Lavozim tanlash (3147:8308) ----
   if (view === "role") {
     return (
       <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left">
-        {formHeader(tr("Xodim qo‘shish"), () => setView("add"))}
+        {editing ? formHeader(tr("Lavozimni o‘zgartirish"), closeEdit) : formHeader(tr("Xodim qo‘shish"), () => setView("add"))}
+        {editing && <p className="mt-5 px-[18px] text-[16px] font-semibold text-black dark:text-white">{staffName(editing)}</p>}
         <div className="mt-5 flex flex-col gap-3 px-[18px]">
           {rolesError && (
             <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center text-[14px] text-[#94A3B8]">
@@ -90,16 +118,35 @@ export function StaffTab({
             <button
               key={r.id}
               type="button"
+              disabled={saving}
+              aria-pressed={selectedRole === r.id}
               onClick={() => {
+                if (editing) {
+                  setEditError("");
+                  return setPicked(r.id);
+                }
                 setRole(r);
                 setView("add");
               }}
-              className={`flex h-[52px] items-center justify-between rounded-[14px] border px-3 text-[16px] text-black dark:text-white ${role?.id === r.id ? "border-[#FF6A00] dark:bg-[#3B3B3B]" : "border-[#5C5C5C] dark:bg-[#3B3B3B]"}`}
+              className={`flex h-[52px] items-center justify-between rounded-[14px] border px-3 text-[16px] text-black dark:text-white ${selectedRole === r.id ? "border-[#FF6A00] dark:bg-[#3B3B3B]" : "border-[#5C5C5C] dark:bg-[#3B3B3B]"}`}
             >
               {r.name}
-              <ChevronIcon className="size-6 text-black dark:text-white" />
+              {!editing && <ChevronIcon className="size-6 text-black dark:text-white" />}
             </button>
           ))}
+          {editing && (
+            <>
+              {editError && <p role="alert" className="text-center text-[14px] text-[#EF4444]">{editError}</p>}
+              <button
+                type="button"
+                disabled={saving || picked === null || picked === editing.staff_role_id || !roles?.some((r) => r.id === picked)}
+                onClick={saveRole}
+                className="mt-4 flex h-14 items-center justify-center rounded-[64px] bg-[#FF6A00] text-[16px] font-medium text-white disabled:bg-[#FADCCC] dark:disabled:bg-[#FF6A00]/40"
+              >
+                {saving ? tr("Saqlanmoqda...") : tr("Saqlash")}
+              </button>
+            </>
+          )}
         </div>
       </div>
     );
@@ -210,7 +257,7 @@ export function StaffTab({
           </div>
         ) : (
           shown.map((m) => {
-            const fullName = [m.user.first_name, m.user.last_name].filter(Boolean).join(" ") || tr("Xodim");
+            const fullName = staffName(m);
             return (
               <div key={m.id} className={`relative flex h-[100px] items-center justify-between rounded-[12px] border bg-white py-4 pl-4 pr-0.5 dark:bg-[#3B3B3B] ${m.is_active ? "border-[#F3F4F6]" : "border-[#F5F6F8]"} dark:border-[#3B3B3B]`}>
                 <div className="flex min-w-0 items-center gap-4">
@@ -246,6 +293,22 @@ export function StaffTab({
                 </button>
                 {menuFor === m.id && (
                   <div className="absolute right-3 top-[70px] z-20 min-w-[170px] rounded-xl border border-[#E5E7EB] bg-white p-1 shadow-lg dark:border-[#5C5C5C] dark:bg-[#2C2C2C]">
+                    {/* Tarmoq darajasidagi hodim (egasi) tahrirlanmaydi */}
+                    {m.venue_id !== null && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuFor(null);
+                          setEditError("");
+                          setPicked(m.staff_role_id);
+                          setEditing(m);
+                          setView("role");
+                        }}
+                        className="w-full rounded-lg px-3 py-2.5 text-left text-[14px] font-medium text-[#111827] hover:bg-[#F3F4F6] dark:text-white dark:hover:bg-white/10"
+                      >
+                        {tr("Lavozimni o‘zgartirish")}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {

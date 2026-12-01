@@ -690,6 +690,20 @@ export default function AdminPage() {
   // Lavozimlar faqat backenddan: taxminiy id bilan hodimga noto'g'ri lavozim (va ruxsat) berilib qolmasin
   const loadStaffRoles = useCallback(() => partnerService.listStaffRoles("venue"), []);
 
+  /** null — saqlandi, aks holda xato matni */
+  const handleChangeStaffRole = async (member: VenueStaffListItem, roleId: number): Promise<string | null> => {
+    if (member.venue_id === null) return tr("Lavozimni o‘zgartirib bo‘lmadi");
+    try {
+      // Ruxsat hodim ishlaydigan filial bo'yicha tekshiriladi
+      const updated = await partnerService.updateStaff(member.id, member.venue_id, { staff_role_id: roleId });
+      setStaff((prev) => prev.map((s) => (s.id === member.id ? updated : s)));
+      showToast(tr("Lavozim o‘zgartirildi"));
+      return null;
+    } catch (err) {
+      return (err instanceof Error && err.message) || tr("Lavozimni o‘zgartirib bo‘lmadi");
+    }
+  };
+
   const handleToggleStaffActive = async (staffId: number, currentActive: boolean) => {
     if (!activeVenueId) return;
     const currentGroup = resolveGroupId();
@@ -1236,6 +1250,7 @@ export default function AdminPage() {
             submitting={isSubmittingStaff}
             loadRoles={loadStaffRoles}
             onToggleActive={handleToggleStaffActive}
+            onChangeRole={handleChangeStaffRole}
             onInvite={handleAddStaff}
           />
 

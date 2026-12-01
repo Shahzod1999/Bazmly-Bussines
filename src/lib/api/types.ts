@@ -908,6 +908,13 @@ export interface VenueStaffListItem {
   user: UserListItem;
 }
 
+export interface VenueStaffUpdate {
+  first_name?: string | null;
+  last_name?: string | null;
+  staff_role_id?: number | null;
+  is_active?: boolean | null;
+}
+
 export interface StaffInvitationCreate {
   full_name: string;
   phone: string;
