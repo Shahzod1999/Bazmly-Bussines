@@ -32,11 +32,22 @@
   --foreground: #F3F4F6;
 }
 
+/* Shrift yuklanguncha va unda yo'q belgilar (kirill, U+02BB) uchun: next/font/google bergan o'lchamlar */
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial");
+  ascent-override: 98.88%;
+  descent-override: 21.15%;
+  line-gap-override: 0%;
+  size-adjust: 104.98%;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   transition: background-color 0.3s ease, color 0.3s ease;
-  font-family: var(--font-plus-jakarta-sans), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-jakarta-latin), var(--font-jakarta-latin-ext), var(--font-jakarta-vietnamese),
+    var(--font-jakarta-cyrillic-ext), "Plus Jakarta Sans Fallback", system-ui, -apple-system, sans-serif;
 }
 
 /* Premium micro-interactions and custom utility styles */
