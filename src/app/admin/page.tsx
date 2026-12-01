@@ -269,6 +269,13 @@ export default function AdminPage() {
           minAdvanceDays: v.min_advance_booking_days ?? 1,
           opens: day?.opens_at?.slice(0, 5) ?? "",
           closes: day?.closes_at?.slice(0, 5) ?? "",
+          address: {
+            districtId: v.district_id,
+            street: v.street,
+            house: v.house_number ?? "",
+            lat: Number(v.latitude),
+            lng: Number(v.longitude),
+          },
           workdays: Array.from({ length: 7 }, (_, i) => {
             const h = d.working_hours.find((x) => x.weekday === i);
             return d.working_hours.length === 0 ? true : !!h && !h.is_closed;
@@ -294,6 +301,15 @@ export default function AdminPage() {
       if (next.venueType !== prev.venueType) patch.venue_type = next.venueType;
       if (next.totalSeats !== prev.totalSeats) patch.total_seats = next.totalSeats;
       if (next.minAdvanceDays !== prev.minAdvanceDays) patch.min_advance_booking_days = next.minAdvanceDays;
+      const from = prev.address;
+      const to = next.address;
+      if (to.districtId !== from.districtId) patch.district_id = to.districtId;
+      if (to.street !== from.street) patch.street = to.street;
+      if (to.house !== from.house) patch.house_number = to.house;
+      if (to.lat !== from.lat || to.lng !== from.lng) {
+        patch.latitude = to.lat;
+        patch.longitude = to.lng;
+      }
       if (Object.keys(patch).length) await partnerService.updateVenue(activeVenueId, patch);
       const hoursChanged = next.opens !== prev.opens || next.closes !== prev.closes || next.workdays.join() !== prev.workdays.join();
       if (hoursChanged && next.opens && next.closes) {
@@ -305,6 +321,7 @@ export default function AdminPage() {
         setVenueHours(`${next.opens} - ${next.closes}`);
       }
       setVenueSettings(next);
+      setPartnerLocation([to.street, to.house].filter(Boolean).join(", "));
       if (patch.name) {
         setPartnerName(next.name);
         setVenuesList((p) => p.map((v) => (v.id === activeVenueId ? { ...v, name: next.name } : v)));

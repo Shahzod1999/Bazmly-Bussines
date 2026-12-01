@@ -6,6 +6,7 @@
 import React, { useState } from "react";
 import type { VenueTypeSlug } from "@/lib/api";
 import { Building2 } from "lucide-react";
+import { AddressScreen, type VenueAddress } from "./address-screen";
 import { ArrowLeftIcon, ArrowRightIcon, BellIcon, HelpIcon, LanguageIcon, LocationPinIcon, LogoutIcon, SunIcon } from "./settings-icons";
 
 export type VenueSettings = {
@@ -17,6 +18,7 @@ export type VenueSettings = {
   closes: string;
   /** 0 = dushanba ... 6 = yakshanba (API tartibi) */
   workdays: boolean[];
+  address: VenueAddress;
 };
 
 const DAYS = ["Dush", "Sesh", "Chor", "Pay", "Jum", "Shan", "Yak"];
@@ -104,7 +106,7 @@ export function SettingsTab({
   onLogout: () => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const [sub, setSub] = useState<null | "time" | "days" | "seats" | "lang">(null);
+  const [sub, setSub] = useState<null | "time" | "days" | "seats" | "lang" | "address">(null);
   const [form, setForm] = useState<VenueSettings | null>(null);
   const [draft, setDraft] = useState<VenueSettings | null>(null);
   const [error, setError] = useState("");
@@ -134,6 +136,17 @@ export function SettingsTab({
       setForm(draft);
       setSub(null);
     };
+    if (sub === "address")
+      return (
+        <AddressScreen
+          value={draft.address}
+          onBack={back}
+          onConfirm={(address) => {
+            setForm({ ...form, address });
+            setSub(null);
+          }}
+        />
+      );
     if (sub === "time")
       return (
         <SubScreen title="Vaqt sozlamalari" hint="Ma‘lumotlarni to‘g‘ri kiritilishiga e‘tiborli bo‘ling!" onBack={back} onConfirm={apply}>
@@ -234,6 +247,7 @@ export function SettingsTab({
             </div>
           </div>
           {([
+            ["address", "Manzil", [form.address.street, form.address.house].filter(Boolean).join(", ") || "Kiritilmagan"],
             ["seats", "Restorandagi umumiy joylar sonini kiriting", form.totalSeats ? `${form.totalSeats} ta` : "Kiritilmagan"],
             ["time", "Ish vaqtini belgilang", form.opens && form.closes ? `${form.opens} - ${form.closes}` : "Belgilanmagan"],
             ["days", "Ish kunlarini belgilang", daysLabel(form.workdays)],
@@ -241,8 +255,8 @@ export function SettingsTab({
             <div key={k} className="flex flex-col gap-3.5">
               <span className="text-[16px] font-medium text-black dark:text-white">{l}</span>
               <button type="button" onClick={() => { setError(""); setDraft(form); setSub(k); }} className={box}>
-                {v}
-                <ArrowRightIcon className="size-8 text-black dark:text-white" />
+                <span className="truncate">{v}</span>
+                <ArrowRightIcon className="size-8 shrink-0 text-black dark:text-white" />
               </button>
             </div>
           ))}
