@@ -158,7 +158,7 @@ export function AddressScreen({ value, onBack, onConfirm }: { value: VenueAddres
 
       {error && <p role="alert" className="mt-4 text-center text-[14px] text-[#EF4444]">{error}</p>}
       <div className="mt-auto pt-8">
-        <button type="button" onClick={confirm} disabled={!geo} className="h-14 w-full rounded-[20px] bg-[#E85102] text-[24px] font-semibold text-[#FCFCFD] disabled:bg-[#FADCCC] active:scale-[0.99]">
+        <button type="button" onClick={confirm} disabled={!geo} className="h-14 w-full rounded-[20px] bg-[#E85102] text-[24px] font-semibold text-[#FCFCFD] disabled:bg-[#FADCCC] dark:disabled:bg-[#FF6A00]/40 active:scale-[0.99]">
           {tr("Tasdiqlash")}
         </button>
       </div>

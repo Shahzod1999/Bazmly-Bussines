@@ -66,14 +66,14 @@ export function HomeTab({
         <div className="flex gap-2.5">
           {opens ? (
             <>
-              <span className="grid h-10 min-w-[70px] place-items-center rounded-[10px] bg-[#F0F0F0] px-2.5 text-[16px] font-semibold text-black dark:bg-white/10 dark:text-white">{opens.replace(/^0/, "")}</span>
-              <span className="grid h-10 min-w-[70px] place-items-center rounded-[10px] bg-[#F0F0F0] px-2.5 text-[16px] font-semibold text-black dark:bg-white/10 dark:text-white">{closes}</span>
+              <span className="grid h-10 min-w-[70px] place-items-center rounded-[10px] bg-[#F0F0F0] px-2.5 text-[16px] font-semibold text-black dark:bg-[#3B3B3B] dark:text-white">{opens.replace(/^0/, "")}</span>
+              <span className="grid h-10 min-w-[70px] place-items-center rounded-[10px] bg-[#F0F0F0] px-2.5 text-[16px] font-semibold text-black dark:bg-[#3B3B3B] dark:text-white">{closes}</span>
             </>
           ) : (
-            <span className="grid h-10 place-items-center rounded-[10px] bg-[#F0F0F0] px-2.5 text-[16px] font-semibold text-[#8D8D8D] dark:bg-white/10">{tr("Belgilanmagan")}</span>
+            <span className="grid h-10 place-items-center rounded-[10px] bg-[#F0F0F0] px-2.5 text-[16px] font-semibold text-[#8D8D8D] dark:bg-[#3B3B3B]">{tr("Belgilanmagan")}</span>
           )}
           {isOpen !== null && (
-            <span className={`grid h-10 place-items-center rounded-[10px] px-5 text-[16px] font-semibold ${isOpen ? "bg-[#DCFCE7] text-[#2DCD47]" : "bg-[#FEE2E2] text-[#EF4444]"}`}>
+            <span className={`grid h-10 place-items-center rounded-[10px] px-5 text-[16px] font-semibold ${isOpen ? "bg-[#DCFCE7] text-[#2DCD47] dark:bg-[#2DCD47] dark:text-white" : "bg-[#FEE2E2] text-[#EF4444] dark:bg-[#EF4444] dark:text-white"}`}>
               {isOpen ? tr("Ochiq") : tr("Yopiq")}
             </span>
           )}
@@ -95,7 +95,7 @@ export function HomeTab({
         </button>
 
         {/* 1 haftalik band qilishlar */}
-        <div className="rounded-[20px] bg-[#F8EBE2] dark:bg-[#2C2520]">
+        <div className="rounded-[20px] bg-[#F8EBE2] dark:bg-[#3A2D24]">
           <div className="flex items-start justify-between p-[25px] pb-0">
             <div className="flex flex-col gap-1.5">
               <span className="text-[16px] font-medium text-black dark:text-white">{tr("1 haftalik band qilishlar")}</span>
@@ -116,7 +116,7 @@ export function HomeTab({
                 <div
                   key={i}
                   style={{ height: `${Math.max(30, Math.round((count / max) * 131))}px` }}
-                  className={`flex flex-1 justify-center rounded-lg p-1.5 text-[12px] ${i === peak ? "bg-[#FF6A00] font-semibold text-white" : "bg-white font-medium text-black dark:bg-white/10 dark:text-white"}`}
+                  className={`flex flex-1 justify-center rounded-lg p-1.5 text-[12px] ${i === peak ? "bg-[#FF6A00] font-semibold text-white" : "bg-white font-medium text-black dark:bg-[#664D3E] dark:text-white"}`}
                 >
                   {count}
                 </div>
@@ -136,7 +136,7 @@ export function HomeTab({
             { title: tr("Filiallar soni"), value: branchesTotal, icon: <StoreIcon className="size-[25px]" />, onClick: onBranches },
             { title: tr("Hodimlar soni"), value: staffTotal, icon: <ProfileUsersIcon className="size-[25px]" />, onClick: onStaff },
           ].map((c) => (
-            <button key={c.title} type="button" onClick={c.onClick} className="flex h-[91px] flex-col gap-2.5 rounded-[20px] bg-[#F0F0F0] p-3.5 text-left text-black active:scale-[0.99] dark:bg-white/10 dark:text-white">
+            <button key={c.title} type="button" onClick={c.onClick} className="flex h-[91px] flex-col gap-2.5 rounded-[20px] bg-[#F0F0F0] p-3.5 text-left text-black active:scale-[0.99] dark:bg-[#3B3B3B] dark:text-white">
               <span className="flex items-center justify-between text-[14px] font-medium">
                 {c.title} <ChevronIcon className="size-[18px]" />
               </span>
@@ -149,7 +149,7 @@ export function HomeTab({
         </div>
 
         {/* 1 oylik band qilishlar */}
-        <div className="flex h-[116px] justify-between rounded-[20px] bg-[#F0F0F0] p-3.5 text-black dark:bg-white/10 dark:text-white">
+        <div className="flex h-[116px] justify-between rounded-[20px] bg-[#F0F0F0] p-3.5 text-black dark:bg-[#3B3B3B] dark:text-white">
           <div className="flex flex-col gap-2.5">
             <span className="text-[16px] font-medium">{tr("1 oylik band qilishlar")}</span>
             <span className="flex flex-col">

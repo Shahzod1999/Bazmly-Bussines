@@ -41,8 +41,8 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   );
 }
 
-const field = "w-full rounded-[12px] border border-[#E5E7EB] bg-white px-4 py-3 text-[16px] font-medium text-black outline-none placeholder:font-normal placeholder:text-[#9CA3AF] focus:border-[#FF6A00] dark:border-white/15 dark:bg-white/5 dark:text-white";
-const small = "h-[42px] w-full rounded-[12px] border border-[#C6C6C6] bg-white px-3 text-[14px] font-medium text-black outline-none focus:border-[#FF6A00] dark:border-white/15 dark:bg-white/5 dark:text-white";
+const field = "w-full rounded-[12px] border border-[#E5E7EB] bg-white px-4 py-3 text-[16px] font-medium text-black outline-none placeholder:font-normal placeholder:text-[#9CA3AF] focus:border-[#FF6A00] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white";
+const small = "h-[42px] w-full rounded-[12px] border border-[#C6C6C6] bg-white px-3 text-[14px] font-medium text-black outline-none focus:border-[#FF6A00] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white";
 
 export function MenuItemWizard({
   categories,
@@ -133,8 +133,8 @@ export function MenuItemWizard({
   // ---- Yakun (3199:11112) ----
   if (done) {
     return createPortal(
-      <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col overflow-hidden bg-white text-left dark:bg-[#1E1E1E]">
-        <span className="pointer-events-none absolute left-1/2 top-24 size-64 -translate-x-1/2 rounded-full bg-[#FFF8F2] blur-2xl dark:bg-white/5" aria-hidden="true" />
+      <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col overflow-hidden bg-white text-left dark:bg-[#2C2C2C]">
+        <span className="pointer-events-none absolute left-1/2 top-24 size-64 -translate-x-1/2 rounded-full bg-[#FFF8F2] blur-2xl dark:bg-[#3B3B3B]" aria-hidden="true" />
         <div className="relative flex flex-1 flex-col items-center gap-10 overflow-y-auto px-6 pt-[max(96px,calc(var(--tg-safe-top)+48px))] text-center">
           <span className="grid size-36 place-items-center rounded-full bg-[#DCFCE7]">
             <span className="grid size-24 place-items-center rounded-full bg-[#22C55E] text-white">
@@ -145,7 +145,7 @@ export function MenuItemWizard({
             <h1 className="text-[30px] leading-[38px] font-bold text-[#0F172A] dark:text-white">{tr("Muvaffaqiyatli yakunlandi")}</h1>
             <p className="text-[18px] text-[#64748B]">{tr("Taom muvaffaqiyatli qo‘shildi")}</p>
           </div>
-          <div className="flex w-full items-center gap-4 rounded-2xl border border-[#F1F5F9] bg-[#F8FAFC] p-4 text-left dark:border-white/10 dark:bg-white/5">
+          <div className="flex w-full items-center gap-4 rounded-2xl border border-[#F1F5F9] bg-[#F8FAFC] p-4 text-left dark:border-[#5C5C5C] dark:bg-[#3B3B3B]">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="text-[14px] text-[#FF6A00]">{tr("Yangi")}</span>
               <span className="truncate text-[16px] text-[#0F172A] dark:text-white">{name}</span>
@@ -172,7 +172,7 @@ export function MenuItemWizard({
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col bg-white text-left dark:bg-[#1E1E1E]">
+    <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col bg-white text-left dark:bg-[#2C2C2C]">
       {/* Sarlavha: chapda orqaga strelka, o'ngda "Menyu" */}
       <div className="flex h-8 items-center justify-between px-5 pt-[max(12px,var(--tg-safe-top))] box-content">
         <button type="button" aria-label={tr("Orqaga")} onClick={() => (step === 0 ? onClose() : (setError(""), setStep(step - 1)))} className="grid size-8 place-items-center text-[#1F1F1F] dark:text-white">
@@ -214,7 +214,7 @@ export function MenuItemWizard({
                     key={c.id}
                     type="button"
                     onClick={() => setCategoryId(c.id)}
-                    className={`h-[38px] rounded-full border px-4 text-[14px] font-medium ${categoryId === c.id ? "border-[#FFE1CC] bg-[#FFF0E5] text-[#FF6A00]" : "border-[#E2E8F0] bg-white text-black dark:bg-white/5 dark:text-white"}`}
+                    className={`h-[38px] rounded-full border px-4 text-[14px] font-medium ${categoryId === c.id ? "border-[#FFE1CC] bg-[#FFF0E5] text-[#FF6A00]" : "border-[#E2E8F0] bg-white text-black dark:bg-[#3B3B3B] dark:text-white"}`}
                   >
                     {c.name}
                   </button>
@@ -230,7 +230,7 @@ export function MenuItemWizard({
         {step === 1 && (
           <div className="flex flex-col gap-[30px]">
             <h2 className="text-[24px] font-bold text-[#181410] dark:text-white">{tr("Narx va variantlar")}</h2>
-            <div className="flex items-center justify-between rounded-2xl border border-[#F1ECE9] bg-white p-4 dark:border-white/10 dark:bg-white/5">
+            <div className="flex items-center justify-between rounded-2xl border border-[#F1ECE9] bg-white p-4 dark:border-[#5C5C5C] dark:bg-[#3B3B3B]">
               <div className="flex flex-col gap-0.5">
                 <span className="text-[16px] font-semibold text-[#181410] dark:text-white">{tr("Variant mavjudmi?")}</span>
                 <span className="text-[14px] text-black dark:text-white/70">{tr("Portsiya o‘lchamlari bormi?")}</span>
@@ -242,7 +242,7 @@ export function MenuItemWizard({
               <div className="flex flex-col gap-4">
                 <span className="text-[14px] font-semibold text-black dark:text-white">{tr("Variantlar ro‘yxati")}</span>
                 {variants.map((v, i) => (
-                  <div key={i} className="flex gap-3 rounded-2xl border border-[#F1ECE9] bg-white p-4 dark:border-white/10 dark:bg-white/5">
+                  <div key={i} className="flex gap-3 rounded-2xl border border-[#F1ECE9] bg-white p-4 dark:border-[#5C5C5C] dark:bg-[#3B3B3B]">
                     <div className="flex flex-1 flex-col gap-3">
                       <label className="flex flex-col gap-1.5">
                         <span className="text-[12px] font-medium text-black dark:text-white/80">{tr("Nomi")}</span>
@@ -269,7 +269,7 @@ export function MenuItemWizard({
               </label>
             )}
 
-            <div className="flex flex-col gap-3 rounded-2xl border border-[#F1ECE9] bg-white p-4 dark:border-white/10 dark:bg-white/5">
+            <div className="flex flex-col gap-3 rounded-2xl border border-[#F1ECE9] bg-white p-4 dark:border-[#5C5C5C] dark:bg-[#3B3B3B]">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-[16px] font-medium text-[#181410] dark:text-white">
                   <span className="grid size-6 place-items-center text-[18px] font-bold text-[#FF6A00]">%</span>{tr("Chegirma")}
@@ -295,7 +295,7 @@ export function MenuItemWizard({
                 const on = picked.includes(b.id);
                 const ov = overrides[b.id] ?? "";
                 return (
-                  <div key={b.id} className={`flex flex-col gap-3 rounded-[12px] border bg-white p-4 dark:bg-white/5 ${on ? "border-[#F3F4F6]" : "border-[#F5F6F8]"} dark:border-white/10`}>
+                  <div key={b.id} className={`flex flex-col gap-3 rounded-[12px] border bg-white p-4 dark:bg-[#3B3B3B] ${on ? "border-[#F3F4F6]" : "border-[#F5F6F8]"} dark:border-[#5C5C5C]`}>
                     <label className="flex cursor-pointer items-center gap-3">
                       <input type="checkbox" checked={on} onChange={() => setPicked((p) => (on ? p.filter((x) => x !== b.id) : [...p, b.id]))} className="peer sr-only" />
                       <span className={`grid size-6 place-items-center rounded border-2 ${on ? "border-[#FF6A00] bg-[#FF6A00] text-white" : "border-black dark:border-white/60"}`}>
@@ -312,7 +312,7 @@ export function MenuItemWizard({
                           value={ov ? money(Number(ov)) : ""}
                           onChange={(e) => setOverrides((p) => ({ ...p, [b.id]: digits(e.target.value) }))}
                           placeholder={tr("Asosiy narx: {0}", money(Number.isFinite(base) ? base : 0))}
-                          className={`h-[42px] w-full rounded-lg border px-3 pr-12 text-[14px] outline-none dark:bg-white/5 dark:text-white ${!on ? "border-[#F3F4F6] bg-[#F9FAFB] placeholder:text-[#CDD1D7]" : ov ? "border-[#FF6A00] bg-white text-[#111827]" : "border-[#C6C6C6] bg-white text-[#111827] placeholder:text-black"}`}
+                          className={`h-[42px] w-full rounded-lg border px-3 pr-12 text-[14px] outline-none dark:bg-[#3B3B3B] dark:text-white ${!on ? "border-[#F3F4F6] bg-[#F9FAFB] placeholder:text-[#CDD1D7]" : ov ? "border-[#FF6A00] bg-white text-[#111827]" : "border-[#C6C6C6] bg-white text-[#111827] placeholder:text-black"}`}
                         />
                         <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-[14px] font-medium ${ov && on ? "text-[#111827] dark:text-white" : "text-[#9CA3AF]"}`}>{tr("so‘m")}</span>
                       </span>
@@ -327,7 +327,7 @@ export function MenuItemWizard({
         {step === 3 && (
           <div className="flex flex-col gap-6">
             <h2 className="text-[24px] font-bold text-[#111827] dark:text-white">{tr("Ma‘lumotlarni tasdiqlash")}</h2>
-            <dl className="flex flex-col divide-y divide-[#F1F5F9] rounded-2xl border border-[#F1F5F9] bg-[#F8FAFC] px-4 dark:divide-white/10 dark:border-white/10 dark:bg-white/5">
+            <dl className="flex flex-col divide-y divide-[#F1F5F9] rounded-2xl border border-[#F1F5F9] bg-[#F8FAFC] px-4 dark:divide-white/10 dark:border-[#5C5C5C] dark:bg-[#3B3B3B]">
               {[
                 [tr("Taom nomi"), name.trim()],
                 [tr("Toifa"), category?.name ?? "—"],

@@ -83,9 +83,9 @@ const cleanPhotos = (list: CateringPhoto[]) =>
   list.filter((p) => p.url).map((p) => ({ ...p, caption: p.caption?.replace(/\s+/g, " ").trim() || null }));
 
 // Figma o'lchamlari (393 kenglikdagi freym): maydon 51px, radius 12, oraliq 15
-const field = "h-[51px] w-full rounded-[12px] border border-[#2C2C2C]/70 bg-white px-[15px] text-[16px] text-black outline-none placeholder:text-[#98A2B3] focus:border-[#E85102] dark:border-white/30 dark:bg-white/5 dark:text-white";
+const field = "h-[51px] w-full rounded-[12px] border border-[#2C2C2C]/70 bg-white px-[15px] text-[16px] text-black outline-none placeholder:text-[#98A2B3] focus:border-[#E85102] dark:border-white/30 dark:bg-[#3B3B3B] dark:text-white";
 const label = "text-[16px] font-semibold text-black dark:text-white";
-const primary = "h-14 w-full rounded-[20px] bg-[#E85102] text-[24px] font-semibold text-[#FCFCFD] disabled:bg-[#FADCCC] active:scale-[0.99]";
+const primary = "h-14 w-full rounded-[20px] bg-[#E85102] text-[24px] font-semibold text-[#FCFCFD] disabled:bg-[#FADCCC] dark:disabled:bg-[#FF6A00]/40 active:scale-[0.99]";
 
 export function CateringPackages({ venueId, onToast }: { venueId: number; onToast: (msg: string) => void }) {
   const [settings, setSettings] = useState<HallSettingsRead | null>(null);
@@ -216,7 +216,7 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
                     {tr(sec.label)}
                     {count > 0 && <span className="ml-1.5 text-[14px] font-medium text-[#FF6A00]">{count}</span>}
                   </span>
-                  <button type="button" onClick={() => setSection(sec.key, [...list, ""])} className="flex h-9 items-center gap-1 rounded-full border border-[#D0D5DD] px-3.5 text-[14px] font-medium text-black active:scale-95 dark:border-white/15 dark:text-white">
+                  <button type="button" onClick={() => setSection(sec.key, [...list, ""])} className="flex h-9 items-center gap-1 rounded-full border border-[#D0D5DD] px-3.5 text-[14px] font-medium text-black active:scale-95 dark:border-[#5C5C5C] dark:text-white">
                     {tr("Taom qo‘shish")}{" "}<Plus className="size-4" />
                   </button>
                 </div>
@@ -259,7 +259,7 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
               <div ref={(el) => el?.scrollIntoView({ block: "center", behavior: "smooth" })} className="flex flex-col gap-2 rounded-[20px] border border-[#EF4444]/40 p-3">
                 <p className="text-center text-[14px] text-black dark:text-white">“{original?.name}{tr("” paketi o‘chirilsinmi?")}</p>
                 <div className="flex gap-2">
-                  <button type="button" disabled={saving} onClick={() => setConfirmDelete(false)} className="h-11 flex-1 rounded-[14px] border border-[#D0D5DD] text-[16px] text-black dark:border-white/15 dark:text-white">
+                  <button type="button" disabled={saving} onClick={() => setConfirmDelete(false)} className="h-11 flex-1 rounded-[14px] border border-[#D0D5DD] text-[16px] text-black dark:border-[#5C5C5C] dark:text-white">
                     {tr("Yo‘q")}
                   </button>
                   <button type="button" disabled={saving} onClick={remove} className="h-11 flex-1 rounded-[14px] bg-[#EF4444] text-[16px] font-semibold text-white disabled:opacity-60">
@@ -297,7 +297,7 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
       <div className="relative mt-[124px] flex flex-col items-center gap-10 px-6 text-center">
         <span className="pointer-events-none absolute -left-[119px] top-[140px] size-64 rounded-full bg-[#FFF8F2] blur-[50px]" aria-hidden="true" />
         <span className="pointer-events-none absolute -right-[104px] top-[196px] size-72 rounded-full bg-[#FFF0E5] blur-[50px]" aria-hidden="true" />
-        <span className="relative grid size-[183px] place-items-center rounded-full bg-[#FFFAF7] text-[#FF6A00] dark:bg-white/5">
+        <span className="relative grid size-[183px] place-items-center rounded-full bg-[#FFFAF7] text-[#FF6A00] dark:bg-[#3B3B3B]">
           <CutleryIcon className="size-[69px]" />
         </span>
         <div className="relative flex flex-col gap-3">
@@ -325,7 +325,7 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
           { label: tr("Rasmlar"), n: p.photos?.length ?? 0 },
         ].filter((x) => x.n > 0);
         return (
-          <button key={p.key} type="button" onClick={() => openEditor(i)} className="flex flex-col gap-3 rounded-[20px] border border-[#F1F5F9] bg-white p-4 text-left shadow-[0_2px_8px_rgba(0,0,0,0.04)] active:scale-[0.99] dark:border-white/10 dark:bg-white/5">
+          <button key={p.key} type="button" onClick={() => openEditor(i)} className="flex flex-col gap-3 rounded-[20px] border border-[#F1F5F9] bg-white p-4 text-left shadow-[0_2px_8px_rgba(0,0,0,0.04)] active:scale-[0.99] dark:border-[#5C5C5C] dark:bg-[#3B3B3B]">
             <div className="flex items-start justify-between gap-3">
               <span className="flex min-w-0 items-center gap-3">
                 {p.photos?.[0]?.url ? (
@@ -346,7 +346,7 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
             {parts.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {parts.map((x) => (
-                  <span key={x.label} className="rounded-full bg-[#F3F3F3] px-3 py-1 text-[12px] font-medium text-[#475569] dark:bg-white/10 dark:text-white/70">
+                  <span key={x.label} className="rounded-full bg-[#F3F3F3] px-3 py-1 text-[12px] font-medium text-[#475569] dark:bg-[#3B3B3B] dark:text-white/70">
                     {tr(x.label)} · {x.n}
                   </span>
                 ))}

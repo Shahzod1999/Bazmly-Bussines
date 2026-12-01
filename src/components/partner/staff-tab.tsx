@@ -11,10 +11,10 @@ type Filter = "all" | "admin" | "manager" | "waiter" | "inactive";
 /** Lavozim rangi (Figma: Menejer — to'q sariq, Ofitsiant — ko'k, Admin — binafsha, boshqalar — kulrang) */
 function roleTone(name: string): string {
   const n = name.toLowerCase();
-  if (n.includes("menej") || n.includes("manag")) return "bg-[#FFF0E5] text-[#FF6A00]";
-  if (n.includes("ofits") || n.includes("waiter")) return "bg-[#DBEAFE] text-[#2563EB]";
-  if (n.includes("admin") || n.includes("ega") || n.includes("owner")) return "bg-[#F3E8FF] text-[#9333EA]";
-  return "bg-[#F3F4F6] text-[#4B5563]";
+  if (n.includes("menej") || n.includes("manag")) return "bg-[#FFF0E5] text-[#FF6A00] dark:bg-[#FF6A00] dark:text-white";
+  if (n.includes("ofits") || n.includes("waiter")) return "bg-[#DBEAFE] text-[#2563EB] dark:bg-[#2563EB] dark:text-white";
+  if (n.includes("admin") || n.includes("ega") || n.includes("owner")) return "bg-[#F3E8FF] text-[#9333EA] dark:bg-[#9333EA] dark:text-white";
+  return "bg-[#F3F4F6] text-[#4B5563] dark:bg-[#616161] dark:text-white";
 }
 const matches = (m: VenueStaffListItem, f: Filter) => {
   const n = m.role_name.toLowerCase();
@@ -65,8 +65,8 @@ export function StaffTab({
   const shown = staff.filter((s) => matches(s, filter));
 
   const formHeader = (title: string, back: () => void) => (
-    <div className="relative flex h-[75px] items-center justify-center border-b border-[#E5E7EB] px-4 dark:border-white/10">
-      <button type="button" onClick={back} aria-label={tr("Orqaga")} className="absolute left-4 grid h-[51px] w-10 place-items-center text-[#FF6A00]">
+    <div className="relative flex h-[75px] items-center justify-center border-b border-[#E5E7EB] px-4 dark:border-[#777777]">
+      <button type="button" onClick={back} aria-label={tr("Orqaga")} className="absolute left-4 grid h-[51px] w-10 place-items-center text-[#FF6A00] dark:text-white">
         <BackIosIcon className="size-6" />
       </button>
       <h1 className="text-[16px] font-bold text-[#111827] dark:text-white">{title}</h1>
@@ -88,7 +88,7 @@ export function StaffTab({
                 setRole(r);
                 setView("add");
               }}
-              className={`flex h-[52px] items-center justify-between rounded-[14px] border px-3 text-[16px] text-black dark:text-white ${role?.id === r.id ? "border-[#FF6A00]" : "border-[#5C5C5C]"}`}
+              className={`flex h-[52px] items-center justify-between rounded-[14px] border px-3 text-[16px] text-black dark:text-white ${role?.id === r.id ? "border-[#FF6A00] dark:bg-[#3B3B3B]" : "border-[#5C5C5C] dark:bg-[#3B3B3B]"}`}
             >
               {r.name}
               <ChevronIcon className="size-6 text-black dark:text-white" />
@@ -101,7 +101,7 @@ export function StaffTab({
 
   // ---- Xodim qo'shish (3294:9364) ----
   if (view === "add") {
-    const input = "h-[54px] w-full rounded-[12px] border border-black bg-white pl-[52px] pr-4 text-[16px] text-[#111827] outline-none placeholder:text-[#8F949B] focus:border-[#FF6A00] dark:border-white/20 dark:bg-white/5 dark:text-white";
+    const input = "h-[54px] w-full rounded-[12px] border border-black bg-white pl-[52px] pr-4 text-[16px] text-[#111827] outline-none placeholder:text-[#8F949B] focus:border-[#FF6A00] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white";
     return (
       <form
         onSubmit={async (e) => {
@@ -119,35 +119,35 @@ export function StaffTab({
       >
         {formHeader(tr("Xodim qo‘shish"), () => setView("list"))}
         <div className="mt-5 flex flex-col gap-8 px-[30px]">
-          <p className="text-[14px] leading-[17px] text-[#6B7280]">{tr("Yangi xodim ma'lumotlarini kiriting. Ular tizimga kirish uchun login va vaqtinchalik parol oladi.")}</p>
+          <p className="text-[14px] leading-[17px] text-[#6B7280] dark:text-white">{tr("Yangi xodim ma'lumotlarini kiriting. Ular tizimga kirish uchun login va vaqtinchalik parol oladi.")}</p>
           <div className="flex flex-col gap-6">
             <label className="flex flex-col gap-2">
-              <span className="text-[14px] font-medium text-[#374151] dark:text-white/80">{tr("Ism")}</span>
+              <span className="text-[14px] font-medium text-[#374151] dark:text-white">{tr("Ism")}</span>
               <span className="relative">
                 <PersonIcon className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-[#9CA3AF]" />
                 <input required value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("Xodimning to‘liq ismi")} className={input} />
               </span>
             </label>
             <label className="flex flex-col gap-2">
-              <span className="text-[14px] font-medium text-[#374151] dark:text-white/80">{tr("Telefon raqami")}</span>
+              <span className="text-[14px] font-medium text-[#374151] dark:text-white">{tr("Telefon raqami")}</span>
               <span className="relative">
                 <CallFillIcon className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-[#9CA3AF]" />
                 <input required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" className={input} />
               </span>
             </label>
             <div className="flex flex-col gap-2">
-              <span className="text-[14px] font-medium text-[#374151] dark:text-white/80">{tr("Lavozim")}</span>
-              <button type="button" onClick={() => setView("role")} className="relative flex h-[54px] w-full items-center rounded-[12px] border border-black bg-white pl-[52px] pr-10 text-left text-[16px] text-[#111827] dark:border-white/20 dark:bg-white/5 dark:text-white">
+              <span className="text-[14px] font-medium text-[#374151] dark:text-white">{tr("Lavozim")}</span>
+              <button type="button" onClick={() => setView("role")} className="relative flex h-[54px] w-full items-center rounded-[12px] border border-black bg-white pl-[52px] pr-10 text-left text-[16px] text-[#111827] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white">
                 <BadgeIcon className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-[#9CA3AF]" />
                 {role ? role.name : <span className="text-[#8F949B]">{tr("Lavozimni tanlang")}</span>}
-                <ExpandMoreIcon className="absolute right-4 top-1/2 size-6 -translate-y-1/2 text-[#FF6A00]" />
+                <ExpandMoreIcon className="absolute right-4 top-1/2 size-6 -translate-y-1/2 text-[#FF6A00] dark:text-white" />
               </button>
             </div>
-            <div className="flex gap-3 rounded-[12px] bg-[#FFF0E5] p-4">
-              <InfoIcon className="size-6 shrink-0 text-[#E85102]" />
-              <p className="text-[14px] leading-[17px] text-black">{tr("Login va vaqtinchalik parol avtomatik yaratiladi — keyingi oynada ko‘rsatiladi, ularni xodimga yetkazing.")}</p>
+            <div className="flex gap-3 rounded-[12px] bg-[#FFF0E5] p-4 dark:bg-[#FF6A00]">
+              <InfoIcon className="size-6 shrink-0 text-[#E85102] dark:text-white" />
+              <p className="text-[14px] leading-[17px] text-black dark:text-white">{tr("Login va vaqtinchalik parol avtomatik yaratiladi — keyingi oynada ko‘rsatiladi, ularni xodimga yetkazing.")}</p>
             </div>
-            <button type="submit" disabled={submitting || !name.trim() || !phone.trim()} className="flex h-14 items-center justify-center gap-2 rounded-[64px] bg-[#FF6A00] text-[16px] font-medium text-white disabled:bg-[#FADCCC]">
+            <button type="submit" disabled={submitting || !name.trim() || !phone.trim()} className="flex h-14 items-center justify-center gap-2 rounded-[64px] bg-[#FF6A00] text-[16px] font-medium text-white disabled:bg-[#FADCCC] dark:disabled:bg-[#FF6A00]/40">
               {tr("Xodimni taklif qilish")}
             </button>
           </div>
@@ -166,7 +166,7 @@ export function StaffTab({
   ];
   return (
     <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] text-left" onClick={() => setMenuFor(null)}>
-      <header className="flex flex-col gap-1 border-b border-[#E5E7EB] pt-0 dark:border-white/10">
+      <header className="flex flex-col gap-1 border-b border-[#E5E7EB] pt-0 dark:border-[#777777]">
         <div className="flex h-[68px] items-center justify-between pl-5 pr-[18px]">
           <h1 className="text-[16px] font-bold text-[#111827] dark:text-white">{tr("Hodimlar")}</h1>
           <button type="button" onClick={() => setView("add")} className="flex h-9 items-center gap-1.5 rounded-[20px] bg-[#FF6A00] px-4 text-[14px] text-white active:scale-95">
@@ -174,9 +174,9 @@ export function StaffTab({
           </button>
         </div>
         <div className="flex h-11 items-start gap-6 px-5">
-          <span className="flex items-baseline gap-1.5 text-[14px] font-medium text-[#6B7280]">{tr("Jami:")}{" "}<b className="text-[18px] text-[#FF6A00]">{total}</b></span>
-          <span className="flex items-baseline gap-1.5 text-[14px] font-medium text-[#6B7280]">{tr("Aktiv:")}{" "}<b className="text-[18px] text-[#2DCD47]">{active}</b></span>
-          <span className="flex items-baseline gap-1.5 text-[14px] font-medium text-[#6B7280]">{tr("Noaktiv:")}{" "}<b className="text-[18px] text-[#9CA3AF]">{inactive}</b></span>
+          <span className="flex items-baseline gap-1.5 text-[14px] font-medium text-[#6B7280] dark:text-white">{tr("Jami:")}{" "}<b className="text-[18px] text-[#FF6A00]">{total}</b></span>
+          <span className="flex items-baseline gap-1.5 text-[14px] font-medium text-[#6B7280] dark:text-white">{tr("Aktiv:")}{" "}<b className="text-[18px] text-[#2DCD47]">{active}</b></span>
+          <span className="flex items-baseline gap-1.5 text-[14px] font-medium text-[#6B7280] dark:text-white">{tr("Noaktiv:")}{" "}<b className="text-[18px] text-[#9CA3AF] dark:text-white">{inactive}</b></span>
         </div>
         <div className="-mt-0 flex h-[50px] gap-3.5 overflow-x-auto px-5 scrollbar-none">
           {FILTERS.map((f) => (
@@ -184,7 +184,7 @@ export function StaffTab({
               key={f.id}
               type="button"
               onClick={() => setFilter(f.id)}
-              className={`h-[34px] shrink-0 rounded-full border px-4 text-[14px] font-medium ${filter === f.id ? "border-[#FF6A00] bg-[#FF6A00] text-white" : "border-[#E5E7EB] bg-white text-[#4B5563] dark:bg-white/5 dark:text-white/70"}`}
+              className={`h-[34px] shrink-0 rounded-full border px-4 text-[14px] font-medium ${filter === f.id ? "border-[#FF6A00] bg-[#FF6A00] text-white" : "border-[#E5E7EB] bg-white text-[#4B5563] dark:border-[#3B3B3B] dark:bg-[#3B3B3B] dark:text-white"}`}
             >
               {f.label}
             </button>
@@ -206,7 +206,7 @@ export function StaffTab({
           shown.map((m) => {
             const fullName = [m.user.first_name, m.user.last_name].filter(Boolean).join(" ") || tr("Xodim");
             return (
-              <div key={m.id} className={`relative flex h-[100px] items-center justify-between rounded-[12px] border bg-white py-4 pl-4 pr-0.5 dark:bg-white/5 ${m.is_active ? "border-[#F3F4F6]" : "border-[#F5F6F8]"} dark:border-white/10`}>
+              <div key={m.id} className={`relative flex h-[100px] items-center justify-between rounded-[12px] border bg-white py-4 pl-4 pr-0.5 dark:bg-[#3B3B3B] ${m.is_active ? "border-[#F3F4F6]" : "border-[#F5F6F8]"} dark:border-[#3B3B3B]`}>
                 <div className="flex min-w-0 items-center gap-4">
                   <span className="relative size-[52px] shrink-0">
                     <span className="grid size-full place-items-center overflow-hidden rounded-full bg-[#FFF0E5] text-[16px] font-bold text-[#FF6A00]">
@@ -217,7 +217,7 @@ export function StaffTab({
                         `${m.user.first_name?.[0] ?? ""}${m.user.last_name?.[0] ?? ""}`.toUpperCase() || "X"
                       )}
                     </span>
-                    <span className={`absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full border-2 border-white ${m.is_active ? "bg-[#22C55E]" : "bg-[#9CA3AF]"}`} aria-hidden="true" />
+                    <span className={`absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full border-2 border-white dark:border-[#3B3B3B] ${m.is_active ? "bg-[#22C55E]" : "bg-[#9CA3AF]"}`} aria-hidden="true" />
                   </span>
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <span className={`truncate text-[16px] font-bold ${m.is_active ? "text-[#111827] dark:text-white" : "text-[#4B5563] dark:text-white/60"}`}>{fullName}</span>
@@ -234,12 +234,12 @@ export function StaffTab({
                     e.stopPropagation();
                     setMenuFor(menuFor === m.id ? null : m.id);
                   }}
-                  className="grid h-[47px] w-10 place-items-center text-[#9CA3AF]"
+                  className="grid h-[47px] w-10 place-items-center text-[#9CA3AF] dark:text-white"
                 >
                   <MoreVertIcon className="size-6" />
                 </button>
                 {menuFor === m.id && (
-                  <div className="absolute right-3 top-[70px] z-20 min-w-[170px] rounded-xl border border-[#E5E7EB] bg-white p-1 shadow-lg dark:border-white/10 dark:bg-[#2C2C2E]">
+                  <div className="absolute right-3 top-[70px] z-20 min-w-[170px] rounded-xl border border-[#E5E7EB] bg-white p-1 shadow-lg dark:border-[#5C5C5C] dark:bg-[#2C2C2C]">
                     <button
                       type="button"
                       onClick={() => {

@@ -87,6 +87,27 @@ export interface HallBlockRead {
   reason: string;
 }
 
+export type HallBlockWrite = Omit<HallBlockRead, "uid">;
+
+/** PUT /venue/hall/events/{uid}: panel to'ldiradigan maydonlar (qolganlari backend standarti) */
+export interface HallEventWrite {
+  stage: HallEventStage;
+  source: "phone" | "walk_in" | "instagram" | "referral" | "bazmly";
+  contact_name: string;
+  contact_phone: string;
+  event_type: HallEventType;
+  event_date: string;
+  session_key: string;
+  hall_key: string;
+  guests: number;
+}
+
+/** Yangi yozuv kaliti (backend: [A-Za-z0-9_-], 64 gacha). randomUUID eski WebView'larda yo'q */
+export function newHallUid(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export const CATERING_LIMITS = {
   maxPackages: 20,
   keyMax: 40,
@@ -142,5 +163,30 @@ export const hallService = {
 
   async getBlocks(venueId: number, dateFrom: string, dateTo: string): Promise<HallBlockRead[]> {
     return apiFetch<HallBlockRead[]>("/api/v1/venue/hall/blocks", { params: { venue_id: venueId, date_from: dateFrom, date_to: dateTo } });
+  },
+
+  /** Zal/seansni shu kunga yopish. `uid` — yangi yozuv uchun newHallUid() */
+  async saveBlock(venueId: number, uid: string, block: HallBlockWrite): Promise<HallBlockRead> {
+    return apiFetch<HallBlockRead>(`/api/v1/venue/hall/blocks/${uid}`, { method: "PUT", params: { venue_id: venueId }, body: JSON.stringify(block) });
+  },
+
+  async deleteBlock(venueId: number, uid: string): Promise<void> {
+    return apiFetch<void>(`/api/v1/venue/hall/blocks/${uid}`, { method: "DELETE", params: { venue_id: venueId } });
+  },
+
+  /** Panelda kiritilgan bron (telefon orqali yoki kelib band qilganlar) */
+  async saveEvent(venueId: number, uid: string, event: HallEventWrite): Promise<HallEventRead> {
+    return apiFetch<HallEventRead>(`/api/v1/venue/hall/events/${uid}`, { method: "PUT", params: { venue_id: venueId }, body: JSON.stringify(event) });
+  },
+
+  /** Bronni bekor qilish: yozuv o'chmaydi, qolgan maydonlari o'zgarmaydi */
+  async cancelEvent(venueId: number, ev: HallEventRead): Promise<HallEventRead> {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { uid, booking_id, created_at, updated_at, ...rest } = ev;
+    return apiFetch<HallEventRead>(`/api/v1/venue/hall/events/${uid}`, {
+      method: "PUT",
+      params: { venue_id: venueId },
+      body: JSON.stringify({ ...rest, stage: "cancelled" }),
+    });
   },
 };

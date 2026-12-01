@@ -52,13 +52,13 @@ export function MenuTab({
   const shown = q ? items.filter((i) => i.name.toLowerCase().includes(q)) : items;
   const chip = (on: boolean) =>
     `flex h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-5 text-[14px] font-medium transition-colors ${
-      on ? "border-[#FFE1CC] bg-[#FFF0E5] text-[#FF6A00]" : "border-[#E2E8F0] bg-white text-[#475569] dark:bg-white/5 dark:text-white/70"
+      on ? "border-[#FFE1CC] bg-[#FFF0E5] text-[#FF6A00] dark:border-[#FF6A00] dark:bg-[#FF6A00] dark:text-white" : "border-[#E2E8F0] bg-white text-[#475569] dark:bg-[#3B3B3B] dark:text-white/70"
     }`;
 
   const header = (
     <div className="flex h-[31px] items-center justify-between px-5 pt-[37px] box-content">
       <h1 className="text-[20px] font-bold text-[#0F172A] dark:text-white">{tr("Menyu")}</h1>
-      <button type="button" onClick={onBell} aria-label={tr("Kutilayotgan buyurtmalar")} className="relative grid size-[31px] place-items-center rounded-[14.5px] bg-[#F2F2F2] text-[#292D32] dark:bg-white/10 dark:text-white">
+      <button type="button" onClick={onBell} aria-label={tr("Kutilayotgan buyurtmalar")} className="relative grid size-[31px] place-items-center rounded-[14.5px] bg-[#F2F2F2] text-[#292D32]">
         <BellIcon className="size-[19px]" />
         {hasNotice && <span className="absolute right-[4px] top-[1px] size-1 rounded-full bg-[#FF6A00]" aria-hidden="true" />}
       </button>
@@ -85,9 +85,9 @@ export function MenuTab({
       <div className="flex flex-1 flex-col overflow-x-clip pb-[calc(110px+var(--tg-safe-bottom))]">
         {header}
         <div className="relative mt-[124px] flex flex-col items-center gap-10 px-6 text-center">
-          <span className="pointer-events-none absolute -left-[119px] top-[140px] size-64 rounded-full bg-[#FFF8F2] blur-[50px]" aria-hidden="true" />
-          <span className="pointer-events-none absolute -right-[104px] top-[196px] size-72 rounded-full bg-[#FFF0E5] blur-[50px]" aria-hidden="true" />
-          <span className="relative grid size-[183px] place-items-center rounded-full bg-[#FFFAF7] text-[#FF6A00]">
+          <span className="pointer-events-none absolute -left-[119px] top-[140px] size-64 rounded-full bg-[#FFF8F2] blur dark:bg-[#FF6A00]/10-[50px]" aria-hidden="true" />
+          <span className="pointer-events-none absolute -right-[104px] top-[196px] size-72 rounded-full bg-[#FFF0E5] blur dark:bg-[#FF6A00]/10-[50px]" aria-hidden="true" />
+          <span className="relative grid size-[183px] place-items-center rounded-full bg-[#FFFAF7] text-[#FF6A00] dark:bg-[#383838]">
             <CutleryIcon className="size-[69px]" />
           </span>
           <div className="relative flex flex-col gap-3">
@@ -130,7 +130,7 @@ export function MenuTab({
             <span className="text-[16px] font-medium text-black dark:text-white">
               {tr("Menu")}{" "}<span className="text-[#FF6A00]">({totalCount}{" "}{tr("mahsulot)")}</span>
             </span>
-            <label className="flex h-11 items-center gap-2.5 rounded-[14px] bg-[#F3F3F3] px-3.5 dark:bg-white/10">
+            <label className="flex h-11 items-center gap-2.5 rounded-[14px] bg-[#F3F3F3] px-3.5 dark:bg-[#3B3B3B]">
               <SearchIcon className="size-6 shrink-0 text-[#FF6A00]" />
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Qidirish")} className="min-w-0 flex-1 bg-transparent text-[16px] text-black outline-none placeholder:text-[#7A7A7A] dark:text-white" />
             </label>
@@ -146,7 +146,7 @@ export function MenuTab({
             <ul className="grid grid-cols-2 gap-x-[13px] gap-y-5">
               {shown.map((item) => (
                 <li key={item.id} className="flex flex-col">
-                  <div className="relative aspect-[172/166] overflow-hidden rounded-[18px] bg-[#F3F3F3] ring-1 ring-inset ring-white/15 dark:bg-white/10">
+                  <div className="relative aspect-[172/166] overflow-hidden rounded-[18px] bg-[#F3F3F3] ring-1 ring-inset ring-white/15 dark:bg-[#3B3B3B]">
                     {item.photo_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={item.photo_url} alt="" className="size-full object-cover" />

@@ -50,7 +50,7 @@ function Choice({ on, label, onClick }: { on: boolean; label: string; onClick: (
       role="radio"
       aria-checked={on}
       onClick={onClick}
-      className={`flex h-[42px] shrink-0 items-center gap-2.5 rounded-[20px] pr-2.5 pl-4 text-[16px] font-medium ${on ? "bg-[#E85102] text-white" : "border border-[#D0D5DD] bg-white text-[#2C2C2C] dark:bg-white/5 dark:text-white"}`}
+      className={`flex h-[42px] shrink-0 items-center gap-2.5 rounded-[20px] pr-2.5 pl-4 text-[16px] font-medium ${on ? "bg-[#E85102] text-white" : "border border-[#D0D5DD] bg-white text-[#2C2C2C] dark:bg-[#3B3B3B] dark:text-white"}`}
     >
       {label}
       <span className={`grid size-[22px] place-items-center rounded-full ${on ? "bg-white" : "border border-[#2C2C2C] bg-[#FDFAFE] dark:border-white/60 dark:bg-transparent"}`}>
@@ -120,7 +120,7 @@ export function SettingsTab({
   const set = (p: Partial<VenueSettings>) => setForm((f) => (f ? { ...f, ...p } : f));
 
   const avatar = (
-    <span className="relative grid size-[150px] place-items-center overflow-hidden rounded-full bg-[#F2F2F2] dark:bg-white/10">
+    <span className="relative grid size-[150px] place-items-center overflow-hidden rounded-full bg-[#F2F2F2] dark:bg-[#3B3B3B]">
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={photo} alt="" className="size-full object-cover" />
@@ -130,8 +130,8 @@ export function SettingsTab({
     </span>
   );
 
-  const box = "flex h-[55px] w-full items-center justify-between rounded-[20px] border border-[#D0D5DD] bg-white px-4 text-left text-[16px] font-medium text-black dark:border-white/15 dark:bg-white/5 dark:text-white";
-  const input = "h-[55px] w-full rounded-lg border border-[#D0D5DD] bg-white px-4 text-[20px] text-black outline-none focus:border-[#E85102] dark:border-white/15 dark:bg-white/5 dark:text-white";
+  const box = "flex h-[55px] w-full items-center justify-between rounded-[20px] border border-[#D0D5DD] bg-white px-4 text-left text-[16px] font-medium text-black dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white";
+  const input = "h-[55px] w-full rounded-lg border border-[#D0D5DD] bg-white px-4 text-[20px] text-black outline-none focus:border-[#E85102] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white";
 
   // ---- Kichik ekranlar ----
   if (editing && form && sub && draft) {
@@ -173,7 +173,7 @@ export function SettingsTab({
             <span className="text-[16px] font-semibold text-black dark:text-white">{tr("Hafta davomidagi ish kunlarini kiriting")}</span>
             <div className="flex h-[55px] items-center rounded-lg border-2 border-[#E85102] px-4 text-[20px] text-black dark:text-white">{daysLabel(draft.workdays)}</div>
           </div>
-          <div className="grid grid-cols-5 gap-2.5 rounded-2xl border border-[#D0D5DD] p-2.5 dark:border-white/15">
+          <div className="grid grid-cols-5 gap-2.5 rounded-2xl border border-[#D0D5DD] p-2.5 dark:border-[#5C5C5C]">
             {DAYS.map((d, i) => {
               const on = draft.workdays[i];
               return (
@@ -225,7 +225,7 @@ export function SettingsTab({
         </div>
         <div className="mt-6 flex flex-col items-center gap-3">
           {avatar}
-          <label className="flex h-12 max-w-[calc(100%-36px)] items-center gap-5 rounded-[20px] border-2 border-[#F2F2F2] bg-white px-4 dark:border-white/10 dark:bg-white/5">
+          <label className="flex h-12 max-w-[calc(100%-36px)] items-center gap-5 rounded-[20px] border-2 border-[#F2F2F2] bg-white px-4 dark:border-[#5C5C5C] dark:bg-[#3B3B3B]">
             <input
               value={form.name}
               onChange={(e) => set({ name: e.target.value })}
@@ -282,7 +282,7 @@ export function SettingsTab({
               setError("");
               if (await onSave({ ...form, name: form.name.trim() })) setEditing(false);
             }}
-            className="mt-2 h-14 rounded-[20px] bg-[#E85102] text-[24px] font-semibold text-[#FCFCFD] disabled:bg-[#FADCCC] active:scale-[0.99]"
+            className="mt-2 h-14 rounded-[20px] bg-[#E85102] text-[24px] font-semibold text-[#FCFCFD] disabled:bg-[#FADCCC] dark:disabled:bg-[#FF6A00]/40 active:scale-[0.99]"
           >
             {saving ? tr("Saqlanmoqda...") : tr("Saqlash")}
           </button>
@@ -313,7 +313,7 @@ export function SettingsTab({
                 role="radio"
                 aria-checked={on}
                 onClick={() => setLangDraft(l.code)}
-                className={`flex h-[65px] items-center gap-5 rounded-[20px] px-5 text-left ${on ? "bg-[#E85102] text-white shadow-[0_4px_12px_rgba(232,81,2,0.25)]" : "bg-[#F2F2F2] text-black dark:bg-white/10 dark:text-white"}`}
+                className={`flex h-[65px] items-center gap-5 rounded-[20px] px-5 text-left ${on ? "bg-[#E85102] text-white shadow-[0_4px_12px_rgba(232,81,2,0.25)]" : "bg-[#F2F2F2] text-black dark:bg-[#3B3B3B] dark:text-white"}`}
               >
                 <span className={`grid size-[35px] place-items-center rounded-full text-[12px] font-bold uppercase ${on ? "bg-white text-[#E85102]" : "bg-white text-[#8D8D8D] dark:bg-white/20 dark:text-white"}`}>{l.code}</span>
                 <span className="text-[24px] font-semibold">{l.label}</span>
@@ -347,7 +347,7 @@ export function SettingsTab({
 
       <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-evenly">
         <div className="flex flex-col items-center text-center">
-          <span className="relative grid size-[clamp(72px,13dvh,150px)] place-items-center overflow-hidden rounded-full bg-[#F2F2F2] dark:bg-white/10">
+          <span className="relative grid size-[clamp(72px,13dvh,150px)] place-items-center overflow-hidden rounded-full bg-[#F2F2F2] dark:bg-[#3B3B3B]">
             {photo ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photo} alt="" className="size-full object-cover" />
@@ -374,7 +374,7 @@ export function SettingsTab({
 
         <div className="flex w-[calc(100%-50px)] flex-col gap-[clamp(6px,1.5dvh,20px)] rounded-[20px] border-2 border-[#F2F2F2] bg-white px-4 py-[clamp(8px,1.4dvh,12px)] dark:border-white/5 dark:bg-transparent">
           {rows.map((r) => (
-            <button key={r.label} type="button" onClick={r.onClick} className="flex h-[clamp(36px,5.2dvh,44px)] items-center justify-between rounded-[10px] bg-[#F2F2F2] px-2.5 text-left dark:bg-white/10">
+            <button key={r.label} type="button" onClick={r.onClick} className="flex h-[clamp(36px,5.2dvh,44px)] items-center justify-between rounded-[10px] bg-[#F2F2F2] px-2.5 text-left dark:bg-[#3B3B3B]">
               <span className="flex items-center gap-4">
                 {r.icon}
                 <span className="text-[16px] font-medium text-black dark:text-white">{r.label}</span>

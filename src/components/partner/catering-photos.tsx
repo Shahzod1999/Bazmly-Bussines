@@ -79,7 +79,7 @@ export function CateringPhotos({ venueId, photos, onChange, onBusyChange }: Cate
       <div className="grid grid-cols-2 gap-3">
         {photos.map((p, i) => (
           <div key={`${p.url}-${i}`} className="flex flex-col gap-2">
-            <div className="relative aspect-[4/3] overflow-hidden rounded-[12px] bg-[#F3F3F3] dark:bg-white/5">
+            <div className="relative aspect-[4/3] overflow-hidden rounded-[12px] bg-[#F3F3F3] dark:bg-[#3B3B3B]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.url} alt={p.caption || tr("{0}-rasm", i + 1)} className="size-full object-cover" />
               {i === 0 ? (
@@ -113,13 +113,13 @@ export function CateringPhotos({ venueId, photos, onChange, onBusyChange }: Cate
               onChange={(e) => update(i, { caption: e.target.value })}
               placeholder={tr("Izoh: masalan, To‘liq stol")}
               aria-label={tr("{0}-rasm izohi", i + 1)}
-              className="h-10 w-full rounded-[10px] border border-[#D0D5DD] bg-white px-3 text-[14px] text-black outline-none placeholder:text-[#98A2B3] focus:border-[#E85102] dark:border-white/20 dark:bg-white/5 dark:text-white"
+              className="h-10 w-full rounded-[10px] border border-[#D0D5DD] bg-white px-3 text-[14px] text-black outline-none placeholder:text-[#98A2B3] focus:border-[#E85102] dark:border-white/20 dark:bg-[#3B3B3B] dark:text-white"
             />
           </div>
         ))}
 
         {pending.map((p) => (
-          <div key={p.id} className="relative aspect-[4/3] overflow-hidden rounded-[12px] bg-[#F3F3F3] dark:bg-white/5">
+          <div key={p.id} className="relative aspect-[4/3] overflow-hidden rounded-[12px] bg-[#F3F3F3] dark:bg-[#3B3B3B]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={p.preview} alt="" className="size-full object-cover opacity-50" />
             <span className="absolute inset-0 grid place-items-center">

@@ -22,7 +22,7 @@ import { BackIosIcon, GroupIcon, PersonIcon, TableIcon } from "./icons";
 export const TABLE_MIN = 8;
 export const TABLE_MAX = 10;
 
-const STAGE: Record<HallEventStage, string> = {
+export const STAGE: Record<HallEventStage, string> = {
   new: tr("Yangi"),
   contacted: tr("Bog‘lanildi"),
   viewed: tr("Ko‘rib ketdi"),
@@ -31,7 +31,7 @@ const STAGE: Record<HallEventStage, string> = {
   completed: tr("O‘tkazildi"),
   cancelled: tr("Bekor qilindi"),
 };
-const EVENT: Record<HallEventType, string> = {
+export const EVENT: Record<HallEventType, string> = {
   wedding: tr("To‘y"),
   nahor: tr("Nahor oshi"),
   fotiha: tr("Fotiha"),
@@ -51,7 +51,7 @@ type SlotState = { kind: "bosh" } | { kind: "band"; ev: HallEventRead } | { kind
 
 const chipCls = (on: boolean) =>
   `h-[38px] shrink-0 rounded-full border px-5 text-[14px] font-medium transition-colors ${
-    on ? "border-[#FFE1CC] bg-[#FFF0E5] text-[#FF6A00]" : "border-[#E2E8F0] bg-white text-black dark:bg-white/5 dark:text-white"
+    on ? "border-[#FFE1CC] bg-[#FFF0E5] text-[#FF6A00] dark:border-[#FF6A00] dark:bg-[#FF6A00] dark:text-white" : "border-[#E2E8F0] bg-white text-black dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white"
   }`;
 
 export function HallsBoard({ venueId, days }: { venueId: number; days: string[] }) {
@@ -88,7 +88,7 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
   if (loading) return null;
   if (error || !settings) {
     return (
-      <div className="mx-5 mt-5 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[#E2E8F0] px-6 py-8 text-center">
+      <div className="mx-5 mt-5 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[#E2E8F0] dark:border-[#5C5C5C] px-6 py-8 text-center">
         <p role="alert" className="text-[14px] text-[#EF4444]">{error || tr("Ma’lumot yo‘q")}</p>
         <button type="button" onClick={() => { setLoading(true); load(); }} className="h-10 rounded-lg border border-[#FF6A00] px-5 text-[14px] text-[#FF6A00]">
           {tr("Qayta urinish")}
@@ -128,12 +128,12 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
     return (
       <div className="mt-5 flex flex-col gap-5 px-6">
         <div className="-ml-2 flex items-center gap-1">
-          <button type="button" onClick={() => setOpenHall(null)} aria-label={tr("Zallarga qaytish")} className="grid size-10 place-items-center text-[#FF6A00]">
+          <button type="button" onClick={() => setOpenHall(null)} aria-label={tr("Zallarga qaytish")} className="grid size-10 place-items-center text-[#FF6A00] dark:text-white">
             <BackIosIcon className="size-6" />
           </button>
           <div className="min-w-0">
             <h2 className="text-[18px] font-bold text-[#0F172A] dark:text-white">{tr(hall.name)}</h2>
-            <p className="text-[13px] text-[#64748B]">
+            <p className="text-[13px] text-[#64748B] dark:text-white">
               {hall.capacity}{" "}{tr("kishi ·")}{" "}{total}{" "}{tr("ta stol (")}{TABLE_MIN}–{TABLE_MAX}{" "}{tr("kishilik)")}
             </p>
           </div>
@@ -151,17 +151,17 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
         )}
 
         {st.kind === "band" && (
-          <div className="rounded-2xl border border-[#F1F5F9] border-l-4 border-l-[#FF6A00] bg-white p-3.5 dark:bg-white/5">
+          <div className="rounded-2xl border border-[#F1F5F9] border-l-4 border-l-[#FF6A00] bg-white p-3.5 dark:border-y-[#3B3B3B] dark:border-r-[#3B3B3B] dark:bg-[#3B3B3B]">
             <p className="text-[14px] font-semibold text-[#0F172A] dark:text-white">
               {EVENT[st.ev.event_type]} · {st.ev.contact_name}
             </p>
-            <p className="text-[13px] text-[#64748B] tabular-nums">
+            <p className="text-[13px] text-[#64748B] dark:text-white tabular-nums">
               {st.ev.guests}{" "}{tr("mehmon ·")}{" "}{busy}{" "}{tr("ta stol band ·")}{" "}{STAGE[st.ev.stage]}
             </p>
           </div>
         )}
         {st.kind === "yopiq" && (
-          <p className="rounded-2xl border border-[#F1F5F9] border-l-4 border-l-[#94A3B8] bg-white p-3.5 text-[14px] text-[#64748B] dark:bg-white/5">
+          <p className="rounded-2xl border border-[#F1F5F9] border-l-4 border-l-[#94A3B8] bg-white p-3.5 text-[14px] text-[#64748B] dark:border-y-[#3B3B3B] dark:border-r-[#3B3B3B] dark:bg-[#3B3B3B] dark:text-white">
             {tr("Seans yopilgan")}{st.block.reason ? `: ${st.block.reason}` : ""}
           </p>
         )}
@@ -179,24 +179,24 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
             return (
               <li
                 key={i}
-                className={`flex h-[150px] flex-col gap-3 rounded-2xl bg-white p-4 dark:bg-white/5 ${
-                  taken && !closed ? "border border-[#F1F5F9] border-l-4 border-l-[#FF6A00]" : "border border-[#F1F5F9] dark:border-white/10"
+                className={`flex h-[150px] flex-col gap-3 rounded-2xl bg-white p-4 dark:bg-[#474747] ${
+                  taken && !closed ? "border border-[#F1F5F9] border-l-4 border-l-[#FF6A00] dark:border-y-[#474747] dark:border-r-[#474747]" : "border border-[#F1F5F9] dark:border-[#474747]"
                 }`}
               >
                 <div className="flex h-6 items-center justify-between">
                   <span
                     className={`rounded-md px-2.5 py-1 text-[12px] font-medium ${
-                      closed ? "bg-[#F1F5F9] text-[#94A3B8]" : taken ? "bg-[#FFF0E5] text-[#FF6A00]" : "bg-[#F1F5F9] text-[#64748B]"
+                      closed ? "bg-[#F1F5F9] text-[#94A3B8] dark:bg-[#2C2C2C] dark:text-white/60" : taken ? "bg-[#FFF0E5] text-[#FF6A00] dark:bg-[#FF6A00] dark:text-white" : "bg-[#F1F5F9] text-[#64748B] dark:bg-[#2C2C2C] dark:text-white"
                     }`}
                   >
                     {closed ? tr("Yopiq") : taken ? tr("Band") : tr("Bo‘sh")}
                   </span>
-                  <TableIcon className={`size-6 ${taken && !closed ? "text-[#FF6A00]" : "text-[#CBD5E1]"}`} />
+                  <TableIcon className={`size-6 ${taken && !closed ? "text-[#FF6A00]" : "text-[#CBD5E1] dark:text-[#8D8D8D]"}`} />
                 </div>
                 <div className="flex flex-1 items-center justify-center">
                   <span className={`text-[32px] font-bold tabular-nums dark:text-white ${taken && !closed ? "text-[#0F172A]" : "text-[#1E293B]"}`}>{String(i + 1).padStart(2, "0")}</span>
                 </div>
-                <div className={`flex items-center justify-center gap-1 text-[13px] font-medium ${taken && !closed ? "text-[#FF6A00]" : "text-[#94A3B8]"}`}>
+                <div className={`flex items-center justify-center gap-1 text-[13px] font-medium ${taken && !closed ? "text-[#FF6A00] dark:text-white" : "text-[#94A3B8] dark:text-white"}`}>
                   {taken ? <GroupIcon className="size-[18px]" /> : <PersonIcon className="size-[18px]" />}
                   {TABLE_MIN}–{TABLE_MAX}{" "}{tr("kishi")}
                 </div>
@@ -217,7 +217,7 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
         const bandCount = slots.filter((x) => x.st.kind === "band").length;
         const free = slots.filter((x) => x.st.kind === "bosh").length;
         const status =
-          slots.length === 0 ? null : free === slots.length ? { label: tr("Bo‘sh"), cls: "bg-[#ECFDF5] text-[#10B981]" } : free === 0 ? { label: bandCount ? tr("To‘liq band") : tr("Yopiq"), cls: "bg-[#FFF0E5] text-[#FF6A00]" } : { label: bandCount ? tr("Qisman band") : tr("Qisman yopiq"), cls: "bg-[#EFF6FF] text-[#3B82F6]" };
+          slots.length === 0 ? null : free === slots.length ? { label: tr("Bo‘sh"), cls: "bg-[#ECFDF5] text-[#10B981] dark:bg-[#2DCD47] dark:text-white" } : free === 0 ? { label: bandCount ? tr("To‘liq band") : tr("Yopiq"), cls: "bg-[#FFF0E5] text-[#FF6A00] dark:bg-[#FF6A00] dark:text-white" } : { label: bandCount ? tr("Qisman band") : tr("Qisman yopiq"), cls: "bg-[#EFF6FF] text-[#3B82F6] dark:bg-[#3B82F6] dark:text-white" };
         return (
           <button
             key={h.key}
@@ -226,12 +226,12 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
               setOpenHall(h.key);
               setSessionKey(null);
             }}
-            className="flex flex-col gap-3 rounded-2xl border border-[#F1F5F9] bg-white p-4 text-left active:scale-[0.99] dark:border-white/10 dark:bg-white/5"
+            className="flex flex-col gap-3 rounded-2xl border border-[#F1F5F9] bg-white p-4 text-left active:scale-[0.99] dark:border-[#3B3B3B] dark:bg-[#3B3B3B]"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[18px] font-bold text-[#0F172A] dark:text-white">{tr(h.name)}</p>
-                <p className="text-[13px] text-[#64748B]">
+                <p className="text-[13px] text-[#64748B] dark:text-white">
                   {h.capacity}{" "}{tr("kishi ·")}{" "}{tablesFor(h.capacity)}{" "}{tr("ta stol")}
                 </p>
               </div>
@@ -239,7 +239,7 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
             </div>
             <div className="flex flex-col gap-2">
               {slots.map(({ s, st }) => (
-                <div key={s.key} className="flex items-center justify-between gap-2 rounded-xl bg-[#F8FAFC] px-3 py-2 dark:bg-white/5">
+                <div key={s.key} className="flex items-center justify-between gap-2 rounded-xl bg-[#F8FAFC] px-3 py-2 dark:bg-[#2C2C2C]">
                   <span className="text-[13px] font-medium text-[#0F172A] dark:text-white">
                     {s.label} <span className="text-[#94A3B8] tabular-nums">{s.starts_at}–{s.ends_at}</span>
                   </span>

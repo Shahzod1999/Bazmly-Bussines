@@ -1491,9 +1491,9 @@ export default function AdminPage() {
       {/* Add Venue Modal */}
       {/* Yangi filial qo'shish — Figma 3149:9390 (to'liq ekran) */}
       {showAddVenueModal && (
-        <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col bg-white text-left dark:bg-[#1E1E1E]">
-          <header className="relative flex h-[75px] shrink-0 items-center justify-center border-b border-[#E5E7EB] px-4 pt-[var(--tg-safe-top)] box-content dark:border-white/10">
-            <button type="button" onClick={() => setShowAddVenueModal(false)} aria-label={tr("Orqaga")} className="absolute left-4 grid h-[51px] w-10 place-items-center text-[#FF6A00]">
+        <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col bg-white text-left dark:bg-[#2C2C2C]">
+          <header className="relative flex h-[75px] shrink-0 items-center justify-center border-b border-[#E5E7EB] px-4 pt-[var(--tg-safe-top)] box-content dark:border-[#777777]">
+            <button type="button" onClick={() => setShowAddVenueModal(false)} aria-label={tr("Orqaga")} className="absolute left-4 grid h-[51px] w-10 place-items-center text-[#FF6A00] dark:text-white">
               <svg viewBox="0 0 24 24" className="size-6" fill="currentColor" aria-hidden="true"><path d="M17.77 3.77L16 2 6 12l10 10 1.77-1.77L9.54 12z" /></svg>
             </button>
             <h3 className="text-[16px] font-bold text-[#111827] dark:text-white">{tr("Yangi filial qo‘shish")}</h3>
@@ -1501,10 +1501,10 @@ export default function AdminPage() {
 
           <form onSubmit={handleAddVenue} className="flex flex-1 flex-col gap-6 overflow-y-auto px-5 pt-4 pb-8 [&>*]:shrink-0">
             {(() => {
-              const label = "text-[14px] font-medium text-[#374151] dark:text-white/80";
+              const label = "text-[14px] font-medium text-[#374151] dark:text-white";
               // iOS: time maydoni o'z ichki kengligi bilan katakdan chiqmasin
               const timeFix = "block min-w-0 max-w-full appearance-none [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:min-h-[1.5em]";
-              const inp = "h-[52px] w-full rounded-[12px] border border-[#C6C6C6] bg-white px-4 text-[16px] text-[#111827] outline-none placeholder:text-[#888B93] focus:border-[#FF6A00] dark:border-white/15 dark:bg-white/5 dark:text-white";
+              const inp = "h-[52px] w-full rounded-[12px] border border-[#C6C6C6] bg-white px-4 text-[16px] text-[#111827] outline-none placeholder:text-[#888B93] focus:border-[#FF6A00] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white";
               return (
                 <>
                   <label className="flex flex-col gap-1.5">
@@ -1558,7 +1558,7 @@ export default function AdminPage() {
                     type="button"
                     onClick={detectVenueLocation}
                     disabled={locatingVenue}
-                    className={`relative flex h-[144px] flex-col items-center justify-center gap-2 overflow-hidden rounded-[12px] border text-center ${newVenueCoords ? "border-[#22C55E] bg-[#F0FDF4]" : "border-[#E5E7EB] bg-[#F8F7F5] dark:border-white/10 dark:bg-white/5"}`}
+                    className={`relative flex h-[144px] flex-col items-center justify-center gap-2 overflow-hidden rounded-[12px] border text-center ${newVenueCoords ? "border-[#22C55E] bg-[#F0FDF4]" : "border-[#E5E7EB] bg-[#F8F7F5] dark:border-[#5C5C5C] dark:bg-[#3B3B3B]"}`}
                   >
                     {locatingVenue ? (
                       <Loader2 className="size-9 animate-spin text-[#FF6A00]" />
@@ -1587,7 +1587,7 @@ export default function AdminPage() {
 
                   <label className="flex flex-col gap-1.5">
                     <span className={label}>{tr("Telefon")}</span>
-                    <span className="flex h-[52px] items-center rounded-[12px] border border-[#C6C6C6] bg-white focus-within:border-[#FF6A00] dark:border-white/15 dark:bg-white/5">
+                    <span className="flex h-[52px] items-center rounded-[12px] border border-[#C6C6C6] bg-white focus-within:border-[#FF6A00] dark:border-[#5C5C5C] dark:bg-[#3B3B3B]">
                       <span className="flex items-center gap-2 pr-2 pl-4 text-[14px] font-medium text-[#6B7280]">+998<i className="h-4 w-px bg-[#D1D5DB]" /></span>
                       <input
                         type="tel"

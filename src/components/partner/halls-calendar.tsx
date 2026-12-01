@@ -1,0 +1,428 @@
+"use client";
+
+// Buyurtmalar → "Sanalar" (faqat to'yxona): har zal (sig'imi bilan) uchun oylik kalendar — bo'sh / qisman / to'liq band / yopiq kunlar.
+// Kun bosilganda seanslar ochiladi: mijoz bilan band qilish, kunni yopish yoki qayta ochish.
+// Ma'lumot: GET hall/settings (zallar, seanslar), hall/events (bronlar), hall/blocks (yopiq). Yozish: PUT hall/events, PUT/DELETE hall/blocks.
+import { tr } from "@/lib/i18n";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
+import {
+  hallService,
+  newHallUid,
+  type HallBlockRead,
+  type HallEventRead,
+  type HallEventType,
+  type HallRoom,
+  type HallSession,
+  type HallSettingsRead,
+} from "@/lib/api";
+import { PhoneInput, toE164 } from "@/components/auth/ui";
+import { ChevronLeftIcon, ChevronRightIcon, GroupIcon } from "./icons";
+import { EVENT, STAGE } from "./halls-board";
+
+const MONTHS = [tr("Yanvar"), tr("Fevral"), tr("Mart"), tr("Aprel"), tr("May"), tr("Iyun"), tr("Iyul"), tr("Avgust"), tr("Sentabr"), tr("Oktabr"), tr("Noyabr"), tr("Dekabr")];
+const WEEK = [tr("Dush"), tr("Sesh"), tr("Chor"), tr("Pay"), tr("Jum"), tr("Shan"), tr("Yak")];
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+type Slot = { kind: "free" } | { kind: "event"; ev: HallEventRead } | { kind: "block"; block: HallBlockRead };
+type DayState = "free" | "partial" | "full" | "closed";
+
+const DAY_CLS: Record<DayState, string> = {
+  free: "bg-[#DCFCE7] text-[#15803D] dark:bg-[#2DCD47]/20 dark:text-[#4ADE80]",
+  partial: "bg-[#FFF0E5] text-[#FF6A00] dark:bg-[#664D3E] dark:text-white",
+  full: "bg-[#FF6A00] text-white",
+  closed: "bg-[#E5E7EB] text-[#9CA3AF] dark:bg-[#474747] dark:text-white/50",
+};
+const LEGEND: { state: DayState; label: string }[] = [
+  { state: "free", label: tr("Bo‘sh") },
+  { state: "partial", label: tr("Qisman band") },
+  { state: "full", label: tr("Band") },
+  { state: "closed", label: tr("Yopiq") },
+];
+const EVENT_TYPES: HallEventType[] = ["wedding", "nahor", "fotiha", "birthday", "corporate", "other"];
+
+export function HallsCalendar({ venueId }: { venueId: number }) {
+  const [now] = useState(() => new Date());
+  const today = iso(now);
+  const [view, setView] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  const [settings, setSettings] = useState<HallSettingsRead | null>(null);
+  const [data, setData] = useState<{ key: string; events: HallEventRead[]; blocks: HallBlockRead[] } | null>(null);
+  const [error, setError] = useState("");
+  const [hallKey, setHallKey] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(null);
+
+  const daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
+  const { y, m } = view;
+  const key = `${venueId}:${y}-${m}`;
+  /** Oxirgi so'ralgan oy: tez almashtirilganda kechikkan eski javob yangisini bosib ketmasin */
+  const wanted = useRef("");
+
+  const load = useCallback(async () => {
+    const mine = `${venueId}:${y}-${m}`;
+    wanted.current = mine;
+    const from = iso(new Date(y, m, 1));
+    const to = iso(new Date(y, m + 1, 0));
+    try {
+      const [s, events, blocks] = await Promise.all([hallService.getSettings(venueId), hallService.getEvents(venueId, from, to), hallService.getBlocks(venueId, from, to)]);
+      if (wanted.current !== mine) return;
+      setSettings(s);
+      setData({ key: mine, events: events.filter((e) => e.stage !== "cancelled"), blocks });
+      setError("");
+    } catch (err) {
+      if (wanted.current === mine) setError(err instanceof Error && err.message ? err.message : tr("Zallar ma’lumotini yuklab bo‘lmadi"));
+    }
+  }, [venueId, y, m]);
+
+  useEffect(() => {
+    // Holat faqat javob kelgach (await dan keyin) yangilanadi
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
+
+  if (error) {
+    return (
+      <div className="mx-5 mt-5 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[#E2E8F0] px-6 py-8 text-center dark:border-[#5C5C5C]">
+        <p role="alert" className="text-[14px] text-[#EF4444]">{error}</p>
+        <button type="button" onClick={load} className="h-10 rounded-lg border border-[#FF6A00] px-5 text-[14px] text-[#FF6A00]">
+          {tr("Qayta urinish")}
+        </button>
+      </div>
+    );
+  }
+  if (!settings) return null;
+  if (settings.halls.length === 0) return <p className="px-5 py-10 text-center text-[14px] text-[#94A3B8]">{tr("Zallar hali kiritilmagan")}</p>;
+
+  const halls = [...settings.halls].sort((a, b) => a.capacity - b.capacity);
+  const hall = halls.find((h) => h.key === hallKey) ?? halls[0];
+  // Oy almashganda yangi ma'lumot kelguncha eski oyniki ko'rsatilmaydi
+  const current = data?.key === key ? data : null;
+
+  const slot = (h: HallRoom, d: string, s: HallSession): Slot => {
+    const ev = current?.events.find((e) => e.event_date === d && e.hall_key === h.key && e.session_key === s.key);
+    if (ev) return { kind: "event", ev };
+    const block = current?.blocks.find((b) => b.block_date === d && b.hall_key === h.key && b.session_key === s.key);
+    return block ? { kind: "block", block } : { kind: "free" };
+  };
+  const dayState = (h: HallRoom, d: string): DayState => {
+    const slots = settings.sessions.map((s) => slot(h, d, s).kind);
+    if (slots.every((k) => k === "free")) return "free";
+    if (slots.some((k) => k === "free")) return "partial";
+    return slots.some((k) => k === "event") ? "full" : "closed";
+  };
+
+  const monthDays = Array.from({ length: daysInMonth }, (_, i) => iso(new Date(view.y, view.m, i + 1)));
+  const lead = (new Date(view.y, view.m, 1).getDay() + 6) % 7; // dushanbadan
+  const freeDays = (h: HallRoom) => monthDays.filter((d) => d >= today && dayState(h, d) === "free").length;
+  const shift = (k: number) => {
+    const d = new Date(view.y, view.m + k, 1);
+    setView({ y: d.getFullYear(), m: d.getMonth() });
+  };
+  const atCurrentMonth = view.y === now.getFullYear() && view.m === now.getMonth();
+
+  return (
+    <div className="mt-5 flex flex-col gap-4 px-5">
+      {/* Zallar: nomi va sig'imi */}
+      <div role="group" aria-label={tr("Zallar")} className="grid grid-cols-2 gap-3">
+        {halls.map((h) => {
+          const on = h.key === hall.key;
+          return (
+            <button
+              key={h.key}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setHallKey(h.key)}
+              className={`flex flex-col gap-1.5 rounded-2xl border p-3.5 text-left ${on ? "border-[#FF6A00] bg-[#FF6A00] text-white" : "border-[#E2E8F0] bg-white text-[#0F172A] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white"}`}
+            >
+              <span className="truncate text-[16px] font-bold">{tr(h.name)}</span>
+              <span className="flex items-center gap-1.5 text-[13px]">
+                <GroupIcon className="size-[18px] shrink-0" />
+                {tr("{0} kishigacha", h.capacity)}
+              </span>
+              <span className={`text-[13px] ${on ? "text-white/90" : "text-[#15803D] dark:text-[#4ADE80]"}`}>{current ? tr("{0} kun bo‘sh", freeDays(h)) : " "}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Oylik kalendar */}
+      <div className="rounded-2xl border border-[#F1F5F9] bg-white p-3.5 dark:border-[#3B3B3B] dark:bg-[#3B3B3B]">
+        <div className="flex h-11 items-center justify-between text-[#0F172A] dark:text-white">
+          <span className="pl-1 text-[18px] font-medium">
+            {MONTHS[view.m]} {view.y}
+          </span>
+          <span className="flex gap-1 text-[#FF6A00] dark:text-white">
+            <button type="button" aria-label={tr("Oldingi oy")} disabled={atCurrentMonth} onClick={() => shift(-1)} className="grid size-11 place-items-center disabled:opacity-30"><ChevronLeftIcon className="size-6" /></button>
+            <button type="button" aria-label={tr("Keyingi oy")} onClick={() => shift(1)} className="grid size-11 place-items-center"><ChevronRightIcon className="size-6" /></button>
+          </span>
+        </div>
+        <div className="grid grid-cols-7 text-center text-[12px] font-medium text-[#94A3B8] dark:text-[#8D8D8D]">
+          {WEEK.map((w) => <span key={w} className="py-1.5">{w}</span>)}
+        </div>
+        <div className="grid grid-cols-7 gap-1.5">
+          {Array.from({ length: lead }, (_, i) => <span key={`x${i}`} />)}
+          {monthDays.map((d) => {
+            const past = d < today;
+            const state = current && !past ? dayState(hall, d) : null;
+            return (
+              <button
+                key={d}
+                type="button"
+                disabled={past || !current}
+                onClick={() => setDay(d)}
+                aria-label={`${d.split("-").reverse().join(".")}${state ? `: ${LEGEND.find((l) => l.state === state)?.label}` : ""}`}
+                className={`grid aspect-square place-items-center rounded-xl text-[15px] font-medium tabular-nums ${state ? DAY_CLS[state] : "text-[#CBD5E1] dark:text-white/25"} ${d === today ? "ring-2 ring-[#0F172A] dark:ring-white" : ""}`}
+              >
+                {Number(d.slice(8))}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 px-1 text-[12px] text-[#475569] dark:text-white">
+          {LEGEND.map((l) => (
+            <span key={l.state} className="flex items-center gap-1.5">
+              <i className={`size-3 rounded ${DAY_CLS[l.state]}`} />
+              {l.label}
+            </span>
+          ))}
+        </div>
+      </div>
+      <p className="text-center text-[13px] text-[#64748B] dark:text-white/70">{tr("Band yoki yopiq kunni kiritish uchun sanani bosing")}</p>
+
+      {day && current && (
+        <DaySheet
+          key={`${hall.key}:${day}`}
+          venueId={venueId}
+          hall={hall}
+          day={day}
+          sessions={settings.sessions}
+          slot={(s) => slot(hall, day, s)}
+          onChanged={load}
+          onClose={() => setDay(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function DaySheet({
+  venueId,
+  hall,
+  day,
+  sessions,
+  slot,
+  onChanged,
+  onClose,
+}: {
+  venueId: number;
+  hall: HallRoom;
+  day: string;
+  sessions: HallSession[];
+  slot: (s: HallSession) => Slot;
+  onChanged: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  /** Mijoz bilan band qilish formasi qaysi seans uchun ochilgan */
+  const [bookFor, setBookFor] = useState<HallSession | null>(null);
+  /** Bekor qilish tasdig'i so'ralayotgan bron */
+  const [confirmUid, setConfirmUid] = useState<string | null>(null);
+
+  const run = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    setError("");
+    let ok = true;
+    try {
+      await action();
+    } catch (err) {
+      ok = false;
+      setError(err instanceof Error && err.message ? err.message : tr("Saqlab bo'lmadi"));
+    }
+    // Xatoda ham: bir necha seansdan bir qismi yozilgan bo'lishi mumkin
+    await onChanged();
+    setBusy(false);
+    return ok;
+  };
+  const block = (s: HallSession) => hallService.saveBlock(venueId, newHallUid(), { block_date: day, hall_key: hall.key, session_key: s.key, reason: "" });
+  const free = sessions.filter((s) => slot(s).kind === "free");
+  const closed = sessions.map(slot).filter((x) => x.kind === "block");
+
+  const small = "h-11 flex-1 rounded-xl text-[14px] font-medium disabled:opacity-50";
+  return createPortal(
+    <div className="fixed inset-0 z-[60] mx-auto flex max-w-md flex-col justify-end bg-black/60" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={tr("Kun holati")}
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[calc(100%-var(--tg-safe-top)-24px)] flex-col gap-4 overflow-y-auto rounded-t-[24px] bg-white px-5 pt-5 pb-[calc(24px+var(--tg-safe-bottom))] text-left dark:bg-[#2C2C2C]"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[20px] font-bold text-[#0F172A] dark:text-white">{day.split("-").reverse().join(".")}</h2>
+            <p className="text-[14px] text-[#64748B] dark:text-white">
+              {tr(hall.name)} · {tr("{0} kishigacha", hall.capacity)}
+            </p>
+          </div>
+          <button type="button" onClick={onClose} aria-label={tr("Yopish")} className="grid size-11 shrink-0 place-items-center rounded-full bg-[#F1F5F9] text-[#0F172A] dark:bg-[#3B3B3B] dark:text-white">
+            <X className="size-5" />
+          </button>
+        </div>
+
+        {error && <p role="alert" className="rounded-xl bg-[#FEE2E2] p-3 text-[14px] text-[#B91C1C]">{error}</p>}
+
+        {bookFor ? (
+          <BookForm
+            hall={hall}
+            session={bookFor}
+            busy={busy}
+            onBack={() => {
+              setError("");
+              setBookFor(null);
+            }}
+            onSubmit={async (v) => {
+              const ok = await run(() =>
+                hallService.saveEvent(venueId, newHallUid(), { ...v, stage: "held", source: "phone", event_date: day, hall_key: hall.key, session_key: bookFor.key })
+              );
+              if (ok) setBookFor(null);
+            }}
+          />
+        ) : (
+          <>
+            {sessions.map((s) => {
+              const st = slot(s);
+              return (
+                <section key={s.key} className="flex flex-col gap-3 rounded-2xl border border-[#F1F5F9] bg-[#F9FBFD] p-4 dark:border-[#3B3B3B] dark:bg-[#3B3B3B]">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[16px] font-semibold text-[#0F172A] dark:text-white">
+                      {s.label} <span className="font-normal text-[#64748B] tabular-nums dark:text-white/80">{s.starts_at}–{s.ends_at}</span>
+                    </span>
+                    <span className={`shrink-0 rounded-lg px-2.5 py-1 text-[12px] font-bold text-white ${st.kind === "free" ? "bg-[#2DCD47]" : st.kind === "event" ? "bg-[#FF6A00]" : "bg-[#616161]"}`}>
+                      {st.kind === "free" ? tr("Bo‘sh") : st.kind === "event" ? tr("Band") : tr("Yopiq")}
+                    </span>
+                  </div>
+
+                  {st.kind === "free" && (
+                    <div className="flex gap-3">
+                      <button type="button" disabled={busy} onClick={() => { setError(""); setBookFor(s); }} className={`${small} bg-[#FF6A00] text-white`}>{tr("Band qilish")}</button>
+                      <button type="button" disabled={busy} onClick={() => run(() => block(s))} className={`${small} border border-[#E2E8F0] bg-white text-[#475569] dark:border-[#2C2C2C] dark:bg-[#2C2C2C] dark:text-white`}>{tr("Yopish")}</button>
+                    </div>
+                  )}
+                  {st.kind === "block" && (
+                    <>
+                      {st.block.reason && <p className="text-[14px] text-[#64748B] dark:text-white">{st.block.reason}</p>}
+                      <button type="button" disabled={busy} onClick={() => run(() => hallService.deleteBlock(venueId, st.block.uid))} className={`${small} flex-none bg-[#2DCD47] text-white`}>{tr("Qayta ochish")}</button>
+                    </>
+                  )}
+                  {st.kind === "event" && (
+                    <>
+                      <div className="text-[14px] text-[#334155] dark:text-white">
+                        <p className="font-semibold">{EVENT[st.ev.event_type]} · {st.ev.contact_name}</p>
+                        <p className="tabular-nums">{tr("{0} mehmon", st.ev.guests)} · {STAGE[st.ev.stage]}</p>
+                        {st.ev.contact_phone && <a href={`tel:${st.ev.contact_phone}`} className="text-[#FF6A00] tabular-nums">{st.ev.contact_phone}</a>}
+                      </div>
+                      {st.ev.booking_id !== null || st.ev.source === "bazmly" ? (
+                        <p className="text-[13px] text-[#64748B] dark:text-white/70">{tr("Bron Bazmly orqali kelgan. Uni buyurtmalar ro‘yxatida boshqaring.")}</p>
+                      ) : confirmUid === st.ev.uid ? (
+                        <div className="flex gap-3">
+                          <button type="button" disabled={busy} onClick={() => setConfirmUid(null)} className={`${small} border border-[#E2E8F0] bg-white text-[#475569] dark:border-[#2C2C2C] dark:bg-[#2C2C2C] dark:text-white`}>{tr("Yo‘q")}</button>
+                          <button type="button" disabled={busy} onClick={async () => { if (await run(() => hallService.cancelEvent(venueId, st.ev))) setConfirmUid(null); }} className={`${small} bg-[#EF4444] text-white`}>{tr("Ha, bekor qilish")}</button>
+                        </div>
+                      ) : (
+                        <button type="button" disabled={busy} onClick={() => setConfirmUid(st.ev.uid)} className={`${small} flex-none border border-[#E2E8F0] bg-white text-[#475569] dark:border-[#2C2C2C] dark:bg-[#2C2C2C] dark:text-white`}>{tr("Bronni bekor qilish")}</button>
+                      )}
+                    </>
+                  )}
+                </section>
+              );
+            })}
+
+            {sessions.length > 1 && free.length > 1 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run(async () => { for (const s of free) await block(s); })}
+                className="h-12 rounded-xl border border-[#E2E8F0] text-[15px] font-medium text-[#475569] disabled:opacity-50 dark:border-[#5C5C5C] dark:text-white"
+              >
+                {tr("Kun bo‘yi yopish")}
+              </button>
+            )}
+            {closed.length > 1 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run(async () => { for (const x of closed) if (x.kind === "block") await hallService.deleteBlock(venueId, x.block.uid); })}
+                className="h-12 rounded-xl border border-[#2DCD47] text-[15px] font-medium text-[#15803D] disabled:opacity-50 dark:text-[#4ADE80]"
+              >
+                {tr("Kun bo‘yi ochish")}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+function BookForm({
+  hall,
+  session,
+  busy,
+  onBack,
+  onSubmit,
+}: {
+  hall: HallRoom;
+  session: HallSession;
+  busy: boolean;
+  onBack: () => void;
+  onSubmit: (v: { contact_name: string; contact_phone: string; event_type: HallEventType; guests: number }) => void;
+}) {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [guests, setGuests] = useState("");
+  const [type, setType] = useState<HallEventType>("wedding");
+  const count = Number(guests);
+  const over = count > hall.capacity;
+  const valid = name.trim() && phone.length === 9 && count > 0 && !over;
+  const label = "text-[14px] font-medium text-[#374151] dark:text-white";
+  const input = "h-[52px] w-full rounded-[14px] border border-[#D0D5DD] bg-white px-4 text-[16px] text-black outline-none placeholder:text-[#98A2B3] focus:border-[#FF6A00] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white";
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid && !busy) onSubmit({ contact_name: name.trim(), contact_phone: toE164(phone), event_type: type, guests: count });
+      }}
+    >
+      <p className="text-[15px] font-semibold text-[#0F172A] dark:text-white">
+        {tr("Band qilish")} · {session.label} {session.starts_at}–{session.ends_at}
+      </p>
+      <div role="radiogroup" aria-label={tr("Tadbir turi")} className="flex flex-wrap gap-2">
+        {EVENT_TYPES.map((t) => (
+          <button key={t} type="button" role="radio" aria-checked={type === t} onClick={() => setType(t)} className={`h-10 rounded-full border px-4 text-[14px] ${type === t ? "border-[#FF6A00] bg-[#FF6A00] text-white" : "border-[#E2E8F0] bg-white text-black dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white"}`}>
+            {EVENT[t]}
+          </button>
+        ))}
+      </div>
+      <label className="flex flex-col gap-1.5">
+        <span className={label}>{tr("Mijoz ismi")}</span>
+        <input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} className={input} />
+      </label>
+      <div className="flex flex-col gap-1.5">
+        <span className={label}>{tr("Telefon raqami")}</span>
+        <PhoneInput value={phone} onChange={setPhone} />
+      </div>
+      <label className="flex flex-col gap-1.5">
+        <span className={label}>{tr("Mehmonlar soni")}</span>
+        <input inputMode="numeric" value={guests} onChange={(e) => setGuests(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder={tr("{0} kishigacha", hall.capacity)} className={input} />
+        {over && <span role="alert" className="text-[13px] text-[#EF4444]">{tr("Zal sig‘imi {0} kishi", hall.capacity)}</span>}
+      </label>
+      <div className="flex gap-3">
+        <button type="button" disabled={busy} onClick={onBack} className="h-[52px] flex-1 rounded-[14px] border border-[#E2E8F0] text-[16px] font-medium text-[#475569] disabled:opacity-50 dark:border-[#5C5C5C] dark:text-white">{tr("Orqaga")}</button>
+        <button type="submit" disabled={!valid || busy} className="h-[52px] flex-1 rounded-[14px] bg-[#FF6A00] text-[16px] font-semibold text-white disabled:bg-[#FADCCC] dark:disabled:bg-[#FF6A00]/40">{tr("Saqlash")}</button>
+      </div>
+    </form>
+  );
+}
