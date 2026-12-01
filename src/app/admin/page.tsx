@@ -94,6 +94,7 @@ const VENUE_STATUS_NOTE: Record<string, { title: string; text: string }> = {
 };
 
 const NO_LINES: CartLine[] = [];
+const NO_TABLES: TableBoardRow[] = [];
 
 export default function AdminPage() {
   const router = useRouter();
@@ -128,7 +129,10 @@ export default function AdminPage() {
   // API Data
   const [analytics, setAnalytics] = useState<DashboardRead | null>(null);
   const [bookings, setBookings] = useState<BookingListItem[]>([]);
-  const [tableBoard, setTableBoard] = useState<TableBoardRow[]>([]);
+  /** Taxta qaysi filialniki: almashganda boshqa filial stollari ko'rinmasin */
+  const [tableBoard, setTableBoard] = useState<{ venueId: number | null; rows: TableBoardRow[] }>({ venueId: null, rows: NO_TABLES });
+  const boardRows = tableBoard.venueId === activeVenueId ? tableBoard.rows : NO_TABLES;
+  const [boardError, setBoardError] = useState(false);
   const [zones, setZones] = useState<VenueZoneRead[]>([]);
   const [bookingsSubTab, setBookingsSubTab] = useState<"list" | "table-board">("list");
   const [staff, setStaff] = useState<VenueStaffListItem[]>([]);
@@ -425,10 +429,12 @@ export default function AdminPage() {
       } else if (activeTab === "bookings") {
         const [, tbList, zoneList] = await Promise.all([
           fetchBookings(activeVenueId, bookingDays),
-          orderService.getTableBoard(activeVenueId).catch(() => []),
+          orderService.getTableBoard(activeVenueId).catch(() => null),
           partnerService.listZones(activeVenueId).catch(() => []),
         ]);
-        setTableBoard(tbList);
+        // Xato bo'lsa eski taxta qoladi: "stollar kiritilmagan" deb ko'rsatib, ikkinchi marta yaratilmasin
+        if (tbList) setTableBoard({ venueId: activeVenueId, rows: tbList });
+        setBoardError(!tbList);
         setZones(zoneList);
       } else if (activeTab === "staff") {
         const [staffList, counts] = await Promise.all([
@@ -1010,7 +1016,7 @@ export default function AdminPage() {
           mode="queue"
           onBack={() => setHomeView("main")}
           bookings={bookings}
-          tableBoard={tableBoard}
+          tableBoard={boardRows}
           zones={zones}
           loading={viewLoading}
           onConfirm={(id) => handleBookingAction(id, "confirmed")}
@@ -1066,7 +1072,7 @@ export default function AdminPage() {
       {activeTab === "bookings" && (
         <OrdersTab
           bookings={bookings}
-          tableBoard={tableBoard}
+          tableBoard={boardRows}
           zones={zones}
           loading={viewLoading}
           onConfirm={(id) => handleBookingAction(id, "confirmed")}
@@ -1076,6 +1082,10 @@ export default function AdminPage() {
           onGenerateTables={handleGenerateTables}
           onDaysChange={(days) => setBookingDays((p) => (p.join() === days.join() ? p : days))}
           key={hallVenueId ?? "restoran"}
+          venueId={hallVenueId ? null : activeVenueId}
+          boardError={boardError}
+          onReload={loadVenueData}
+          onAddDishes={() => setActiveTab("menu")}
           hallVenueId={hallVenueId}
         />
       )}

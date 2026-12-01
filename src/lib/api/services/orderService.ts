@@ -7,7 +7,6 @@ import {
   OrderDetailRead,
   OrderOpen,
   OrderItemCreate,
-  OrderItemRead,
   OrderPaymentCreate,
   OrderPaymentRead,
   OrderCancel,
@@ -64,8 +63,8 @@ export const orderService = {
     orderId: number | string,
     items: OrderItemCreate[],
     venueId?: number | string
-  ): Promise<OrderItemRead[]> {
-    return apiFetch<OrderItemRead[]>(`/api/v1/venue/orders/${orderId}/items`, {
+  ): Promise<OrderDetailRead> {
+    return apiFetch<OrderDetailRead>(`/api/v1/venue/orders/${orderId}/items`, {
       method: "POST",
       params: venueId ? { venue_id: venueId } : undefined,
       body: JSON.stringify(items),

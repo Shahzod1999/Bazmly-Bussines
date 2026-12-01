@@ -8,7 +8,8 @@ import { createPortal } from "react-dom";
 import { HallsBoard } from "./halls-board";
 import { HallsCalendar } from "./halls-calendar";
 import type { BookingListItem, TableBoardRow, VenueZoneRead } from "@/lib/api";
-import { TableCard, TableLegend, ZoneChips } from "./table-card";
+import { CheckScreen } from "./check-screen";
+import { TableCard, TableLegend, ZoneChips, isOpenCheck } from "./table-card";
 import { BackIosIcon, CheckCircleIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, FilterListIcon, GroupIcon, PaymentsIcon, PersonIcon, ScheduleIcon, TableIcon } from "./icons";
 
 type Tab = "stollar" | "zallar" | "sanalar" | "barcha" | "kutilmoqda" | "jarayonda" | "yakunlandi" | "keldi" | "bekor";
@@ -57,11 +58,21 @@ export function OrdersTab({
   onBack,
   onDaysChange,
   hallVenueId = null,
+  venueId = null,
+  boardError = false,
+  onReload,
+  onAddDishes,
 }: {
   bookings: BookingListItem[];
   tableBoard: TableBoardRow[];
   zones: VenueZoneRead[];
   loading: boolean;
+  /** Stol cheki shu filial nomidan ochiladi */
+  venueId?: number | null;
+  /** Stollar taxtasi yuklanmadi (ro'yxat bo'sh emas, noma'lum) */
+  boardError?: boolean;
+  onReload?: () => void;
+  onAddDishes?: () => void;
   onConfirm: (id: number) => void;
   onReject: (id: number) => void;
   onCheckIn: () => void;
@@ -183,7 +194,7 @@ export function OrdersTab({
       ) : tab === "zallar" && hallVenueId ? (
         <HallsBoard venueId={hallVenueId} days={days} />
       ) : loading && (tab === "stollar" || tab === "zallar" ? tableBoard.length === 0 : lists[tab].length === 0) ? null : tab === "stollar" || tab === "zallar" ? (
-        <TablesView board={tableBoard} zones={zones} onGenerate={onGenerateTables} />
+        <TablesView board={tableBoard} zones={zones} venueId={venueId} boardError={boardError} onReload={onReload} onAddDishes={onAddDishes} onGenerate={onGenerateTables} />
       ) : (
         <div className="mt-[10px] flex flex-col gap-4 px-[19px]">
           {lists[tab].length === 0 ? (
@@ -226,10 +237,27 @@ export function OrdersTab({
   );
 }
 
-function TablesView({ board, zones, onGenerate }: { board: TableBoardRow[]; zones: VenueZoneRead[]; onGenerate: (counts: Record<string, number>) => Promise<boolean> }) {
+function TablesView({
+  board,
+  zones,
+  venueId,
+  boardError,
+  onReload,
+  onAddDishes,
+  onGenerate,
+}: {
+  board: TableBoardRow[];
+  zones: VenueZoneRead[];
+  venueId: number | null;
+  boardError: boolean;
+  onReload?: () => void;
+  onAddDishes?: () => void;
+  onGenerate: (counts: Record<string, number>) => Promise<boolean>;
+}) {
   // Figma: "Umumiy" + muassasa zonalari (Tashqari / Ichkari ...); faol — #FFF0E5, chegara #FFE1CC
   const [zone, setZone] = useState<number | "all">("all");
   const [adding, setAdding] = useState(false);
+  const [check, setCheck] = useState<{ orderId: number; table: number } | null>(null);
   const shown = zone === "all" ? board : board.filter((r) => r.zone_id === zone);
   return (
     <div className="mt-5 px-6">
@@ -238,7 +266,16 @@ function TablesView({ board, zones, onGenerate }: { board: TableBoardRow[]; zone
       <TableLegend />
       {zones.length > 0 && <ZoneChips zones={zones} zone={zone} onZone={setZone} />}
 
-      {board.length === 0 ? (
+      {check && venueId !== null && (
+        <CheckScreen key={check.orderId} venueId={venueId} orderId={check.orderId} tableNumber={check.table} onClose={() => setCheck(null)} onChanged={() => onReload?.()} onAddDishes={() => onAddDishes?.()} />
+      )}
+
+      {board.length === 0 && boardError ? (
+        <div role="alert" className="mt-10 flex flex-col items-center gap-3 text-center text-black dark:text-white">
+          <p>{tr("Stollarni yuklab bo‘lmadi")}</p>
+          <button type="button" onClick={onReload} className="font-semibold text-[#FF6A00]">{tr("Qayta urinish")}</button>
+        </div>
+      ) : board.length === 0 ? (
         <div className="mt-5 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[#E2E8F0] dark:border-[#5C5C5C] px-6 py-10 text-center">
           <TableIcon className="size-8 text-[#CBD5E1]" />
           <p className="text-[14px] font-medium text-[#0F172A] dark:text-white">{tr("Stollar hali kiritilmagan")}</p>
@@ -248,7 +285,7 @@ function TablesView({ board, zones, onGenerate }: { board: TableBoardRow[]; zone
         </div>
       ) : (
         <ul className="mt-5 grid grid-cols-2 gap-x-[28px] gap-y-5">
-          {shown.map((row) => <TableCard key={row.table_id} row={row} />)}
+          {shown.map((row) => <TableCard key={row.table_id} row={row} onPick={venueId !== null && row.order && isOpenCheck(row) ? () => setCheck({ orderId: row.order!.id, table: row.number }) : undefined} />)}
         </ul>
       )}
     </div>

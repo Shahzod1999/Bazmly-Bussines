@@ -750,7 +750,7 @@ export interface SeatedSummary {
 export type OrderKind = "dine_in" | "takeaway" | "event";
 export type OrderStatus = "open" | "in_progress" | "served" | "awaiting_payment" | "completed" | "cancelled";
 export type OrderItemStatus = "new" | "sent_to_kitchen" | "cooking" | "ready" | "served" | "cancelled";
-export type OrderPaymentMethod = "cash" | "uzcard" | "humo" | "visa" | "mastercard" | "qr_pay";
+export type OrderPaymentMethod = "cash" | "card" | "transfer" | "click" | "payme" | "other";
 
 export interface OrderItemCreate {
   menu_item_id: number;
