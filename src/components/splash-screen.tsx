@@ -2,40 +2,56 @@
 
 import React, { useEffect, useState } from "react";
 
-/*
- * Ilova ochilganda yuklanish ekrani (Figma: light — oq fon, orange logo; dark — #2B2B2B fon, oq logo).
- * Mavzu `dark` klassidan olinadi: layout'dagi skript uni birinchi chizishdan oldin qo'yadi, shuning uchun
- * qorong'i rejimda oq ekran "miltillamaydi".
+const HOLD_MS = 1900;
+const EXIT_MS = 900;
+const WORD = "bussines";
+
+/**
+ * Ilova ochilganda yuklanish ekrani (globals.css: .splash*).
+ * Figma: light — oq fon, orange logo; dark — #2B2B2B fon, oq logo. Mavzuni layout'dagi skript birinchi
+ * chizishdan oldin qo'yadi, shuning uchun qorong'i rejimda oq ekran "miltillamaydi".
+ * Kirish: logo chapdan ochiladi, "bussines" harflab chiqadi. Chiqish: markazdan to'q sariq to'lqin,
+ * ortidan sahifa ochiladi; sahifa elementlari (.enter-up) shu paytda boshlanadi.
  */
 export default function SplashScreen() {
-  const [visible, setVisible] = useState(true);
-  const [fadeOut, setFadeOut] = useState(false);
+  const [phase, setPhase] = useState<"in" | "out" | "done">("in");
 
   useEffect(() => {
-    const timer = setTimeout(() => setFadeOut(true), 1600);
-    const removeTimer = setTimeout(() => setVisible(false), 2100);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const hold = reduced ? 900 : HOLD_MS;
+    const exit = setTimeout(() => setPhase("out"), hold);
+    const enter = setTimeout(() => {
+      document.documentElement.dataset.entered = "true";
+    }, hold + (reduced ? 0 : 250));
+    const remove = setTimeout(() => setPhase("done"), hold + EXIT_MS);
     return () => {
-      clearTimeout(timer);
-      clearTimeout(removeTimer);
+      clearTimeout(exit);
+      clearTimeout(enter);
+      clearTimeout(remove);
     };
   }, []);
 
-  if (!visible) return null;
+  if (phase === "done") return null;
 
   return (
-    <div
-      role="status"
-      aria-label="Bazmly Business yuklanmoqda"
-      className={`fixed inset-0 z-[9999] mx-auto flex max-w-md flex-col items-center bg-white transition-opacity duration-500 ease-out dark:bg-[#2B2B2B] ${
-        fadeOut ? "pointer-events-none opacity-0" : "opacity-100"
-      }`}
-    >
-      <div className="flex flex-1 flex-col items-center justify-center gap-1.5 animate-splash-in">
+    <div className={`splash ${phase === "out" ? "splash-out" : ""}`} role="status" aria-label="Bazmly Business yuklanmoqda">
+      <div className="splash-center" aria-hidden="true">
+        <span className="splash-glow" />
+        <span className="splash-ring" />
+        <span className="splash-ring" style={{ animationDelay: "1.1s" }} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="Bazmly" width={289} height={71} className="h-auto w-[289px] dark:brightness-0 dark:invert" />
-        <span className="text-[36px] font-semibold leading-[44px] tracking-[-0.01em] text-[#E85102] dark:text-white">bussines</span>
+        <img src="/logo.png" alt="" width={289} height={71} className="splash-logo dark:brightness-0 dark:invert" />
+        <span className="flex text-[36px] font-semibold leading-[44px] tracking-[-0.01em] text-[#E85102] dark:text-white">
+          {[...WORD].map((ch, i) => (
+            <span key={i} className="splash-letter" style={{ animationDelay: `${0.5 + i * 0.05}s` }}>
+              {ch}
+            </span>
+          ))}
+        </span>
       </div>
-      <span className="pb-[calc(40px+var(--tg-safe-bottom,0px))] text-[18px] font-medium text-[#4B4B4B] dark:text-white/75">Biznes uchun</span>
+      <span className="splash-tag" aria-hidden="true">
+        Biznes uchun
+      </span>
     </div>
   );
 }

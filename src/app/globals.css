@@ -103,19 +103,6 @@ body {
   animation: scaleUp 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
 
-@keyframes splashIn {
-  from { transform: translateY(8px) scale(0.97); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
-
-.animate-splash-in {
-  animation: splashIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-splash-in { animation: none; }
-}
-
 @keyframes laser {
   0%, 100% { top: 0%; opacity: 0.3; }
   50% { top: 100%; opacity: 1; }
@@ -127,4 +114,201 @@ body {
 
 .filter-primary {
   filter: invert(53%) sepia(85%) saturate(3574%) hue-rotate(346deg) brightness(102%) contrast(101%);
+}
+
+/* ===== Kirish ekrani (splash) ===== */
+.splash {
+  --splash-glow: rgba(255, 122, 43, 0.2);
+  --splash-ring: rgba(232, 81, 2, 0.3);
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  max-width: 28rem;
+  margin-inline: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #FFFFFF;
+}
+.dark .splash {
+  --splash-glow: rgba(255, 106, 0, 0.3);
+  --splash-ring: rgba(255, 138, 61, 0.4);
+  background: #2B2B2B;
+}
+.splash-center {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.splash-logo {
+  position: relative;
+  width: 289px;
+  max-width: 80vw;
+  height: auto;
+  animation: splashLogoIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.splash-letter {
+  position: relative;
+  animation: splashLetter 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.splash-tag {
+  position: relative;
+  padding-bottom: calc(40px + var(--tg-safe-bottom, 0px));
+  font-size: 18px;
+  font-weight: 500;
+  color: #4B4B4B;
+  animation: splashTag 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.9s both;
+}
+.dark .splash-tag {
+  color: rgba(255, 255, 255, 0.75);
+}
+.splash-glow,
+.splash-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 9999px;
+}
+.splash-glow {
+  width: 420px;
+  height: 420px;
+  margin: -210px 0 0 -210px;
+  background: radial-gradient(circle, var(--splash-glow) 0%, transparent 68%);
+  animation: splashGlow 1.9s ease-in-out infinite alternate;
+}
+.splash-ring {
+  width: 220px;
+  height: 220px;
+  margin: -110px 0 0 -110px;
+  border: 1.5px solid var(--splash-ring);
+  animation: splashRing 2.2s cubic-bezier(0.2, 0.6, 0.35, 1) both infinite;
+}
+/* Chiqish */
+.splash-out {
+  pointer-events: none;
+  animation: splashFade 0.6s ease-out 0.2s both;
+}
+@property --splash-hole {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: -1%;
+}
+@property --splash-flood {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: -1%;
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  /* Animatsiyalanadigan @property bor brauzerlar (Safari 16.4+, Chrome 111+): to'q sariq to'lqin, ortidan sahifa.
+     Eskilarida oddiy so'nish */
+  .splash-out {
+    -webkit-mask-image: radial-gradient(circle farthest-corner at center, transparent var(--splash-hole), #000 calc(var(--splash-hole) + 0.6%));
+    mask-image: radial-gradient(circle farthest-corner at center, transparent var(--splash-hole), #000 calc(var(--splash-hole) + 0.6%));
+    animation: splashHole 0.65s cubic-bezier(0.65, 0, 0.35, 1) 0.2s both;
+  }
+  .splash-out::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle farthest-corner at center, #E85102 var(--splash-flood), transparent calc(var(--splash-flood) + 0.6%));
+    animation: splashFlood 0.6s cubic-bezier(0.5, 0, 0.3, 1) both;
+  }
+}
+
+@keyframes splashLogoIn {
+  from { clip-path: inset(0 100% 0 0); transform: translateX(-14px); opacity: 0; }
+  to { clip-path: inset(0 0 0 0); transform: none; opacity: 1; }
+}
+@keyframes splashLetter {
+  from { transform: translateY(18px) scale(0.7); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes splashTag {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes splashGlow {
+  from { transform: scale(0.75); opacity: 0.4; }
+  to { transform: scale(1.15); opacity: 1; }
+}
+@keyframes splashRing {
+  from { transform: scale(0.5); opacity: 0.9; }
+  to { transform: scale(2.4); opacity: 0; }
+}
+@keyframes splashFlood {
+  from { --splash-flood: -1%; }
+  to { --splash-flood: 100%; }
+}
+@keyframes splashHole {
+  from { --splash-hole: -1%; }
+  to { --splash-hole: 100%; }
+}
+@keyframes splashFade {
+  to { opacity: 0; }
+}
+
+/* ===== Ekran elementlari ketma-ket chiqadi; splash ochilguncha kutadi ===== */
+.enter-up {
+  /* backwards: tugagach stacking context qolmaydi, ochiluvchi ro'yxatlar pastki tugma ustida chiqadi */
+  animation: enterUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--enter-i, 0) * 70ms + 80ms);
+}
+.enter-line {
+  animation: enterLine 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--enter-i, 0) * 70ms + 80ms);
+}
+html:not([data-entered]) :is(.enter-up, .enter-line) {
+  animation-play-state: paused;
+}
+@keyframes enterUp {
+  from { transform: translateY(22px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes enterLine {
+  from { transform: scaleX(0); }
+  to { transform: none; }
+}
+
+/* ===== Mavzu almashishi (theme-provider.tsx) ===== */
+.theme-reveal::view-transition-old(root),
+.theme-reveal::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* Doira ichida yangi ranglar darhol tayyor bo'lsin */
+.theme-reveal,
+.theme-reveal *,
+.theme-reveal *::before,
+.theme-reveal *::after {
+  transition: none !important;
+}
+.theme-fade *,
+.theme-fade *::before,
+.theme-fade *::after {
+  transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo,
+  .splash-letter,
+  .splash-tag,
+  .splash-glow,
+  .enter-up,
+  .enter-line {
+    animation: none;
+  }
+  .splash-ring,
+  .splash-out::after {
+    display: none;
+  }
+  .splash-out {
+    -webkit-mask-image: none;
+    mask-image: none;
+    animation: splashFade 0.3s ease-out both;
+  }
 }

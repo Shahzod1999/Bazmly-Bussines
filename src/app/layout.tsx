@@ -5,6 +5,7 @@ import { fontVariables } from "./fonts";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/contexts/AuthContext";
 import SplashScreen from "@/components/splash-screen";
+import { themeInitScript } from "@/lib/theme-script";
 import { TelegramProvider } from "@/components/telegram-provider";
 
 export const metadata: Metadata = {
@@ -31,14 +32,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        {/* Saqlangan mavzu birinchi chizishdan oldin: yuklanish ekrani qorong'i rejimda oq bo'lib miltillamaydi */}
-        <Script
-          id="bazmly-theme-init"
-          strategy="beforeInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem("bazmly-theme")==="dark"){var r=document.documentElement;r.classList.add("dark");r.style.colorScheme="dark"}}catch(e){}`,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
       </head>
       <body className="min-h-full bg-[var(--background)] text-foreground transition-colors duration-300 flex justify-center items-stretch">

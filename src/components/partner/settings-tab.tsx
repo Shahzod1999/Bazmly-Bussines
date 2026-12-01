@@ -3,7 +3,7 @@
 // Figma (hamkor, telefon) "Settings" 3299:10567: markazda 150px avatar, nom, joylashuv, ikki tugma,
 // ro'yxat kartasi (Xabarlar, Mode, Tillar, Yordam, Akkauntdan chiqish).
 // Tahrirlash 3303:12732; vaqt 3305:13031, ish kunlari 3305:13275, joylar 3305:13061, til 3314:10875.
-import { useState } from "react";
+import React, { useState } from "react";
 import type { VenueTypeSlug } from "@/lib/api";
 import { Building2 } from "lucide-react";
 import { ArrowLeftIcon, ArrowRightIcon, BellIcon, HelpIcon, LanguageIcon, LocationPinIcon, LogoutIcon, SunIcon } from "./settings-icons";
@@ -98,7 +98,8 @@ export function SettingsTab({
   onSave: (v: VenueSettings) => Promise<boolean>;
   onAddBranch: () => void;
   onMessages: () => void;
-  onToggleTheme: () => void;
+  /** Bosilgan nuqta — yangi mavzu shu yerdan ochiladi */
+  onToggleTheme: (origin?: { x: number; y: number }) => void;
   onHelp: () => void;
   onLogout: () => void;
 }) {
@@ -287,9 +288,13 @@ export function SettingsTab({
       </SubScreen>
     );
 
-  const rows: { label: string; icon: React.ReactNode; onClick: () => void; toggle?: boolean }[] = [
+  const rows: { label: string; icon: React.ReactNode; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void; toggle?: boolean }[] = [
     { label: "Xabarlar", icon: <BellIcon className="size-6 text-[#8D8D8D]" />, onClick: onMessages },
-    { label: "Mode", icon: <SunIcon className="size-6 text-[#8D8D8D]" />, onClick: onToggleTheme, toggle: true },
+    { label: "Mode", icon: <SunIcon className="size-6 text-[#8D8D8D]" />, onClick: (e) => {
+        // Doira almashtirgichning o'zidan tarqaladi (klaviaturadan bosilganda ham)
+        const box = (e.currentTarget.querySelector('[role="switch"]') ?? e.currentTarget).getBoundingClientRect();
+        onToggleTheme({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+      }, toggle: true },
     { label: "Tillar", icon: <LanguageIcon className="size-6 text-[#8D8D8D]" />, onClick: () => setSub("lang") },
     { label: "Yordam", icon: <HelpIcon className="size-[25px] text-[#8D8D8D]" />, onClick: onHelp },
     { label: "Akkauntdan chiqish", icon: <LogoutIcon className="size-6 text-[#8D8D8D]" />, onClick: onLogout },

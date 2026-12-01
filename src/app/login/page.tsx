@@ -6,6 +6,7 @@ import { ArrowRight, Check, Loader2, Search } from "lucide-react";
 import Navbar from "@/components/navbar";
 import { useAuth } from "@/contexts/AuthContext";
 import { isApiError, partnerService } from "@/lib/api";
+import { enterDelay } from "@/components/auth/ui";
 import { PartnerLogin } from "@/components/auth/partner-login";
 import { PartnerSignup, type VenueKind } from "@/components/auth/partner-signup";
 
@@ -93,10 +94,10 @@ export default function LoginPage() {
       <main className="flex-1 flex items-start justify-center pt-2 pb-10 px-4 max-w-md mx-auto w-full text-zinc-900 dark:text-white">
         <div className="w-full flex flex-col p-2">
           {view === "language" && (
-            <div className="flex-1 flex flex-col justify-between gap-6 min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-140px)] animate-scale-up">
+            <div className="flex-1 flex flex-col justify-between gap-6 min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-140px)]">
               <div className="space-y-4">
-                <h2 className="text-xl font-bold">Tizim tilini tanlang</h2>
-                <div className="relative">
+                <h2 className="text-xl font-bold enter-up">Tizim tilini tanlang</h2>
+                <div className="relative enter-up" style={enterDelay(1)}>
                   <Search className="absolute inset-y-0 left-3.5 h-5 w-5 my-auto text-zinc-400" aria-hidden="true" />
                   <input
                     type="search"
@@ -107,7 +108,7 @@ export default function LoginPage() {
                   />
                 </div>
                 <div role="radiogroup" aria-label="Til" className="space-y-2.5">
-                  {languages.map((l) => {
+                  {languages.map((l, i) => {
                     const active = l.code === lang;
                     return (
                       <button
@@ -116,7 +117,8 @@ export default function LoginPage() {
                         role="radio"
                         aria-checked={active}
                         onClick={() => setLang(l.code)}
-                        className={`w-full flex items-center justify-between p-3.5 px-4 rounded-[18px] text-left cursor-pointer ${
+                        style={enterDelay(2 + i)}
+                        className={`enter-up w-full flex items-center justify-between p-3.5 px-4 rounded-[18px] text-left cursor-pointer ${
                           active ? "bg-[#FF5A00]/5 dark:bg-[#FF5A00]/10" : "hover:bg-zinc-50 dark:hover:bg-white/5"
                         }`}
                       >
@@ -147,7 +149,8 @@ export default function LoginPage() {
                   }
                   setView("welcome");
                 }}
-                className="w-full flex items-center justify-center gap-2 rounded-[20px] bg-[#FF5A00] hover:bg-[#E04F00] py-4 text-sm font-bold text-white active:scale-[0.99] cursor-pointer"
+                style={enterDelay(5)}
+                className="enter-up w-full flex items-center justify-center gap-2 rounded-[20px] bg-[#FF5A00] hover:bg-[#E04F00] py-4 text-sm font-bold text-white active:scale-[0.99] cursor-pointer"
               >
                 Keyingisi <ArrowRight className="h-4 w-4" />
               </button>
@@ -155,9 +158,9 @@ export default function LoginPage() {
           )}
 
           {view === "welcome" && (
-            <div className="flex-1 flex flex-col justify-center gap-[30px] px-[15px] min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-140px)] animate-scale-up">
+            <div className="flex-1 flex flex-col justify-center gap-[30px] px-[15px] min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-140px)]">
               {noVenue && user ? (
-                <div className="flex flex-col gap-3 text-center">
+                <div className="flex flex-col gap-3 text-center enter-up">
                   <p className="text-base font-semibold">
                     {user.first_name}, akkauntingizda hali muassasa yo‘q
                   </p>
@@ -168,7 +171,7 @@ export default function LoginPage() {
                 </div>
               ) : (
                 <>
-                  <div className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-4 enter-up">
                     <p className="text-center text-base font-semibold">Akkauntingiz allaqachon mavjudmi?</p>
                     <button
                       type="button"
@@ -178,22 +181,23 @@ export default function LoginPage() {
                       Kirish
                     </button>
                   </div>
-                  <div className="border-b border-[#B6B6B6] dark:border-white/20" />
+                  <div className="enter-line border-b border-[#B6B6B6] dark:border-white/20" style={enterDelay(1)} />
                 </>
               )}
               <div className="flex flex-col gap-5">
-                {!noVenue && <p className="text-center text-base font-semibold">Akkaunt ochmoqchimisiz?</p>}
+                {!noVenue && <p className="text-center text-base font-semibold enter-up" style={enterDelay(2)}>Akkaunt ochmoqchimisiz?</p>}
                 {(
                   [
                     ["restoran", "Restoran uchun akkaunt"],
                     ["toyxona", "To‘yxona uchun akkaunt"],
                   ] as const
-                ).map(([kind, label]) => (
+                ).map(([kind, label], i) => (
                   <button
                     key={kind}
                     type="button"
                     onClick={() => setView(kind)}
-                    className="w-full h-[55px] rounded-[20px] border-2 border-[#FF6A00] text-[#FF6A00] text-lg font-semibold active:scale-[0.99] cursor-pointer bg-transparent"
+                    style={enterDelay(3 + i)}
+                    className="enter-up w-full h-[55px] rounded-[20px] border-2 border-[#FF6A00] text-[#FF6A00] text-lg font-semibold active:scale-[0.99] cursor-pointer bg-transparent"
                   >
                     {noVenue ? label.replace("uchun akkaunt", "ochish") : label}
                   </button>

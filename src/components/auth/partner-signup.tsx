@@ -315,6 +315,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
     return (
       <Screen
         title={text.title}
+        stepKey="venue"
         subtitle={SUBTITLE}
         onBack={onBack}
         error={error}
