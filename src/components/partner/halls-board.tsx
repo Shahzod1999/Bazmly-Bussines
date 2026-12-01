@@ -8,7 +8,9 @@
 import { tr } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import {
+  blockCovers,
   hallService,
+  holdsSlot,
   type HallBlockRead,
   type HallEventRead,
   type HallEventStage,
@@ -102,9 +104,9 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
 
   const activeDay = day && days.includes(day) ? day : days[0];
   const slot = (hall: HallRoom, d: string, s: string): SlotState => {
-    const ev = events.find((e) => e.event_date === d && e.hall_key === hall.key && e.session_key === s);
+    const ev = events.find((e) => holdsSlot(e.stage) && e.event_date === d && e.hall_key === hall.key && e.session_key === s);
     if (ev) return { kind: "band", ev };
-    const block = blocks.find((b) => b.block_date === d && b.hall_key === hall.key && b.session_key === s);
+    const block = blocks.find((b) => blockCovers(b, d, hall.key, s));
     return block ? { kind: "yopiq", block } : { kind: "bosh" };
   };
   const dayChips = days.length > 1 && (

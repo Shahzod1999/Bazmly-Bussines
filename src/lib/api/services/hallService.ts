@@ -87,6 +87,22 @@ export interface HallBlockRead {
   reason: string;
 }
 
+/** Yopiq joyda `all` — barcha zallar yoki barcha seanslar (HallBlockWrite izohi) */
+export const HALL_ALL = "all";
+
+/** Yopiq joy shu zal va seansga tegishlimi (`all` ham hisobga olinadi) */
+export function blockCovers(b: HallBlockRead, date: string, hallKey: string, sessionKey: string): boolean {
+  return b.block_date === date && (b.hall_key === hallKey || b.hall_key === HALL_ALL) && (b.session_key === sessionKey || b.session_key === HALL_ALL);
+}
+
+/**
+ * Zal va seansni egallaydigan bosqichlar. Backend ikkinchi bronni faqat depozitdan boshlab rad etadi;
+ * undan oldingilari (yangi, bog'lanildi, ko'rib ketdi) — so'rov, joy hali bo'sh.
+ */
+export function holdsSlot(stage: HallEventStage): boolean {
+  return stage === "deposit" || stage === "held" || stage === "completed";
+}
+
 export type HallBlockWrite = Omit<HallBlockRead, "uid">;
 
 /** PUT /venue/hall/events/{uid}: panel to'ldiradigan maydonlar (qolganlari backend standarti) */

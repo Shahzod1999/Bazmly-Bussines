@@ -8,7 +8,10 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import {
+  HALL_ALL,
+  blockCovers,
   hallService,
+  holdsSlot,
   newHallUid,
   type HallBlockRead,
   type HallEventRead,
@@ -25,7 +28,7 @@ const MONTHS = [tr("Yanvar"), tr("Fevral"), tr("Mart"), tr("Aprel"), tr("May"), 
 const WEEK = [tr("Dush"), tr("Sesh"), tr("Chor"), tr("Pay"), tr("Jum"), tr("Shan"), tr("Yak")];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-type Slot = { kind: "free" } | { kind: "event"; ev: HallEventRead } | { kind: "block"; block: HallBlockRead };
+type Slot = { kind: "free"; leads: HallEventRead[] } | { kind: "event"; ev: HallEventRead } | { kind: "block"; block: HallBlockRead };
 type DayState = "free" | "partial" | "full" | "closed";
 
 const DAY_CLS: Record<DayState, string> = {
@@ -99,10 +102,11 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
   const current = data?.key === key ? data : null;
 
   const slot = (h: HallRoom, d: string, s: HallSession): Slot => {
-    const ev = current?.events.find((e) => e.event_date === d && e.hall_key === h.key && e.session_key === s.key);
+    const here = current?.events.filter((e) => e.event_date === d && e.hall_key === h.key && e.session_key === s.key) ?? [];
+    const ev = here.find((e) => holdsSlot(e.stage));
     if (ev) return { kind: "event", ev };
-    const block = current?.blocks.find((b) => b.block_date === d && b.hall_key === h.key && b.session_key === s.key);
-    return block ? { kind: "block", block } : { kind: "free" };
+    const block = current?.blocks.find((b) => blockCovers(b, d, h.key, s.key));
+    return block ? { kind: "block", block } : { kind: "free", leads: here };
   };
   const dayState = (h: HallRoom, d: string): DayState => {
     const slots = settings.sessions.map((s) => slot(h, d, s).kind);
@@ -246,7 +250,8 @@ function DaySheet({
   };
   const block = (s: HallSession) => hallService.saveBlock(venueId, newHallUid(), { block_date: day, hall_key: hall.key, session_key: s.key, reason: "" });
   const free = sessions.filter((s) => slot(s).kind === "free");
-  const closed = sessions.map(slot).filter((x) => x.kind === "block");
+  // Barcha zallarga tegishli yopiqlik bu yerda sanalmaydi: uni ochish boshqa zallarni ham ochadi (alohida tugma)
+  const closed = [...new Set(sessions.map(slot).flatMap((x) => (x.kind === "block" && x.block.hall_key !== HALL_ALL ? [x.block.uid] : [])))];
 
   const small = "h-11 flex-1 rounded-xl text-[14px] font-medium disabled:opacity-50";
   return createPortal(
@@ -283,7 +288,7 @@ function DaySheet({
             }}
             onSubmit={async (v) => {
               const ok = await run(() =>
-                hallService.saveEvent(venueId, newHallUid(), { ...v, stage: "held", source: "phone", event_date: day, hall_key: hall.key, session_key: bookFor.key })
+                hallService.saveEvent(venueId, newHallUid(), { ...v, stage: "deposit", source: "phone", event_date: day, hall_key: hall.key, session_key: bookFor.key })
               );
               if (ok) setBookFor(null);
             }}
@@ -303,6 +308,12 @@ function DaySheet({
                     </span>
                   </div>
 
+                  {st.kind === "free" &&
+                    st.leads.map((e) => (
+                      <p key={e.uid} className="text-[13px] text-[#64748B] dark:text-white/80">
+                        {tr("So‘rov")}: {e.contact_name} · {tr("{0} mehmon", e.guests)} · {STAGE[e.stage]}
+                      </p>
+                    ))}
                   {st.kind === "free" && (
                     <div className="flex gap-3">
                       <button type="button" disabled={busy} onClick={() => { setError(""); setBookFor(s); }} className={`${small} bg-[#FF6A00] text-white`}>{tr("Band qilish")}</button>
@@ -311,6 +322,11 @@ function DaySheet({
                   )}
                   {st.kind === "block" && (
                     <>
+                      {(st.block.hall_key === HALL_ALL || st.block.session_key === HALL_ALL) && (
+                        <p className="text-[13px] text-[#64748B] dark:text-white/70">
+                          {st.block.hall_key === HALL_ALL ? tr("Barcha zallar uchun yopilgan. Ochilsa, hammasi ochiladi.") : tr("Kun bo‘yi yopilgan. Ochilsa, barcha seanslar ochiladi.")}
+                        </p>
+                      )}
                       {st.block.reason && <p className="text-[14px] text-[#64748B] dark:text-white">{st.block.reason}</p>}
                       <button type="button" disabled={busy} onClick={() => run(() => hallService.deleteBlock(venueId, st.block.uid))} className={`${small} flex-none bg-[#2DCD47] text-white`}>{tr("Qayta ochish")}</button>
                     </>
@@ -352,7 +368,7 @@ function DaySheet({
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => run(async () => { for (const x of closed) if (x.kind === "block") await hallService.deleteBlock(venueId, x.block.uid); })}
+                onClick={() => run(async () => { for (const uid of closed) await hallService.deleteBlock(venueId, uid); })}
                 className="h-12 rounded-xl border border-[#2DCD47] text-[15px] font-medium text-[#15803D] disabled:opacity-50 dark:text-[#4ADE80]"
               >
                 {tr("Kun bo‘yi ochish")}
