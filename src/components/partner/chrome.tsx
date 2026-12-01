@@ -68,7 +68,7 @@ export function PanelBottomNav({ active, onChange, dark }: { active: PanelTab; o
   return (
     <nav
       aria-label={tr("Panel menyusi")}
-      className={`fixed inset-x-0 bottom-0 z-50 mx-auto flex max-w-md items-start justify-between px-[18px] pt-7 pb-[max(28px,var(--tg-safe-bottom))] shadow-[0_-4px_12px_rgba(147,61,0,0.1)] ${
+      className={`fixed inset-x-0 bottom-0 z-50 mx-auto flex max-w-md items-start justify-between px-[18px] pt-7 pb-[max(24px,var(--tg-safe-bottom))] shadow-[0_-4px_12px_rgba(147,61,0,0.1)] ${
         dark ? "bg-[#1E1E1E]" : "bg-white"
       }`}
     >
@@ -81,7 +81,7 @@ export function PanelBottomNav({ active, onChange, dark }: { active: PanelTab; o
             type="button"
             onClick={() => onChange(t.key)}
             aria-current={isActive ? "page" : undefined}
-            className={`flex w-[57px] cursor-pointer flex-col items-center gap-2 transition-colors ${isActive ? "text-[#FF6A00]" : "text-[#8D8D8D]"}`}
+            className={`flex w-[57px] cursor-pointer flex-col items-center gap-[3px] transition-colors ${isActive ? "text-[#FF6A00]" : "text-[#8D8D8D]"}`}
           >
             <Icon className="size-6" active={isActive} />
             <span className="whitespace-nowrap text-[12px] leading-[19px] font-bold">{t.label}</span>
