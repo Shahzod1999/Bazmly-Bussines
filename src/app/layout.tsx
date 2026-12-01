@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/contexts/AuthContext";
 import SplashScreen from "@/components/splash-screen";
 import { themeInitScript } from "@/lib/theme-script";
+import { LangGate } from "@/components/lang-gate";
 import { TelegramProvider } from "@/components/telegram-provider";
 
 export const metadata: Metadata = {
@@ -46,7 +47,7 @@ export default function RootLayout({
             <div className="w-full max-w-md min-h-[var(--tg-viewport-height)] bg-[var(--background)] flex flex-col shadow-2xl relative pt-[var(--tg-safe-top)] border-x border-brand-light-border dark:border-brand-dark-border">
               {/* Telegram to'liq ekran: status bar va "Yopish"/"..." tugmalari ostidagi zona — kontent shu yerga chiqmaydi */}
               <div aria-hidden="true" className="fixed top-0 inset-x-0 z-40 max-w-md mx-auto h-[var(--tg-safe-top)] bg-[var(--background)] pointer-events-none" />
-              {children}
+              <LangGate>{children}</LangGate>
             </div>
           </AuthProvider>
         </ThemeProvider>

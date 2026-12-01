@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "@/components/theme-provider";
@@ -86,8 +87,8 @@ function generateStaffPassword(length = 14): string {
 
 /** Mijozlarga ko'rinmaydigan holatlar (katalog faqat `active` muassasalarni ko'rsatadi) */
 const VENUE_STATUS_NOTE: Record<string, { title: string; text: string }> = {
-  pending: { title: "Muassasa tekshirilmoqda", text: "Tasdiqlangach, mijozlar ilovasida ko‘rinadi." },
-  blocked: { title: "Muassasa bloklangan", text: "Mijozlar ilovasida ko‘rinmaydi." },
+  pending: { title: tr("Muassasa tekshirilmoqda"), text: tr("Tasdiqlangach, mijozlar ilovasida ko‘rinadi.") },
+  blocked: { title: tr("Muassasa bloklangan"), text: tr("Mijozlar ilovasida ko‘rinmaydi.") },
 };
 
 export default function AdminPage() {
@@ -240,7 +241,7 @@ export default function AdminPage() {
   // Filial qo'shish oynasi: viloyatlar va tanlangan viloyat tumanlari
   useEffect(() => {
     if (!showAddVenueModal || venueRegions.length) return;
-    geoService.getRegions().then(setVenueRegions).catch(() => showToast("Viloyatlarni yuklab bo'lmadi"));
+    geoService.getRegions().then(setVenueRegions).catch(() => showToast(tr("Viloyatlarni yuklab bo'lmadi")));
   }, [showAddVenueModal, venueRegions.length]);
   useEffect(() => {
     if (!newVenueRegionId) return;
@@ -326,10 +327,10 @@ export default function AdminPage() {
         setPartnerName(next.name);
         setVenuesList((p) => p.map((v) => (v.id === activeVenueId ? { ...v, name: next.name } : v)));
       }
-      showToast("Sozlamalar saqlandi");
+      showToast(tr("Sozlamalar saqlandi"));
       return true;
     } catch (err: any) {
-      showToast(err?.message || "Sozlamalarni saqlab bo'lmadi");
+      showToast(err?.message || tr("Sozlamalarni saqlab bo'lmadi"));
       return false;
     } finally {
       setSavingSettings(false);
@@ -367,7 +368,7 @@ export default function AdminPage() {
     async (venueId: number, days: string[]) => {
       const lists = await Promise.all(days.map((d) => orderService.getVenueBookings(venueId, d).catch(() => null)));
       if (lists.every((l) => l === null)) {
-        showToast("Bronlarni yuklab bo'lmadi");
+        showToast(tr("Bronlarni yuklab bo'lmadi"));
         return;
       }
       setBookings(
@@ -455,7 +456,7 @@ export default function AdminPage() {
     try {
       await logout();
     } catch {}
-    showToast("Tizimdan chiqildi.");
+    showToast(tr("Tizimdan chiqildi."));
     router.push("/login");
   };
 
@@ -464,21 +465,21 @@ export default function AdminPage() {
     try {
       if (action === "confirmed") {
         await orderService.confirmBooking(bookingId, activeVenueId);
-        showToast("Buyurtma tasdiqlandi!");
+        showToast(tr("Buyurtma tasdiqlandi!"));
       } else {
         await orderService.rejectBooking(bookingId, undefined, activeVenueId);
-        showToast("Buyurtma rad etildi.");
+        showToast(tr("Buyurtma rad etildi."));
       }
       loadVenueData();
     } catch (err: any) {
-      showToast(err?.message || (action === "confirmed" ? "Buyurtmani tasdiqlab bo'lmadi" : "Buyurtmani rad etib bo'lmadi"));
+      showToast(err?.message || (action === "confirmed" ? tr("Buyurtmani tasdiqlab bo'lmadi") : tr("Buyurtmani rad etib bo'lmadi")));
     }
   };
 
   const handleCheckIn = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!checkInToken.trim() || !activeVenueId) {
-      showToast("Iltimos, QR tokenni kiriting!");
+      showToast(tr("Iltimos, QR tokenni kiriting!"));
       return;
     }
     setCheckInLoading(true);
@@ -502,14 +503,14 @@ export default function AdminPage() {
 
       setCheckInResult({
         success: true,
-        message: "Mijoz muvaffaqiyatli qabul qilindi (Check-In)!",
+        message: tr("Mijoz muvaffaqiyatli qabul qilindi (Check-In)!"),
         booking: res,
       });
-      showToast("Mijoz muvaffaqiyatli qabul qilindi!");
+      showToast(tr("Mijoz muvaffaqiyatli qabul qilindi!"));
       loadVenueData();
     } catch (err: any) {
-      setCheckInResult({ success: false, message: err?.message || "QR kod yaroqsiz yoki bron topilmadi", booking: null });
-      showToast(err?.message || "Check-in amalga oshmadi");
+      setCheckInResult({ success: false, message: err?.message || tr("QR kod yaroqsiz yoki bron topilmadi"), booking: null });
+      showToast(err?.message || tr("Check-in amalga oshmadi"));
     } finally {
       setCheckInLoading(false);
     }
@@ -519,27 +520,27 @@ export default function AdminPage() {
     if (!activeVenueId) return;
     try {
       await orderService.checkOutBooking(bookingId, activeVenueId);
-      showToast("Mijoz tashrifi yakunlandi (Check-out)!");
+      showToast(tr("Mijoz tashrifi yakunlandi (Check-out)!"));
       loadVenueData();
     } catch (err: any) {
-      showToast(err?.message || "Check-out amalga oshmadi");
+      showToast(err?.message || tr("Check-out amalga oshmadi"));
     }
   };
 
   const handleGenerateTables = async () => {
     setLoadingData(true);
     try {
-      showToast("Stollar generatsiya qilinmoqda...");
+      showToast(tr("Stollar generatsiya qilinmoqda..."));
       const session = await ensurePartnerSession();
       if (!session) return;
       await partnerService.createTablesBulk(session.venueId, {
         counts: { "4": 4, "6": 4 },
       });
-      showToast("8 ta stol muvaffaqiyatli yaratildi!");
+      showToast(tr("8 ta stol muvaffaqiyatli yaratildi!"));
       loadVenueData();
     } catch (err: any) {
       console.error("Bulk tables error:", err);
-      showToast(err?.message || "Stollarni yaratishda xatolik yuz berdi.");
+      showToast(err?.message || tr("Stollarni yaratishda xatolik yuz berdi."));
     } finally {
       setLoadingData(false);
     }
@@ -553,12 +554,12 @@ export default function AdminPage() {
     const name = newVenueName.trim();
     const digitsPhone = newVenuePhone.replace(/\D/g, "").replace(/^998/, "");
     const phone = digitsPhone ? `+998${digitsPhone}` : "";
-    if (!name) return showToast("Filial nomini kiriting");
-    if (!newVenueDistrictId) return showToast("Viloyat va tumanni tanlang");
-    if (!newVenueStreet.trim() || !newVenueHouse.trim()) return showToast("Ko'cha va uy raqamini kiriting");
-    if (!newVenueCoords) return showToast("Joylashuvni aniqlang");
-    if (digitsPhone.length !== 9) return showToast("Telefon raqamini to'liq kiriting");
-    if (!newVenueOpens || !newVenueCloses) return showToast("Ish vaqtini kiriting");
+    if (!name) return showToast(tr("Filial nomini kiriting"));
+    if (!newVenueDistrictId) return showToast(tr("Viloyat va tumanni tanlang"));
+    if (!newVenueStreet.trim() || !newVenueHouse.trim()) return showToast(tr("Ko'cha va uy raqamini kiriting"));
+    if (!newVenueCoords) return showToast(tr("Joylashuvni aniqlang"));
+    if (digitsPhone.length !== 9) return showToast(tr("Telefon raqamini to'liq kiriting"));
+    if (!newVenueOpens || !newVenueCloses) return showToast(tr("Ish vaqtini kiriting"));
 
     const branch = {
       district_id: newVenueDistrictId,
@@ -601,14 +602,14 @@ export default function AdminPage() {
           days: Array.from({ length: 7 }, (_, weekday) => ({ weekday, opens_at: `${newVenueOpens}:00`, closes_at: `${newVenueCloses}:00`, is_closed: false })),
         })
         .catch(() => {
-          problem = "Filial qo'shildi, lekin ish vaqtini saqlab bo'lmadi — Sozlamalardan kiriting";
+          problem = tr("Filial qo'shildi, lekin ish vaqtini saqlab bo'lmadi — Sozlamalardan kiriting");
         });
       // Yangi filial `draft` — nashr qilinmaguncha mijozlarga ko'rinmaydi (ish vaqtisiz nashr qilinmaydi)
       if (!problem) {
         try {
           createdVenue = { ...createdVenue, status: await publishVenue(createdVenue.id) };
         } catch (err: unknown) {
-          problem = `Filial qo'shildi, lekin nashr qilinmadi: ${err instanceof Error ? err.message : "xatolik"}`;
+          problem = tr("Filial qo'shildi, lekin nashr qilinmadi: {0}", err instanceof Error ? err.message : "xatolik");
         }
       }
 
@@ -622,9 +623,9 @@ export default function AdminPage() {
       setNewVenueStreet("");
       setNewVenueHouse("");
       setNewVenueCoords(null);
-      showToast(problem || "Filial qo'shildi va mijozlar katalogida ko'rinadi");
+      showToast(problem || tr("Filial qo'shildi va mijozlar katalogida ko'rinadi"));
     } catch (err: any) {
-      showToast(err?.message || "Filialni qo'shib bo'lmadi");
+      showToast(err?.message || tr("Filialni qo'shib bo'lmadi"));
     } finally {
       setIsAddingVenue(false);
     }
@@ -641,14 +642,14 @@ export default function AdminPage() {
           const published = await publishVenue(id);
           setVenuesList((prev) => prev.map((v) => (v.id === id ? { ...v, status: published } : v)));
         } catch (err: unknown) {
-          setPublishErrors((prev) => ({ ...prev, [id]: err instanceof Error ? err.message : "Noma'lum xatolik" }));
+          setPublishErrors((prev) => ({ ...prev, [id]: err instanceof Error ? err.message : tr("Noma'lum xatolik") }));
         }
       })();
     }
   }, [venuesList]);
 
   const detectVenueLocation = () => {
-    if (!navigator.geolocation) return showToast("Qurilma joylashuvni aniqlay olmaydi");
+    if (!navigator.geolocation) return showToast(tr("Qurilma joylashuvni aniqlay olmaydi"));
     setLocatingVenue(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -657,7 +658,7 @@ export default function AdminPage() {
       },
       () => {
         setLocatingVenue(false);
-        showToast("Joylashuvga ruxsat berilmadi");
+        showToast(tr("Joylashuvga ruxsat berilmadi"));
       },
       { enableHighAccuracy: true, timeout: 15000 }
     );
@@ -691,16 +692,16 @@ export default function AdminPage() {
       setStaff((prev) =>
         prev.map((s) => (s.id === staffId ? { ...s, is_active: !currentActive } : s))
       );
-      showToast(!currentActive ? "Xodim faollashtirildi" : "Xodim nofaol qilindi");
+      showToast(!currentActive ? tr("Xodim faollashtirildi") : tr("Xodim nofaol qilindi"));
       partnerService.getStaffCounts(currentGroup).then((c) => { if (c) setStaffCounts(c); }).catch(() => null);
     } catch (err: any) {
-      showToast(err?.message || "Holatni o'zgartirishda xatolik");
+      showToast(err?.message || tr("Holatni o'zgartirishda xatolik"));
     }
   };
 
   const handleAddStaff = async ({ name, phone, roleId }: { name: string; phone: string; roleId: number }): Promise<boolean> => {
     if (!name || !phone || !activeVenueId) {
-      showToast("Barcha maydonlarni to'ldiring!");
+      showToast(tr("Barcha maydonlarni to'ldiring!"));
       return false;
     }
     const currentGroup = resolveGroupId();
@@ -715,11 +716,11 @@ export default function AdminPage() {
         activeVenueId
       );
       setCreatedInvitation(res);
-      showToast("Xodim taklifnomasi yaratildi!");
+      showToast(tr("Xodim taklifnomasi yaratildi!"));
       loadVenueData();
       return true;
     } catch (err: any) {
-      showToast(err?.message || "Xodim taklif qilishda xatolik yuz berdi");
+      showToast(err?.message || tr("Xodim taklif qilishda xatolik yuz berdi"));
       return false;
     } finally {
       setIsSubmittingStaff(false);
@@ -737,12 +738,12 @@ export default function AdminPage() {
         temporary_password: invitation.temporary_password,
         new_password: newPassword,
       });
-      showToast(`${invitation.full_name} muvaffaqiyatli faollashtirildi!`);
+      showToast(tr("{0} muvaffaqiyatli faollashtirildi!", invitation.full_name));
       setCreatedInvitation(null);
       setActivatedStaff({ name: invitation.full_name, login: invitation.login, password: newPassword });
       loadVenueData();
     } catch (err: any) {
-      showToast(err?.message || "Faollashtirishda xatolik");
+      showToast(err?.message || tr("Faollashtirishda xatolik"));
     } finally {
       setIsSubmittingStaff(false);
     }
@@ -772,7 +773,7 @@ export default function AdminPage() {
   const handleAddCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCategoryName.trim() || !activeVenueId) {
-      showToast("Kategoriya nomini kiriting!");
+      showToast(tr("Kategoriya nomini kiriting!"));
       return;
     }
     const currentGroup = resolveGroupId();
@@ -784,7 +785,7 @@ export default function AdminPage() {
         currentGroup,
         activeVenueId
       );
-      showToast(`"${newCat.name}" toifasi qo'shildi!`);
+      showToast(tr("\"{0}\" toifasi qo'shildi!", newCat.name));
       setNewCategoryName("");
       setShowAddCategoryModal(false);
       const cats = await partnerService.listCategories(currentGroup, activeVenueId).catch(() => []);
@@ -792,7 +793,7 @@ export default function AdminPage() {
       setSelectedMenuCategory(newCat.id);
       setMenuItems([]);
     } catch (err: any) {
-      showToast(err?.message || "Kategoriya yaratishda xatolik");
+      showToast(err?.message || tr("Kategoriya yaratishda xatolik"));
     } finally {
       setIsSubmittingMenu(false);
     }
@@ -838,7 +839,7 @@ export default function AdminPage() {
       setSelectedMenuCategory("all");
       return true;
     } catch (err: any) {
-      showToast(err?.message || "Taom qo'shishda xatolik yuz berdi");
+      showToast(err?.message || tr("Taom qo'shishda xatolik yuz berdi"));
       return false;
     } finally {
       setIsSubmittingMenu(false);
@@ -851,7 +852,7 @@ export default function AdminPage() {
     try {
       // Filialdan taomni olib tashlash
       await partnerService.attachMenuItemToBranches(itemId, { venue_ids: [] }, activeVenueId);
-      showToast("Taom filial menyusidan o'chirildi!");
+      showToast(tr("Taom filial menyusidan o'chirildi!"));
       setItemToDelete(null);
       const [updatedCats, allItems] = await Promise.all([
         (() => {
@@ -870,7 +871,7 @@ export default function AdminPage() {
         setMenuItems(filtered);
       }
     } catch (err: any) {
-      showToast(err?.message || "O'chirishda xatolik");
+      showToast(err?.message || tr("O'chirishda xatolik"));
     } finally {
       setIsSubmittingMenu(false);
     }
@@ -880,7 +881,7 @@ export default function AdminPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top))] bg-[var(--background)]">
         <Loader2 className="animate-spin h-10 w-10 text-primary" />
-        <p className="mt-4 text-xs font-semibold text-zinc-500">Yuklanmoqda...</p>
+        <p className="mt-4 text-xs font-semibold text-zinc-500">{tr("Yuklanmoqda...")}</p>
       </div>
     );
   }
@@ -889,7 +890,7 @@ export default function AdminPage() {
   const publishError = activeVenueId ? publishErrors[activeVenueId] : undefined;
   const statusNote =
     activeStatus === "draft"
-      ? publishError && { title: "Muassasa mijozlar ilovasida ko‘rinmayapti", text: publishError }
+      ? publishError && { title: tr("Muassasa mijozlar ilovasida ko‘rinmayapti"), text: publishError }
       : activeStatus && VENUE_STATUS_NOTE[activeStatus];
   const pendingCount = bookings.filter((b) => b.status === "pending").length;
 
@@ -910,14 +911,14 @@ export default function AdminPage() {
       {/* Akkauntda muassasa yo'q — ro'yxatdan o'tishni yakunlash kerak */}
       {mounted && noVenue && (
         <div role="alert" className="mx-[18px] mt-3 rounded-2xl border border-[#FFE1CC] bg-[#FFF0E5] px-4 py-3 text-[14px] text-[#0F172A]">
-          <p className="font-semibold">Muassasa topilmadi</p>
-          <p className="mt-1 text-[#64748B]">Panelni ishlatish uchun hamkor sifatida ro&apos;yxatdan o&apos;tib, muassasangizni qo&apos;shing.</p>
+          <p className="font-semibold">{tr("Muassasa topilmadi")}</p>
+          <p className="mt-1 text-[#64748B]">{tr("Panelni ishlatish uchun hamkor sifatida ro'yxatdan o'tib, muassasangizni qo'shing.")}</p>
           <button
             type="button"
             onClick={() => router.push("/login")}
             className="mt-3 h-10 rounded-lg bg-[#FF6A00] px-4 text-[14px] font-medium text-white active:scale-95"
           >
-            Ro&apos;yxatdan o&apos;tish
+            {tr("Ro'yxatdan o'tish")}
           </button>
         </div>
       )}
@@ -934,7 +935,7 @@ export default function AdminPage() {
               {showVenueDropdown && (
                 <div className="absolute top-12 left-0 w-64 rounded-2xl bg-[#2C2C2E] border border-white/10 shadow-2xl p-2 z-50 animate-scale-up text-left">
                   <div className="px-3 py-1.5 text-[10px] font-bold text-zinc-400 uppercase">
-                    Mening filiallarim ({venuesList.length})
+                    {tr("Mening filiallarim (")}{venuesList.length})
                   </div>
                   <div className="max-h-56 overflow-y-auto space-y-1">
                     {venuesList.map((v) => (
@@ -944,7 +945,7 @@ export default function AdminPage() {
                           setActiveVenueId(v.id);
                           setPartnerName(v.name);
                           setShowVenueDropdown(false);
-                          showToast(`${v.name} filialiga o'tildi`);
+                          showToast(tr("{0} filialiga o'tildi", v.name));
                         }}
                         className={`w-full px-3 py-2 rounded-xl text-xs font-bold text-left flex items-center justify-between transition-colors ${
                           activeVenueId === v.id
@@ -966,7 +967,7 @@ export default function AdminPage() {
                       className="w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 text-primary text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      <span>Yangi filial ochish</span>
+                      <span>{tr("Yangi filial ochish")}</span>
                     </button>
                   </div>
                 </div>
@@ -1079,7 +1080,7 @@ export default function AdminPage() {
               >
                 <div className={`w-12 h-1 rounded-full mx-auto mb-2 ${isDark ? "bg-white/20" : "bg-zinc-250"}`} />
                 <div className="flex justify-between items-center">
-                  <h3 className="font-black text-base">Yangi toifa (kategoriya) qo'shish</h3>
+                  <h3 className="font-black text-base">{tr("Yangi toifa (kategoriya) qo'shish")}</h3>
                   <button
                     onClick={() => setShowAddCategoryModal(false)}
                     className="p-1 rounded-full text-zinc-400 hover:text-zinc-600"
@@ -1089,13 +1090,13 @@ export default function AdminPage() {
                 </div>
                 <form onSubmit={handleAddCategory} className="space-y-4">
                   <div>
-                    <label className="text-xs font-bold opacity-70 block mb-1">Toifa nomi</label>
+                    <label className="text-xs font-bold opacity-70 block mb-1">{tr("Toifa nomi")}</label>
                     <input
                       type="text"
                       required
                       value={newCategoryName}
                       onChange={(e) => setNewCategoryName(e.target.value)}
-                      placeholder="Masalan: Issiq taomlar"
+                      placeholder={tr("Masalan: Issiq taomlar")}
                       className={`w-full px-4 py-3 rounded-xl border text-sm font-bold outline-none ${
                         isDark ? "border-white/10 bg-[#393939]" : "border-zinc-200 bg-zinc-50"
                       }`}
@@ -1103,7 +1104,7 @@ export default function AdminPage() {
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold opacity-60 block mb-2">Tavsiya etilgan toifalar:</label>
+                    <label className="text-[11px] font-semibold opacity-60 block mb-2">{tr("Tavsiya etilgan toifalar:")}</label>
                     <div className="flex flex-wrap gap-1.5">
                       {[
                         "Asosiy taomlar",
@@ -1137,7 +1138,7 @@ export default function AdminPage() {
                     className="w-full py-3.5 bg-[#FF5A00] hover:bg-[#FF5A00]/90 text-white font-extrabold text-xs rounded-2xl shadow-lg mt-2 cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     {isSubmittingMenu && <Loader2 className="h-4 w-4 animate-spin" />}
-                    <span>Toifani saqlash</span>
+                    <span>{tr("Toifani saqlash")}</span>
                   </button>
                 </form>
               </div>
@@ -1170,9 +1171,9 @@ export default function AdminPage() {
                   <Trash2 className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="font-black text-base">Taomni o'chirish</h3>
+                  <h3 className="font-black text-base">{tr("Taomni o'chirish")}</h3>
                   <p className="text-xs text-zinc-400 mt-1">
-                    Haqiqatan ham <strong className="text-foreground font-bold">"{itemToDelete.name}"</strong> taomini filial menyusidan olib tashlamoqchimisiz?
+                    {tr("Haqiqatan ham")}{" "}<strong className="text-foreground font-bold">"{itemToDelete.name}"</strong>{" "}{tr("taomini filial menyusidan olib tashlamoqchimisiz?")}
                   </p>
                 </div>
                 <div className="flex gap-2 pt-2">
@@ -1183,7 +1184,7 @@ export default function AdminPage() {
                       isDark ? "border-white/10 hover:bg-white/5" : "border-zinc-200 hover:bg-zinc-50"
                     }`}
                   >
-                    Bekor qilish
+                    {tr("Bekor qilish")}
                   </button>
                   <button
                     type="button"
@@ -1192,7 +1193,7 @@ export default function AdminPage() {
                     className="flex-1 py-3 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-md shadow-red-500/20 cursor-pointer disabled:opacity-50"
                   >
                     {isSubmittingMenu && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    <span>O'chirish</span>
+                    <span>{tr("O'chirish")}</span>
                   </button>
                 </div>
               </div>
@@ -1235,49 +1236,49 @@ export default function AdminPage() {
                 </div>
 
                 <div>
-                  <h3 className="text-base font-black">Xodim taklifnomasi yaratildi!</h3>
+                  <h3 className="text-base font-black">{tr("Xodim taklifnomasi yaratildi!")}</h3>
                   <p className="text-xs text-zinc-400 mt-0.5">
-                    Ushbu login va parolni xodimga taqdim eting.
+                    {tr("Ushbu login va parolni xodimga taqdim eting.")}
                   </p>
                 </div>
 
                 <div className={`p-4 rounded-2xl border space-y-2.5 ${isDark ? "bg-[#393939]/40 border-white/10" : "bg-zinc-50 border-zinc-200"}`}>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-400 font-semibold">Xodim:</span>
+                    <span className="text-zinc-400 font-semibold">{tr("Xodim:")}</span>
                     <span className="font-extrabold">{createdInvitation.full_name}</span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-400 font-semibold">Telefon:</span>
+                    <span className="text-zinc-400 font-semibold">{tr("Telefon:")}</span>
                     <span className="font-extrabold">{createdInvitation.phone}</span>
                   </div>
                   <div className="border-t border-zinc-200/50 dark:border-white/5 pt-2 flex items-center justify-between">
                     <div className="text-xs">
-                      <span className="text-zinc-400 block font-semibold text-[10px]">Login:</span>
+                      <span className="text-zinc-400 block font-semibold text-[10px]">{tr("Login:")}</span>
                       <span className="font-mono font-black text-sm text-[#FF5A00]">{createdInvitation.login}</span>
                     </div>
                     <button
                       onClick={() => {
                         navigator.clipboard.writeText(createdInvitation.login);
-                        showToast("Login nusxalandi!");
+                        showToast(tr("Login nusxalandi!"));
                       }}
                       className="p-1.5 rounded-lg bg-zinc-200 dark:bg-white/10 hover:bg-zinc-300 text-xs font-bold cursor-pointer"
-                      title="Nusxa olish"
+                      title={tr("Nusxa olish")}
                     >
                       <Copy className="w-3.5 h-3.5" />
                     </button>
                   </div>
                   <div className="flex items-center justify-between">
                     <div className="text-xs">
-                      <span className="text-zinc-400 block font-semibold text-[10px]">Vaqtinchalik parol:</span>
+                      <span className="text-zinc-400 block font-semibold text-[10px]">{tr("Vaqtinchalik parol:")}</span>
                       <span className="font-mono font-black text-sm text-emerald-500">{createdInvitation.temporary_password}</span>
                     </div>
                     <button
                       onClick={() => {
                         navigator.clipboard.writeText(createdInvitation.temporary_password);
-                        showToast("Parol nusxalandi!");
+                        showToast(tr("Parol nusxalandi!"));
                       }}
                       className="p-1.5 rounded-lg bg-zinc-200 dark:bg-white/10 hover:bg-zinc-300 text-xs font-bold cursor-pointer"
-                      title="Nusxa olish"
+                      title={tr("Nusxa olish")}
                     >
                       <Copy className="w-3.5 h-3.5" />
                     </button>
@@ -1291,18 +1292,18 @@ export default function AdminPage() {
                     className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all cursor-pointer disabled:opacity-50"
                   >
                     {isSubmittingStaff ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                    <span>Darhol faollashtirish (ro'yxatga qo'shish)</span>
+                    <span>{tr("Darhol faollashtirish (ro'yxatga qo'shish)")}</span>
                   </button>
                   <button
                     onClick={() => {
-                      const shareText = `Bazmly tizimiga xodim taklifnomasi:\nIsm: ${createdInvitation.full_name}\nLogin: ${createdInvitation.login}\nParol: ${createdInvitation.temporary_password}`;
+                      const shareText = tr("Bazmly tizimiga xodim taklifnomasi:\nIsm: {0}\nLogin: {1}\nParol: {2}", createdInvitation.full_name, createdInvitation.login, createdInvitation.temporary_password);
                       navigator.clipboard.writeText(shareText);
-                      showToast("Barcha ma'lumotlar nusxalandi!");
+                      showToast(tr("Barcha ma'lumotlar nusxalandi!"));
                       setCreatedInvitation(null);
                     }}
                     className="w-full py-2.5 rounded-xl border border-zinc-200 dark:border-white/10 text-xs font-bold transition-all cursor-pointer"
                   >
-                    Ma'lumotlarni nusxalab yopish
+                    {tr("Ma'lumotlarni nusxalab yopish")}
                   </button>
                 </div>
               </div>
@@ -1315,26 +1316,26 @@ export default function AdminPage() {
       {activatedStaff && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 animate-fade-in">
           <div className={`w-full max-w-sm rounded-3xl p-6 flex flex-col gap-4 text-left ${isDark ? "bg-[#2C2C2E]" : "bg-white"}`}>
-            <h3 className="text-base font-bold">{activatedStaff.name} faollashtirildi</h3>
+            <h3 className="text-base font-bold">{activatedStaff.name}{" "}{tr("faollashtirildi")}</h3>
             <p className="text-xs text-zinc-500">
-              Quyidagi parolni xodimga xavfsiz tarzda bering. Bu oynani yopgandan keyin parol qayta ko&apos;rsatilmaydi.
+              {tr("Quyidagi parolni xodimga xavfsiz tarzda bering. Bu oynani yopgandan keyin parol qayta ko'rsatilmaydi.")}
             </p>
             <div className={`p-4 rounded-2xl space-y-2 font-mono text-sm ${isDark ? "bg-white/5" : "bg-zinc-50"}`}>
-              <div className="flex justify-between gap-3"><span className="text-zinc-400">Login</span><span className="font-bold">{activatedStaff.login}</span></div>
-              <div className="flex justify-between gap-3"><span className="text-zinc-400">Parol</span><span className="font-bold text-emerald-600 break-all">{activatedStaff.password}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-zinc-400">{tr("Login")}</span><span className="font-bold">{activatedStaff.login}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-zinc-400">{tr("Parol")}</span><span className="font-bold text-emerald-600 break-all">{activatedStaff.password}</span></div>
             </div>
             <button
               type="button"
               onClick={() => {
-                navigator.clipboard.writeText(`Login: ${activatedStaff.login}\nParol: ${activatedStaff.password}`);
-                showToast("Login va parol nusxalandi");
+                navigator.clipboard.writeText(tr("Login: {0}\nParol: {1}", activatedStaff.login, activatedStaff.password));
+                showToast(tr("Login va parol nusxalandi"));
               }}
               className="h-11 rounded-xl border border-zinc-200 dark:border-white/10 text-xs font-bold flex items-center justify-center gap-1.5"
             >
-              <Copy className="w-4 h-4" /> Nusxa olish
+              <Copy className="w-4 h-4" />{" "}{tr("Nusxa olish")}
             </button>
             <button type="button" onClick={() => setActivatedStaff(null)} className="h-11 rounded-xl bg-[#FF6A00] text-white text-xs font-bold">
-              Yopish
+              {tr("Yopish")}
             </button>
           </div>
         </div>
@@ -1353,7 +1354,7 @@ export default function AdminPage() {
           onAddBranch={() => setShowAddVenueModal(true)}
           onMessages={() => setActiveTab("bookings")}
           onToggleTheme={toggleTheme}
-          onHelp={() => showToast("Yordam bo'limi tez orada")}
+          onHelp={() => showToast(tr("Yordam bo'limi tez orada"))}
           onLogout={handleLogout}
         />
       )}
@@ -1376,7 +1377,7 @@ export default function AdminPage() {
                   <QrCode className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-black text-base">QR Check-In</h3>
+                  <h3 className="font-black text-base">{tr("QR Check-In")}</h3>
                   <p className="text-[11px] text-zinc-400 font-bold">{partnerName}</p>
                 </div>
               </div>
@@ -1398,8 +1399,8 @@ export default function AdminPage() {
                 </div>
                 <h4 className="font-extrabold text-sm text-emerald-400">{checkInResult.message}</h4>
                 <p className="text-xs text-zinc-400">
-                  Stol: <strong>{checkInResult.booking?.table_number || 4}-stol</strong> • Mehmonlar:{" "}
-                  <strong>{checkInResult.booking?.guests_count || 4} kishi</strong>
+                  {tr("Stol:")}{" "}<strong>{checkInResult.booking?.table_number || 4}{tr("-stol")}</strong>{" "}{tr("• Mehmonlar:")}{" "}
+                  <strong>{checkInResult.booking?.guests_count || 4}{" "}{tr("kishi")}</strong>
                 </p>
                 <button
                   type="button"
@@ -1410,19 +1411,19 @@ export default function AdminPage() {
                   }}
                   className="w-full py-3 rounded-xl bg-emerald-500 text-white text-xs font-bold shadow-md cursor-pointer"
                 >
-                  Tushunarli
+                  {tr("Tushunarli")}
                 </button>
               </div>
             ) : (
               <form onSubmit={handleCheckIn} className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold opacity-60">Mijoz QR Tokeni yoki Chipta kodi</label>
+                  <label className="text-xs font-bold opacity-60">{tr("Mijoz QR Tokeni yoki Chipta kodi")}</label>
                   <input
                     type="text"
                     required
                     value={checkInToken}
                     onChange={(e) => setCheckInToken(e.target.value)}
-                    placeholder="Masalan: BZMLY-1-1788... yoki chipta kodi"
+                    placeholder={tr("Masalan: BZMLY-1-1788... yoki chipta kodi")}
                     className={`w-full px-4 py-3.5 rounded-xl border text-sm font-mono font-bold outline-none ${
                       isDark ? "border-white/10 bg-[#1E1E1E]" : "border-zinc-200 bg-zinc-50"
                     }`}
@@ -1432,7 +1433,7 @@ export default function AdminPage() {
                 {/* Quick Paste recent tokens from localStorage if available */}
                 {typeof window !== "undefined" && localStorage.getItem("my_booking_tokens") && (
                   <div className="space-y-1">
-                    <span className="text-[10px] font-bold text-zinc-400 uppercase">Oxirgi chiptalar:</span>
+                    <span className="text-[10px] font-bold text-zinc-400 uppercase">{tr("Oxirgi chiptalar:")}</span>
                     <div className="flex flex-wrap gap-1.5">
                       {Object.entries(
                         JSON.parse(localStorage.getItem("my_booking_tokens") || "{}")
@@ -1445,7 +1446,7 @@ export default function AdminPage() {
                             onClick={() => setCheckInToken(tok)}
                             className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-mono text-primary font-bold border border-white/5 cursor-pointer"
                           >
-                            Bron #{bId}
+                            {tr("Bron #")}{bId}
                           </button>
                         ))}
                     </div>
@@ -1462,7 +1463,7 @@ export default function AdminPage() {
                   ) : (
                     <>
                       <CheckCircle2 className="h-4 w-4" />
-                      <span>MIJOZNI QABUL QILISH (CHECK-IN)</span>
+                      <span>{tr("MIJOZNI QABUL QILISH (CHECK-IN)")}</span>
                     </>
                   )}
                 </button>
@@ -1477,10 +1478,10 @@ export default function AdminPage() {
       {showAddVenueModal && (
         <div className="fixed inset-0 z-[70] mx-auto flex max-w-md flex-col bg-white text-left animate-fade-in dark:bg-[#1E1E1E]">
           <header className="relative flex h-[75px] shrink-0 items-center justify-center border-b border-[#E5E7EB] px-4 pt-[var(--tg-safe-top)] box-content dark:border-white/10">
-            <button type="button" onClick={() => setShowAddVenueModal(false)} aria-label="Orqaga" className="absolute left-4 grid h-[51px] w-10 place-items-center text-[#FF6A00]">
+            <button type="button" onClick={() => setShowAddVenueModal(false)} aria-label={tr("Orqaga")} className="absolute left-4 grid h-[51px] w-10 place-items-center text-[#FF6A00]">
               <svg viewBox="0 0 24 24" className="size-6" fill="currentColor" aria-hidden="true"><path d="M17.77 3.77L16 2 6 12l10 10 1.77-1.77L9.54 12z" /></svg>
             </button>
-            <h3 className="text-[16px] font-bold text-[#111827] dark:text-white">Yangi filial qo‘shish</h3>
+            <h3 className="text-[16px] font-bold text-[#111827] dark:text-white">{tr("Yangi filial qo‘shish")}</h3>
           </header>
 
           <form onSubmit={handleAddVenue} className="flex flex-1 flex-col gap-6 overflow-y-auto px-5 pt-4 pb-8 [&>*]:shrink-0">
@@ -1492,13 +1493,13 @@ export default function AdminPage() {
               return (
                 <>
                   <label className="flex flex-col gap-1.5">
-                    <span className={label}>Filial nomi</span>
-                    <input required value={newVenueName} onChange={(e) => setNewVenueName(e.target.value)} placeholder="Masalan: Tashkent City filiali" className={inp} />
+                    <span className={label}>{tr("Filial nomi")}</span>
+                    <input required value={newVenueName} onChange={(e) => setNewVenueName(e.target.value)} placeholder={tr("Masalan: Tashkent City filiali")} className={inp} />
                   </label>
 
                   <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
                     <label className="flex min-w-0 flex-col gap-1.5">
-                      <span className={label}>Viloyat</span>
+                      <span className={label}>{tr("Viloyat")}</span>
                       <select
                         required
                         value={newVenueRegionId ?? ""}
@@ -1509,16 +1510,16 @@ export default function AdminPage() {
                         }}
                         className={inp}
                       >
-                        <option value="">Tanlang</option>
+                        <option value="">{tr("Tanlang")}</option>
                         {venueRegions.map((r) => (
                           <option key={r.id} value={r.id}>{r.name}</option>
                         ))}
                       </select>
                     </label>
                     <label className="flex min-w-0 flex-col gap-1.5">
-                      <span className={label}>Tuman</span>
+                      <span className={label}>{tr("Tuman")}</span>
                       <select required disabled={!newVenueRegionId} value={newVenueDistrictId ?? ""} onChange={(e) => setNewVenueDistrictId(Number(e.target.value) || null)} className={`${inp} disabled:opacity-50`}>
-                        <option value="">Tanlang</option>
+                        <option value="">{tr("Tanlang")}</option>
                         {venueDistricts.map((d) => (
                           <option key={d.id} value={d.id}>{d.name}</option>
                         ))}
@@ -1527,13 +1528,13 @@ export default function AdminPage() {
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <span className={label}>Manzil</span>
+                    <span className={label}>{tr("Manzil")}</span>
                     <div className="grid grid-cols-[1fr_88px] gap-3">
                       <span className="relative">
                         <svg viewBox="0 0 24 24" className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-[#9CA3AF]" fill="currentColor" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z" /></svg>
-                        <input required value={newVenueStreet} onChange={(e) => setNewVenueStreet(e.target.value)} placeholder="Ko‘cha" className={`${inp} pl-11`} />
+                        <input required value={newVenueStreet} onChange={(e) => setNewVenueStreet(e.target.value)} placeholder={tr("Ko‘cha")} className={`${inp} pl-11`} />
                       </span>
-                      <input required value={newVenueHouse} onChange={(e) => setNewVenueHouse(e.target.value)} placeholder="Uy" aria-label="Uy raqami" className={inp} />
+                      <input required value={newVenueHouse} onChange={(e) => setNewVenueHouse(e.target.value)} placeholder={tr("Uy")} aria-label={tr("Uy raqami")} className={inp} />
                     </div>
                   </div>
 
@@ -1550,27 +1551,27 @@ export default function AdminPage() {
                       <svg viewBox="0 0 24 24" className={`size-9 ${newVenueCoords ? "text-[#22C55E]" : "text-[#FF6A00]"}`} fill="currentColor" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z" /></svg>
                     )}
                     <span className="rounded-md bg-white px-2 py-1 text-[12px] font-medium text-[#111827] shadow-sm">
-                      {newVenueCoords ? `Joylashuv aniqlandi (${newVenueCoords.lat.toFixed(4)}, ${newVenueCoords.lng.toFixed(4)})` : "Joylashuvni aniqlash — filialda turib bosing"}
+                      {newVenueCoords ? tr("Joylashuv aniqlandi ({0}, {1})", newVenueCoords.lat.toFixed(4), newVenueCoords.lng.toFixed(4)) : tr("Joylashuvni aniqlash — filialda turib bosing")}
                     </span>
                   </button>
 
                   <div className="flex flex-col gap-1.5">
-                    <span className={label}>Ish vaqti</span>
+                    <span className={label}>{tr("Ish vaqti")}</span>
                     <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3">
                       <label className="flex min-w-0 flex-col gap-1">
                         <input type="time" required value={newVenueOpens} onChange={(e) => setNewVenueOpens(e.target.value)} className={`${inp} ${timeFix}`} />
-                        <span className="text-[12px] text-[#6B7280]">Boshlanish</span>
+                        <span className="text-[12px] text-[#6B7280]">{tr("Boshlanish")}</span>
                       </label>
                       <span className="flex h-[52px] items-center text-[16px] text-[#9CA3AF]">-</span>
                       <label className="flex min-w-0 flex-col gap-1">
                         <input type="time" required value={newVenueCloses} onChange={(e) => setNewVenueCloses(e.target.value)} className={`${inp} ${timeFix}`} />
-                        <span className="text-[12px] text-[#6B7280]">Tugash</span>
+                        <span className="text-[12px] text-[#6B7280]">{tr("Tugash")}</span>
                       </label>
                     </div>
                   </div>
 
                   <label className="flex flex-col gap-1.5">
-                    <span className={label}>Telefon</span>
+                    <span className={label}>{tr("Telefon")}</span>
                     <span className="flex h-[52px] items-center rounded-[12px] border border-[#C6C6C6] bg-white focus-within:border-[#FF6A00] dark:border-white/15 dark:bg-white/5">
                       <span className="flex items-center gap-2 pr-2 pl-4 text-[14px] font-medium text-[#6B7280]">+998<i className="h-4 w-px bg-[#D1D5DB]" /></span>
                       <input
@@ -1586,8 +1587,8 @@ export default function AdminPage() {
                   </label>
 
                   <label className="flex flex-col gap-1.5">
-                    <span className={label}>Umumiy joylar soni (ixtiyoriy)</span>
-                    <input inputMode="numeric" value={newVenueSeats} onChange={(e) => setNewVenueSeats(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="Masalan: 120" className={inp} />
+                    <span className={label}>{tr("Umumiy joylar soni (ixtiyoriy)")}</span>
+                    <input inputMode="numeric" value={newVenueSeats} onChange={(e) => setNewVenueSeats(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder={tr("Masalan: 120")} className={inp} />
                   </label>
 
                   <button
@@ -1596,9 +1597,9 @@ export default function AdminPage() {
                     className="mt-2 flex h-14 shrink-0 items-center justify-center gap-2 rounded-[64px] bg-[#FF6A00] text-[18px] font-bold text-white disabled:opacity-60 active:scale-[0.99]"
                   >
                     {isAddingVenue && <Loader2 className="size-5 animate-spin" />}
-                    Filialni qo‘shish
+                    {tr("Filialni qo‘shish")}
                   </button>
-                  <p className="text-center text-[12px] text-[#6B7280]">Filial qo‘shilgach, mijozlar katalogida ko‘rinadi.</p>
+                  <p className="text-center text-[12px] text-[#6B7280]">{tr("Filial qo‘shilgach, mijozlar katalogida ko‘rinadi.")}</p>
                 </>
               );
             })()}

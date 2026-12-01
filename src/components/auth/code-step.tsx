@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { authService, type VerificationPurpose } from "@/lib/api";
 import { LinkButton, PrimaryButton, Screen, authError, formatPhone, inputCls, toE164 } from "./ui";
@@ -35,7 +36,7 @@ export function CodeStep({
       setSent(true);
       setResendIn(res.resend_after_seconds);
     } catch (err) {
-      setError(authError(err, "Kodni yuborib bo‘lmadi"));
+      setError(authError(err, tr("Kodni yuborib bo‘lmadi")));
     } finally {
       setSending(false);
     }
@@ -60,7 +61,7 @@ export function CodeStep({
       const res = await authService.verifyCode(toE164(phone), purpose, code);
       await onVerified(res.verification_token);
     } catch (err) {
-      setError(authError(err, "Kod noto‘g‘ri"));
+      setError(authError(err, tr("Kod noto‘g‘ri")));
     } finally {
       setBusy(false);
     }
@@ -68,19 +69,19 @@ export function CodeStep({
 
   return (
     <Screen
-      title="Tasdiqlash kodi"
-      subtitle={`+998 ${formatPhone(phone)} raqamiga ulangan Telegram'ga kod yuborildi`}
+      title={tr("Tasdiqlash kodi")}
+      subtitle={tr("+998 {0} raqamiga ulangan Telegram'ga kod yuborildi", formatPhone(phone))}
       onBack={onBack}
       error={error}
       footer={
         <>
           <PrimaryButton onClick={verify} disabled={code.length < 4 || !sent} loading={busy}>
-            Tasdiqlash
+            {tr("Tasdiqlash")}
           </PrimaryButton>
           {resendIn > 0 ? (
-            <p className="text-center text-[15px] text-[#667085]">Qayta yuborish: {resendIn} s</p>
+            <p className="text-center text-[15px] text-[#667085]">{tr("Qayta yuborish:")}{" "}{resendIn} s</p>
           ) : (
-            <LinkButton onClick={send}>{sending ? "Yuborilmoqda…" : "Kodni qayta yuborish"}</LinkButton>
+            <LinkButton onClick={send}>{sending ? tr("Yuborilmoqda…") : tr("Kodni qayta yuborish")}</LinkButton>
           )}
         </>
       }
@@ -93,8 +94,8 @@ export function CodeStep({
         value={code}
         onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
         onKeyDown={(e) => e.key === "Enter" && code.length >= 4 && verify()}
-        placeholder="Kod"
-        aria-label="Tasdiqlash kodi"
+        placeholder={tr("Kod")}
+        aria-label={tr("Tasdiqlash kodi")}
         className={`${inputCls} text-center text-2xl tracking-[0.4em]`}
       />
     </Screen>

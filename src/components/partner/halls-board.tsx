@@ -5,6 +5,7 @@
 //  2) Zal bosilganda — restoran "Stollar" ko'rinishidagi kabi zal stollari xaritasi. Har bir stol 8–10 kishilik;
 //     stollar soni = sig'im / 10. Band seansda mehmonlar soniga qarab (10 kishidan) stollar "Band" bo'ladi.
 // Ma'lumot: GET /venue/hall/settings (zallar, seanslar), /venue/hall/events (bronlar), /venue/hall/blocks (yopiq joylar).
+import { tr } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import {
@@ -23,24 +24,24 @@ export const TABLE_MIN = 8;
 export const TABLE_MAX = 10;
 
 const STAGE: Record<HallEventStage, string> = {
-  new: "Yangi",
-  contacted: "Bog‘lanildi",
-  viewed: "Ko‘rib ketdi",
-  deposit: "Zaklad olindi",
-  held: "Band qilingan",
-  completed: "O‘tkazildi",
-  cancelled: "Bekor qilindi",
+  new: tr("Yangi"),
+  contacted: tr("Bog‘lanildi"),
+  viewed: tr("Ko‘rib ketdi"),
+  deposit: tr("Zaklad olindi"),
+  held: tr("Band qilingan"),
+  completed: tr("O‘tkazildi"),
+  cancelled: tr("Bekor qilindi"),
 };
 const EVENT: Record<HallEventType, string> = {
-  wedding: "To‘y",
-  nahor: "Nahor oshi",
-  fotiha: "Fotiha",
-  birthday: "Tug‘ilgan kun",
-  corporate: "Korporativ",
-  other: "Tadbir",
+  wedding: tr("To‘y"),
+  nahor: tr("Nahor oshi"),
+  fotiha: tr("Fotiha"),
+  birthday: tr("Tug‘ilgan kun"),
+  corporate: tr("Korporativ"),
+  other: tr("Tadbir"),
 };
-const MON = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
-const WD = ["Yak", "Du", "Se", "Chor", "Pay", "Ju", "Sha"];
+const MON = [tr("yanvar"), tr("fevral"), tr("mart"), tr("aprel"), tr("may"), tr("iyun"), tr("iyul"), tr("avgust"), tr("sentyabr"), tr("oktyabr"), tr("noyabr"), tr("dekabr")];
+const WD = [tr("Yak"), tr("Du"), tr("Se"), tr("Chor"), tr("Pay"), tr("Ju"), tr("Sha")];
 const dayShort = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
   return `${d} ${MON[m - 1].slice(0, 3)}, ${WD[new Date(y, m - 1, d).getDay()]}`;
@@ -76,7 +77,7 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
           setBlocks(b);
           setError("");
         })
-        .catch((e) => setError(e?.message || "Zallar ma’lumotini yuklab bo‘lmadi"))
+        .catch((e) => setError(e?.message || tr("Zallar ma’lumotini yuklab bo‘lmadi")))
         .finally(() => setLoading(false)),
     [venueId, from, to]
   );
@@ -95,15 +96,15 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
   if (error || !settings) {
     return (
       <div className="mx-5 mt-5 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[#E2E8F0] px-6 py-8 text-center">
-        <p role="alert" className="text-[14px] text-[#EF4444]">{error || "Ma’lumot yo‘q"}</p>
+        <p role="alert" className="text-[14px] text-[#EF4444]">{error || tr("Ma’lumot yo‘q")}</p>
         <button type="button" onClick={() => { setLoading(true); load(); }} className="h-10 rounded-lg border border-[#FF6A00] px-5 text-[14px] text-[#FF6A00]">
-          Qayta urinish
+          {tr("Qayta urinish")}
         </button>
       </div>
     );
   }
   if (settings.halls.length === 0) {
-    return <p className="px-5 py-10 text-center text-[14px] text-[#94A3B8]">Zallar hali kiritilmagan</p>;
+    return <p className="px-5 py-10 text-center text-[14px] text-[#94A3B8]">{tr("Zallar hali kiritilmagan")}</p>;
   }
 
   const activeDay = day && days.includes(day) ? day : days[0];
@@ -114,7 +115,7 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
     return block ? { kind: "yopiq", block } : { kind: "bosh" };
   };
   const dayChips = days.length > 1 && (
-    <div role="group" aria-label="Kun" className="-mx-5 flex gap-3 overflow-x-auto px-5 scrollbar-none">
+    <div role="group" aria-label={tr("Kun")} className="-mx-5 flex gap-3 overflow-x-auto px-5 scrollbar-none">
       {days.map((d) => (
         <button key={d} type="button" aria-pressed={activeDay === d} onClick={() => setDay(d)} className={chipCls(activeDay === d)}>
           {dayShort(d)}
@@ -134,20 +135,20 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
     return (
       <div className="mt-5 flex flex-col gap-5 px-6">
         <div className="-ml-2 flex items-center gap-1">
-          <button type="button" onClick={() => setOpenHall(null)} aria-label="Zallarga qaytish" className="grid size-10 place-items-center text-[#FF6A00]">
+          <button type="button" onClick={() => setOpenHall(null)} aria-label={tr("Zallarga qaytish")} className="grid size-10 place-items-center text-[#FF6A00]">
             <BackIosIcon className="size-6" />
           </button>
           <div className="min-w-0">
-            <h2 className="text-[18px] font-bold text-[#0F172A] dark:text-white">{hall.name}</h2>
+            <h2 className="text-[18px] font-bold text-[#0F172A] dark:text-white">{tr(hall.name)}</h2>
             <p className="text-[13px] text-[#64748B]">
-              {hall.capacity} kishi · {total} ta stol ({TABLE_MIN}–{TABLE_MAX} kishilik)
+              {hall.capacity}{" "}{tr("kishi ·")}{" "}{total}{" "}{tr("ta stol (")}{TABLE_MIN}–{TABLE_MAX}{" "}{tr("kishilik)")}
             </p>
           </div>
         </div>
 
         {dayChips}
         {sessions.length > 0 && (
-          <div role="group" aria-label="Seans" className="-mx-6 flex gap-3 overflow-x-auto px-6 scrollbar-none">
+          <div role="group" aria-label={tr("Seans")} className="-mx-6 flex gap-3 overflow-x-auto px-6 scrollbar-none">
             {sessions.map((s) => (
               <button key={s.key} type="button" aria-pressed={session?.key === s.key} onClick={() => setSessionKey(s.key)} className={chipCls(session?.key === s.key)}>
                 {s.label} {s.starts_at}–{s.ends_at}
@@ -162,20 +163,20 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
               {EVENT[st.ev.event_type]} · {st.ev.contact_name}
             </p>
             <p className="text-[13px] text-[#64748B] tabular-nums">
-              {st.ev.guests} mehmon · {busy} ta stol band · {STAGE[st.ev.stage]}
+              {st.ev.guests}{" "}{tr("mehmon ·")}{" "}{busy}{" "}{tr("ta stol band ·")}{" "}{STAGE[st.ev.stage]}
             </p>
           </div>
         )}
         {st.kind === "yopiq" && (
           <p className="rounded-2xl border border-[#F1F5F9] border-l-4 border-l-[#94A3B8] bg-white p-3.5 text-[14px] text-[#64748B] dark:bg-white/5">
-            Seans yopilgan{st.block.reason ? `: ${st.block.reason}` : ""}
+            {tr("Seans yopilgan")}{st.block.reason ? `: ${st.block.reason}` : ""}
           </p>
         )}
 
         <p className="-mx-[11px] flex items-center gap-3 whitespace-nowrap text-[14px] font-medium text-black dark:text-white">
-          <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#FF6A00]" />Band</span>
-          <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#696969]" />Bo‘sh</span>
-          {st.kind === "yopiq" && <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#94A3B8]" />Yopiq</span>}
+          <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#FF6A00]" />{tr("Band")}</span>
+          <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#696969]" />{tr("Bo‘sh")}</span>
+          {st.kind === "yopiq" && <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-[#94A3B8]" />{tr("Yopiq")}</span>}
         </p>
 
         <ul className="grid grid-cols-2 gap-x-[28px] gap-y-5">
@@ -195,7 +196,7 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
                       closed ? "bg-[#F1F5F9] text-[#94A3B8]" : taken ? "bg-[#FFF0E5] text-[#FF6A00]" : "bg-[#F1F5F9] text-[#64748B]"
                     }`}
                   >
-                    {closed ? "Yopiq" : taken ? "Band" : "Bo‘sh"}
+                    {closed ? tr("Yopiq") : taken ? tr("Band") : tr("Bo‘sh")}
                   </span>
                   <TableIcon className={`size-6 ${taken && !closed ? "text-[#FF6A00]" : "text-[#CBD5E1]"}`} />
                 </div>
@@ -204,7 +205,7 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
                 </div>
                 <div className={`flex items-center justify-center gap-1 text-[13px] font-medium ${taken && !closed ? "text-[#FF6A00]" : "text-[#94A3B8]"}`}>
                   {taken ? <GroupIcon className="size-[18px]" /> : <PersonIcon className="size-[18px]" />}
-                  {TABLE_MIN}–{TABLE_MAX} kishi
+                  {TABLE_MIN}–{TABLE_MAX}{" "}{tr("kishi")}
                 </div>
               </li>
             );
@@ -223,7 +224,7 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
         const bandCount = slots.filter((x) => x.st.kind === "band").length;
         const free = slots.filter((x) => x.st.kind === "bosh").length;
         const status =
-          slots.length === 0 ? null : free === slots.length ? { label: "Bo‘sh", cls: "bg-[#ECFDF5] text-[#10B981]" } : free === 0 ? { label: bandCount ? "To‘liq band" : "Yopiq", cls: "bg-[#FFF0E5] text-[#FF6A00]" } : { label: bandCount ? "Qisman band" : "Qisman yopiq", cls: "bg-[#EFF6FF] text-[#3B82F6]" };
+          slots.length === 0 ? null : free === slots.length ? { label: tr("Bo‘sh"), cls: "bg-[#ECFDF5] text-[#10B981]" } : free === 0 ? { label: bandCount ? tr("To‘liq band") : tr("Yopiq"), cls: "bg-[#FFF0E5] text-[#FF6A00]" } : { label: bandCount ? tr("Qisman band") : tr("Qisman yopiq"), cls: "bg-[#EFF6FF] text-[#3B82F6]" };
         return (
           <button
             key={h.key}
@@ -236,9 +237,9 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[18px] font-bold text-[#0F172A] dark:text-white">{h.name}</p>
+                <p className="text-[18px] font-bold text-[#0F172A] dark:text-white">{tr(h.name)}</p>
                 <p className="text-[13px] text-[#64748B]">
-                  {h.capacity} kishi · {tablesFor(h.capacity)} ta stol
+                  {h.capacity}{" "}{tr("kishi ·")}{" "}{tablesFor(h.capacity)}{" "}{tr("ta stol")}
                 </p>
               </div>
               {status && <span className={`shrink-0 rounded-md px-2.5 py-1 text-[12px] font-medium ${status.cls}`}>{status.label}</span>}
@@ -250,12 +251,12 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
                     {s.label} <span className="text-[#94A3B8] tabular-nums">{s.starts_at}–{s.ends_at}</span>
                   </span>
                   <span className={`shrink-0 text-[12px] font-medium ${st.kind === "band" ? "text-[#FF6A00]" : st.kind === "yopiq" ? "text-[#94A3B8]" : "text-[#10B981]"}`}>
-                    {st.kind === "band" ? `${st.ev.guests} mehmon · ${tablesFor(st.ev.guests)} stol` : st.kind === "yopiq" ? "Yopiq" : "Bo‘sh"}
+                    {st.kind === "band" ? tr("{0} mehmon · {1} stol", st.ev.guests, tablesFor(st.ev.guests)) : st.kind === "yopiq" ? tr("Yopiq") : tr("Bo‘sh")}
                   </span>
                 </div>
               ))}
             </div>
-            <span className="self-end text-[13px] font-medium text-[#FF6A00]">Stollarni ko‘rish ›</span>
+            <span className="self-end text-[13px] font-medium text-[#FF6A00]">{tr("Stollarni ko‘rish ›")}</span>
           </button>
         );
       })}

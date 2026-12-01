@@ -2,10 +2,11 @@
 
 // Figma (hamkor, telefon) "Homepage" 3122:9801 — ish vaqti, hozirgi navbat, haftalik grafik,
 // restoranlar / hodimlar soni, oylik band qilishlar. Faqat backend ma'lumoti (soxta raqamlarsiz).
+import { tr } from "@/lib/i18n";
 import { ChartBadge, ChevronIcon, ProfileUsersIcon, StoreIcon, TimeIcon } from "./icons";
 
-const DAYS = ["Dush", "Sesh", "Chor", "Pay", "Jum", "Shan", "Yak"];
-const MONTHS = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr"];
+const DAYS = [tr("Dush"), tr("Sesh"), tr("Chor"), tr("Pay"), tr("Jum"), tr("Shan"), tr("Yak")];
+const MONTHS = [tr("Yanvar"), tr("Fevral"), tr("Mart"), tr("Aprel"), tr("May"), tr("Iyun"), tr("Iyul"), tr("Avgust"), tr("Sentabr"), tr("Oktabr"), tr("Noyabr"), tr("Dekabr")];
 
 function Delta({ value, tone }: { value: string | null | undefined; tone: "green" | "white" }) {
   if (value === null || value === undefined || value === "") return null;
@@ -60,7 +61,7 @@ export function HomeTab({
       <div className="flex flex-col gap-3.5">
         <div className="flex items-center gap-3 text-black dark:text-white">
           <TimeIcon className="size-5" />
-          <span className="text-[16px] font-medium">Ish vaqti:</span>
+          <span className="text-[16px] font-medium">{tr("Ish vaqti:")}</span>
         </div>
         <div className="flex gap-2.5">
           {opens ? (
@@ -69,11 +70,11 @@ export function HomeTab({
               <span className="grid h-10 min-w-[70px] place-items-center rounded-[10px] bg-[#F0F0F0] px-2.5 text-[16px] font-semibold text-black dark:bg-white/10 dark:text-white">{closes}</span>
             </>
           ) : (
-            <span className="grid h-10 place-items-center rounded-[10px] bg-[#F0F0F0] px-2.5 text-[16px] font-semibold text-[#8D8D8D] dark:bg-white/10">Belgilanmagan</span>
+            <span className="grid h-10 place-items-center rounded-[10px] bg-[#F0F0F0] px-2.5 text-[16px] font-semibold text-[#8D8D8D] dark:bg-white/10">{tr("Belgilanmagan")}</span>
           )}
           {isOpen !== null && (
             <span className={`grid h-10 place-items-center rounded-[10px] px-5 text-[16px] font-semibold ${isOpen ? "bg-[#DCFCE7] text-[#2DCD47]" : "bg-[#FEE2E2] text-[#EF4444]"}`}>
-              {isOpen ? "Ochiq" : "Yopiq"}
+              {isOpen ? tr("Ochiq") : tr("Yopiq")}
             </span>
           )}
         </div>
@@ -84,11 +85,11 @@ export function HomeTab({
         <button type="button" onClick={onQueue} className="flex h-[127px] items-center justify-between rounded-[20px] border border-[#FF6A00] bg-[#FF6A00] px-[25px] text-left text-white active:scale-[0.99]">
           <span className="flex flex-col gap-2.5">
             <span className="flex items-center gap-2.5 text-[16px] font-medium">
-              Hozirgi navbat <ChevronIcon className="size-[18px]" />
+              {tr("Hozirgi navbat")}{" "}<ChevronIcon className="size-[18px]" />
             </span>
             <span className="flex flex-col gap-1">
-              <span className="text-[28px] leading-none font-semibold">{queueCount} ta</span>
-              <span className="text-[14px]">mijoz band qilgan</span>
+              <span className="text-[28px] leading-none font-semibold">{queueCount}{" "}{tr("ta")}</span>
+              <span className="text-[14px]">{tr("mijoz band qilgan")}</span>
             </span>
           </span>
         </button>
@@ -97,14 +98,14 @@ export function HomeTab({
         <div className="rounded-[20px] bg-[#F8EBE2] dark:bg-[#2C2520]">
           <div className="flex items-start justify-between p-[25px] pb-0">
             <div className="flex flex-col gap-1.5">
-              <span className="text-[16px] font-medium text-black dark:text-white">1 haftalik band qilishlar</span>
+              <span className="text-[16px] font-medium text-black dark:text-white">{tr("1 haftalik band qilishlar")}</span>
               <span className="text-[28px] leading-[35px] text-black dark:text-white">
                 {peak >= 0 ? (
                   <>
-                    {DAYS[peak]}/<span className="font-semibold">{bars[peak]} ta</span>
+                    {DAYS[peak]}/<span className="font-semibold">{bars[peak]}{" "}{tr("ta")}</span>
                   </>
                 ) : (
-                  <span className="font-semibold">0 ta</span>
+                  <span className="font-semibold">{tr("0 ta")}</span>
                 )}
               </span>
             </div>
@@ -132,8 +133,8 @@ export function HomeTab({
         {/* Restoranlar va hodimlar soni */}
         <div className="grid grid-cols-2 gap-[15px]">
           {[
-            { title: "Filiallar soni", value: branchesTotal, icon: <StoreIcon className="size-[25px]" />, onClick: onBranches },
-            { title: "Hodimlar soni", value: staffTotal, icon: <ProfileUsersIcon className="size-[25px]" />, onClick: onStaff },
+            { title: tr("Filiallar soni"), value: branchesTotal, icon: <StoreIcon className="size-[25px]" />, onClick: onBranches },
+            { title: tr("Hodimlar soni"), value: staffTotal, icon: <ProfileUsersIcon className="size-[25px]" />, onClick: onStaff },
           ].map((c) => (
             <button key={c.title} type="button" onClick={c.onClick} className="flex h-[91px] flex-col gap-2.5 rounded-[20px] bg-[#F0F0F0] p-3.5 text-left text-black active:scale-[0.99] dark:bg-white/10 dark:text-white">
               <span className="flex items-center justify-between text-[14px] font-medium">
@@ -141,7 +142,7 @@ export function HomeTab({
               </span>
               <span className="flex items-center gap-5">
                 {c.icon}
-                <span className="text-[28px] leading-[35px] font-semibold">{c.value} ta</span>
+                <span className="text-[28px] leading-[35px] font-semibold">{c.value}{" "}{tr("ta")}</span>
               </span>
             </button>
           ))}
@@ -150,10 +151,10 @@ export function HomeTab({
         {/* 1 oylik band qilishlar */}
         <div className="flex h-[116px] justify-between rounded-[20px] bg-[#F0F0F0] p-3.5 text-black dark:bg-white/10 dark:text-white">
           <div className="flex flex-col gap-2.5">
-            <span className="text-[16px] font-medium">1 oylik band qilishlar</span>
+            <span className="text-[16px] font-medium">{tr("1 oylik band qilishlar")}</span>
             <span className="flex flex-col">
-              <span className="text-[32px] leading-10 font-semibold">{monthBookings ?? 0} ta</span>
-              <span className="text-[14px]">mijoz band qildi</span>
+              <span className="text-[32px] leading-10 font-semibold">{monthBookings ?? 0}{" "}{tr("ta")}</span>
+              <span className="text-[14px]">{tr("mijoz band qildi")}</span>
             </span>
           </div>
           <div className="flex flex-col items-end justify-between">

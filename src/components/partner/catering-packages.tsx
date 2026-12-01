@@ -8,6 +8,7 @@
 // Backend'da taomlar bitta matn (`items`, har qatorda bittasi, 1000 belgigacha) — bo'limlar shu matnda
 // "Mevalar: Olma, Uzum" ko'rinishidagi qatorlar bo'lib saqlanadi; mijoz ilovasi ham har qatorni shunday ko'rsatadi.
 // Dasturxon rasmlari paketning `photos` maydonida (birinchisi — muqova); yuklash: ./catering-photos.tsx.
+import { tr } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, Plus } from "lucide-react";
@@ -18,12 +19,12 @@ import { CutleryIcon } from "./icons";
 
 /** Dasturxon bo'limlari — taomlar dasturxonda qanday turishiga qarab */
 export const SECTIONS = [
-  { key: "mevalar", label: "Mevalar", ph: "Masalan: Uzum" },
-  { key: "assorti", label: "Assorti", ph: "Masalan: Go‘sht assortisi" },
-  { key: "salatlar", label: "Salatlar", ph: "Masalan: Olivye" },
-  { key: "asosiy", label: "Asosiy taom", ph: "Masalan: To‘y oshi" },
-  { key: "shirinliklar", label: "Shirinliklar", ph: "Masalan: Tort" },
-  { key: "ichimliklar", label: "Ichimliklar", ph: "Masalan: Kompot" },
+  { key: "mevalar", label: "Mevalar", ph: tr("Masalan: Uzum") },
+  { key: "assorti", label: "Assorti", ph: tr("Masalan: Go‘sht assortisi") },
+  { key: "salatlar", label: "Salatlar", ph: tr("Masalan: Olivye") },
+  { key: "asosiy", label: "Asosiy taom", ph: tr("Masalan: To‘y oshi") },
+  { key: "shirinliklar", label: "Shirinliklar", ph: tr("Masalan: Tort") },
+  { key: "ichimliklar", label: "Ichimliklar", ph: tr("Masalan: Kompot") },
 ] as const;
 type SectionKey = (typeof SECTIONS)[number]["key"] | "boshqa";
 type Dishes = Record<SectionKey, string[]>;
@@ -56,9 +57,9 @@ const fmt = (v: string) => (v ? Number(v).toLocaleString("ru-RU").replace(/[,\s�
 function short(v: string): string {
   const n = Number(v) || 0;
   const t = (x: number) => String(Math.round(x * 10) / 10).replace(".", ",");
-  if (n >= 1_000_000) return `${t(n / 1_000_000)} mln so‘m`;
-  if (n >= 1_000) return `${t(n / 1_000)} ming so‘m`;
-  return `${n} so‘m`;
+  if (n >= 1_000_000) return tr("{0} mln so‘m", t(n / 1_000_000));
+  if (n >= 1_000) return tr("{0} ming so‘m", t(n / 1_000));
+  return tr("{0} so‘m", n);
 }
 
 /** Yangi paket uchun kalit: nomdan lotin harflari, takrorlanmasa — raqam qo'shiladi */
@@ -106,7 +107,7 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
           setSettings(s);
           setLoadError("");
         })
-        .catch((e) => setLoadError(e?.message || "Paketlarni yuklab bo'lmadi"))
+        .catch((e) => setLoadError(e?.message || tr("Paketlarni yuklab bo'lmadi")))
         .finally(() => setLoading(false)),
     [venueId]
   );
@@ -127,7 +128,7 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
       onToast(okMsg);
       return true;
     } catch (e: unknown) {
-      setError((e as Error)?.message || "Saqlab bo'lmadi");
+      setError((e as Error)?.message || tr("Saqlab bo'lmadi"));
       return false;
     } finally {
       setSaving(false);
@@ -155,24 +156,24 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
     const itemsText = serializeDishes(draft.dishes);
     const save = async () => {
       const name = draft.name.trim();
-      if (!name) return setError("Paket nomini kiriting");
-      if (!draft.price || Number(draft.price) <= 0) return setError("Bir kishilik narxni kiriting");
-      if (!itemsText) return setError("Kamida bitta taom kiriting");
-      if (itemsText.length > CATERING_LIMITS.itemsMax) return setError(`Taomlar jami ${CATERING_LIMITS.itemsMax} belgidan oshmasin (hozir ${itemsText.length})`);
-      if (uploading) return setError("Rasmlar yuklanmoqda, biroz kuting");
+      if (!name) return setError(tr("Paket nomini kiriting"));
+      if (!draft.price || Number(draft.price) <= 0) return setError(tr("Bir kishilik narxni kiriting"));
+      if (!itemsText) return setError(tr("Kamida bitta taom kiriting"));
+      if (itemsText.length > CATERING_LIMITS.itemsMax) return setError(tr("Taomlar jami {0} belgidan oshmasin (hozir {1})", CATERING_LIMITS.itemsMax, itemsText.length));
+      if (uploading) return setError(tr("Rasmlar yuklanmoqda, biroz kuting"));
       const photos = cleanPhotos(draft.photos);
       const pkg: HallCatering = original
         ? { ...original, name, price_per_guest: draft.price, items: itemsText, photos }
         : { key: makeKey(name, new Set(packages.map((p) => p.key))), name, price_per_guest: draft.price, items: itemsText, photos };
       const next = isNew ? [...packages, pkg] : packages.map((p, i) => (i === editing ? pkg : p));
-      if (await persist(next, isNew ? "Paket qo'shildi" : "Paket saqlandi")) setEditing(null);
+      if (await persist(next, isNew ? tr("Paket qo'shildi") : tr("Paket saqlandi"))) setEditing(null);
     };
     const remove = async () => {
-      if (await persist(packages.filter((_, i) => i !== editing), "Paket o'chirildi")) setEditing(null);
+      if (await persist(packages.filter((_, i) => i !== editing), tr("Paket o'chirildi"))) setEditing(null);
     };
     const sections: { key: SectionKey; label: string; ph: string }[] = [
       ...SECTIONS,
-      ...(draft.dishes.boshqa.length ? [{ key: "boshqa" as const, label: OTHER_LABEL, ph: "Taom nomini yozing" }] : []),
+      ...(draft.dishes.boshqa.length ? [{ key: "boshqa" as const, label: OTHER_LABEL, ph: tr("Taom nomini yozing") }] : []),
     ];
 
     // Portal: Menyu konteyneri animatsiyasi o'z qatlamini yaratadi, oyna uning ichida pastki menyu ostida qolardi
@@ -181,23 +182,23 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
         <div className="flex flex-col gap-4">
           <button type="button" onClick={() => !saving && setEditing(null)} className="flex items-center gap-2.5 text-left text-black dark:text-white">
             <ArrowLeftIcon className="size-8 shrink-0" />
-            <span className="text-[24px] font-bold">Dasturxon tuzash</span>
+            <span className="text-[24px] font-bold">{tr("Dasturxon tuzash")}</span>
           </button>
-          <p className="max-w-[260px] text-[16px] font-medium text-black dark:text-white/80">Ma‘lumotlarni to‘g‘ri kiritilishiga e‘tiborli bo‘ling!</p>
+          <p className="max-w-[260px] text-[16px] font-medium text-black dark:text-white/80">{tr("Ma‘lumotlarni to‘g‘ri kiritilishiga e‘tiborli bo‘ling!")}</p>
         </div>
 
         <div className="mt-8 flex flex-col gap-[15px]">
-          <span className={label}>Dasturxon paketi</span>
-          <input value={draft.name} maxLength={CATERING_LIMITS.nameMax} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Paket nomini yozing" aria-label="Paket nomi" className={field} />
+          <span className={label}>{tr("Dasturxon paketi")}</span>
+          <input value={draft.name} maxLength={CATERING_LIMITS.nameMax} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder={tr("Paket nomini yozing")} aria-label={tr("Paket nomi")} className={field} />
           <input
             inputMode="numeric"
             value={fmt(draft.price)}
             onChange={(e) => setDraft({ ...draft, price: e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10) })}
-            placeholder="Bir kishilik narxini yozing"
-            aria-label="Bir kishilik narx, so‘m"
+            placeholder={tr("Bir kishilik narxini yozing")}
+            aria-label={tr("Bir kishilik narx, so‘m")}
             className={field}
           />
-          <span className="-mt-1.5 text-[13px] text-[#8D8D8D]">So‘m, bir mehmon uchun. Xizmat haqi shu narx ichida.</span>
+          <span className="-mt-1.5 text-[13px] text-[#8D8D8D]">{tr("So‘m, bir mehmon uchun. Xizmat haqi shu narx ichida.")}</span>
         </div>
 
         <div className="mt-6">
@@ -212,11 +213,11 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
               <section key={sec.key} className="flex flex-col gap-[12px]">
                 <div className="flex items-center justify-between">
                   <span className={label}>
-                    {sec.label}
+                    {tr(sec.label)}
                     {count > 0 && <span className="ml-1.5 text-[14px] font-medium text-[#FF6A00]">{count}</span>}
                   </span>
                   <button type="button" onClick={() => setSection(sec.key, [...list, ""])} className="flex h-9 items-center gap-1 rounded-full border border-[#D0D5DD] px-3.5 text-[14px] font-medium text-black active:scale-95 dark:border-white/15 dark:text-white">
-                    Taom qo‘shish <Plus className="size-4" />
+                    {tr("Taom qo‘shish")}{" "}<Plus className="size-4" />
                   </button>
                 </div>
                 {list.map((d, i) => (
@@ -233,10 +234,10 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
                       }}
                       autoFocus={!d && i === list.length - 1}
                       placeholder={sec.ph}
-                      aria-label={`${sec.label}: ${i + 1}-taom`}
+                      aria-label={tr("{0}: {1}-taom", tr(sec.label), i + 1)}
                       className={`${field} pr-12`}
                     />
-                    <button type="button" onClick={() => setSection(sec.key, list.filter((_, k) => k !== i))} aria-label={`${sec.label}: ${i + 1}-taomni olib tashlash`} className="absolute top-1/2 right-3 grid size-7 -translate-y-1/2 place-items-center rounded-full text-[#8D8D8D] active:bg-black/5">
+                    <button type="button" onClick={() => setSection(sec.key, list.filter((_, k) => k !== i))} aria-label={tr("{0}: {1}-taomni olib tashlash", tr(sec.label), i + 1)} className="absolute top-1/2 right-3 grid size-7 -translate-y-1/2 place-items-center rounded-full text-[#8D8D8D] active:bg-black/5">
                       <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
                         <path d="M6 6l12 12M18 6 6 18" />
                       </svg>
@@ -251,24 +252,24 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
 
         <div className="mt-auto flex flex-col gap-3 pt-8">
           <button type="button" disabled={saving || uploading} onClick={save} className={primary}>
-            {saving ? "Saqlanmoqda..." : uploading ? "Rasm yuklanmoqda..." : isNew ? "Qo‘shish +" : "Saqlash"}
+            {saving ? tr("Saqlanmoqda...") : uploading ? tr("Rasm yuklanmoqda...") : isNew ? tr("Qo‘shish +") : tr("Saqlash")}
           </button>
           {!isNew &&
             (confirmDelete ? (
               <div ref={(el) => el?.scrollIntoView({ block: "center", behavior: "smooth" })} className="flex flex-col gap-2 rounded-[20px] border border-[#EF4444]/40 p-3">
-                <p className="text-center text-[14px] text-black dark:text-white">“{original?.name}” paketi o‘chirilsinmi?</p>
+                <p className="text-center text-[14px] text-black dark:text-white">“{original?.name}{tr("” paketi o‘chirilsinmi?")}</p>
                 <div className="flex gap-2">
                   <button type="button" disabled={saving} onClick={() => setConfirmDelete(false)} className="h-11 flex-1 rounded-[14px] border border-[#D0D5DD] text-[16px] text-black dark:border-white/15 dark:text-white">
-                    Yo‘q
+                    {tr("Yo‘q")}
                   </button>
                   <button type="button" disabled={saving} onClick={remove} className="h-11 flex-1 rounded-[14px] bg-[#EF4444] text-[16px] font-semibold text-white disabled:opacity-60">
-                    Ha, o‘chirish
+                    {tr("Ha, o‘chirish")}
                   </button>
                 </div>
               </div>
             ) : (
               <button type="button" disabled={saving} onClick={() => setConfirmDelete(true)} className="h-12 w-full rounded-[20px] text-[18px] font-medium text-[#EF4444]">
-                Paketni o‘chirish
+                {tr("Paketni o‘chirish")}
               </button>
             ))}
         </div>
@@ -281,16 +282,16 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
   if (loading) {
     return (
       <div className="flex flex-1 justify-center py-24">
-        <Loader2 className="size-8 animate-spin text-[#FF6A00]" aria-label="Yuklanmoqda" />
+        <Loader2 className="size-8 animate-spin text-[#FF6A00]" aria-label={tr("Yuklanmoqda")} />
       </div>
     );
   }
   if (loadError || !settings) {
     return (
       <div className="mt-24 flex flex-col items-center gap-3 px-6 text-center">
-        <p role="alert" className="text-[15px] text-[#EF4444]">{loadError || "Ma’lumot yo‘q"}</p>
+        <p role="alert" className="text-[15px] text-[#EF4444]">{loadError || tr("Ma’lumot yo‘q")}</p>
         <button type="button" onClick={() => { setLoading(true); fetchSettings(); }} className="h-10 rounded-[11px] border border-[#E85102] px-5 text-[15px] text-[#E85102]">
-          Qayta urinish
+          {tr("Qayta urinish")}
         </button>
       </div>
     );
@@ -306,11 +307,11 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
           <CutleryIcon className="size-[69px]" />
         </span>
         <div className="relative flex flex-col gap-3">
-          <h2 className="text-[24px] font-bold text-[#111827] dark:text-white">Dasturxon paketlari</h2>
-          <p className="text-[14px] text-[#6B7280]">Mijozlar bron qilishda tanlaydigan<br />tayyor dasturxonlarni kiriting</p>
+          <h2 className="text-[24px] font-bold text-[#111827] dark:text-white">{tr("Dasturxon paketlari")}</h2>
+          <p className="text-[14px] text-[#6B7280]">{tr("Mijozlar bron qilishda tanlaydigan")}<br />{tr("tayyor dasturxonlarni kiriting")}</p>
         </div>
         <button type="button" onClick={() => openEditor(-1)} className="relative flex h-14 w-full items-center justify-center gap-2 rounded-[60px] bg-[#FF6A00] text-[16px] font-medium text-white active:scale-[0.99]">
-          Paketlarni kiritish <Plus className="size-5" />
+          {tr("Paketlarni kiritish")}{" "}<Plus className="size-5" />
         </button>
       </div>
     );
@@ -320,14 +321,14 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
   return (
     <div className="mt-[35px] flex flex-col gap-4 px-[18px] text-left">
       <span className="text-[16px] font-medium text-black dark:text-white">
-        Dasturxon paketlari <span className="text-[#FF6A00]">({packages.length} ta)</span>
+        {tr("Dasturxon paketlari")}{" "}<span className="text-[#FF6A00]">({packages.length}{" "}{tr("ta)")}</span>
       </span>
       {packages.map((p, i) => {
         const d = parseDishes(p.items);
         const parts = [
           ...SECTIONS.map((s) => ({ label: s.label, n: d[s.key].length })),
           { label: OTHER_LABEL, n: d.boshqa.length },
-          { label: "Rasmlar", n: p.photos?.length ?? 0 },
+          { label: tr("Rasmlar"), n: p.photos?.length ?? 0 },
         ].filter((x) => x.n > 0);
         return (
           <button key={p.key} type="button" onClick={() => openEditor(i)} className="flex flex-col gap-3 rounded-[20px] border border-[#F1F5F9] bg-white p-4 text-left shadow-[0_2px_8px_rgba(0,0,0,0.04)] active:scale-[0.99] dark:border-white/10 dark:bg-white/5">
@@ -345,14 +346,14 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
               </span>
               <span className="shrink-0 pt-0.5 text-[15px] font-semibold text-[#FF6A00]">
                 {short(p.price_per_guest)}
-                <span className="text-[12px] font-medium text-[#6B7280]"> / kishi</span>
+                <span className="text-[12px] font-medium text-[#6B7280]">{" "}{tr("/ kishi")}</span>
               </span>
             </div>
             {parts.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {parts.map((x) => (
                   <span key={x.label} className="rounded-full bg-[#F3F3F3] px-3 py-1 text-[12px] font-medium text-[#475569] dark:bg-white/10 dark:text-white/70">
-                    {x.label} · {x.n}
+                    {tr(x.label)} · {x.n}
                   </span>
                 ))}
               </div>
@@ -361,9 +362,9 @@ export function CateringPackages({ venueId, onToast }: { venueId: number; onToas
         );
       })}
       <button type="button" disabled={full} onClick={() => openEditor(-1)} className="mt-2 flex h-14 w-full items-center justify-center gap-2 rounded-[60px] bg-[#FF6A00] text-[16px] font-medium text-white disabled:opacity-50 active:scale-[0.99]">
-        Paket qo‘shish <Plus className="size-5" />
+        {tr("Paket qo‘shish")}{" "}<Plus className="size-5" />
       </button>
-      {full && <p className="text-center text-[13px] text-[#8D8D8D]">Ko‘pi bilan {CATERING_LIMITS.maxPackages} ta paket qo‘shish mumkin</p>}
+      {full && <p className="text-center text-[13px] text-[#8D8D8D]">{tr("Ko‘pi bilan")}{" "}{CATERING_LIMITS.maxPackages}{" "}{tr("ta paket qo‘shish mumkin")}</p>}
     </div>
   );
 }

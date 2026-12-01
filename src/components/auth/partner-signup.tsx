@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import React, { useEffect, useRef, useState } from "react";
 import { CalendarDays, Check, ImagePlus, Loader2, MapPinned, Plus, Rows2, Store, Users, X } from "lucide-react";
 import { authService, geoService, getAccessToken, hallService, isApiError, partnerService, type DistrictRead, type RegionRead, type VenueCreate } from "@/lib/api";
@@ -34,29 +35,29 @@ type Step = "venue" | "address" | "details" | "capacity" | "hours" | "days" | "m
 
 const KIND_TEXT: Record<VenueKind, { title: string; label: string; photos: string; advance: { value: number; label: string }[] }> = {
   restoran: {
-    title: "Restoraningizni kiriting",
-    label: "Restoran",
-    photos: "Restoran rasmlari",
+    title: tr("Restoraningizni kiriting"),
+    label: tr("Restoran"),
+    photos: tr("Restoran rasmlari"),
     advance: [
-      { value: 0, label: "Shu kun" },
-      { value: 1, label: "1 kun" },
-      { value: 2, label: "2 kun" },
+      { value: 0, label: tr("Shu kun") },
+      { value: 1, label: tr("{0} kun", 1) },
+      { value: 2, label: tr("{0} kun", 2) },
     ],
   },
   toyxona: {
-    title: "To‘yxonangizni kiriting",
-    label: "To‘yxona",
-    photos: "To‘yxona rasmlari",
+    title: tr("To‘yxonangizni kiriting"),
+    label: tr("To‘yxona"),
+    photos: tr("To‘yxona rasmlari"),
     advance: [
-      { value: 1, label: "1 kun" },
-      { value: 2, label: "2 kun" },
-      { value: 3, label: "3 kun" },
+      { value: 1, label: tr("{0} kun", 1) },
+      { value: 2, label: tr("{0} kun", 2) },
+      { value: 3, label: tr("{0} kun", 3) },
     ],
   },
 };
 
 const MAX_PHOTOS = 10;
-const SUBTITLE = "Ma’lumotlarni to‘g‘ri kiritilishiga e’tiborli bo‘ling!";
+const SUBTITLE = tr("Ma’lumotlarni to‘g‘ri kiritilishiga e’tiborli bo‘ling!");
 
 type LocalImage = { file: File; preview: string };
 
@@ -125,7 +126,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
   const [hasPassword, setHasPassword] = useState<boolean | null>(null);
 
   useEffect(() => {
-    geoService.getRegions().then(setRegions).catch(() => setError("Viloyatlarni yuklab bo‘lmadi. Sahifani yangilang."));
+    geoService.getRegions().then(setRegions).catch(() => setError(tr("Viloyatlarni yuklab bo‘lmadi. Sahifani yangilang.")));
   }, []);
 
   useEffect(() => {
@@ -133,7 +134,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
     geoService
       .getDistricts(regionId)
       .then(setDistricts)
-      .catch(() => setError("Tumanlarni yuklab bo‘lmadi"));
+      .catch(() => setError(tr("Tumanlarni yuklab bo‘lmadi")));
   }, [regionId]);
 
   // Kirib turgan foydalanuvchi: parol o'rnatilganmi?
@@ -154,7 +155,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
 
   const detectLocation = () => {
     if (!navigator.geolocation) {
-      setError("Qurilma joylashuvni aniqlay olmaydi");
+      setError(tr("Qurilma joylashuvni aniqlay olmaydi"));
       return;
     }
     setLocating(true);
@@ -165,7 +166,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
       },
       () => {
         setLocating(false);
-        setError("Joylashuvga ruxsat berilmadi. Ruxsat bering yoki davom eting — muassasa tuman markazida belgilanadi.");
+        setError(tr("Joylashuvga ruxsat berilmadi. Ruxsat bering yoki davom eting — muassasa tuman markazida belgilanadi."));
       },
       { enableHighAccuracy: true, timeout: 15000 },
     );
@@ -239,7 +240,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
     const groupId = createdGroupId ?? (await partnerService.getMyGroup().then((g) => g.id).catch(() => null));
     if (logo) {
       try {
-        if (groupId === null) throw new Error("Tarmoq topilmadi");
+        if (groupId === null) throw new Error(tr("Tarmoq topilmadi"));
         const { blob, name: fileName } = await shrink(logo.file, 600);
         await partnerService.uploadGroupLogo(groupId, blob, fileName);
       } catch {
@@ -255,7 +256,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
       }
     }
     setMediaDone(true);
-    return failed > 0 ? `${failed} ta rasm yuklanmadi. Ularni keyin panelda qo‘shishingiz mumkin.` : null;
+    return failed > 0 ? tr("{0} ta rasm yuklanmadi. Ularni keyin panelda qo‘shishingiz mumkin.", failed) : null;
   };
 
   /**
@@ -272,14 +273,14 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
         await afterAccount();
         setAccountCreated(true);
       } catch (err) {
-        setError(authError(err, "Akkauntni ochib bo‘lmadi"));
+        setError(authError(err, tr("Akkauntni ochib bo‘lmadi")));
         setStep(accountFailStep);
         setBusy(false);
         return;
       }
     }
     if (!getAccessToken()) {
-      setError("Sessiya topilmadi. Telefon raqami va parol bilan qayta kiring.");
+      setError(tr("Sessiya topilmadi. Telefon raqami va parol bilan qayta kiring."));
       setAccountCreated(false);
       setStep("owner");
       setBusy(false);
@@ -296,7 +297,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
       }
       onDone();
     } catch (err) {
-      setError(authError(err, `${kind === "toyxona" ? "To‘yxona" : "Restoran"}ni yaratib bo‘lmadi`));
+      setError(authError(err, kind === "toyxona" ? tr("To‘yxonani yaratib bo‘lmadi") : tr("Restoranni yaratib bo‘lmadi")));
       setStep("submit");
     } finally {
       setBusy(false);
@@ -321,16 +322,16 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
         error={error}
         footer={
           <PrimaryButton onClick={() => go("details")} disabled={!valid}>
-            Tasdiqlash
+            {tr("Tasdiqlash")}
           </PrimaryButton>
         }
       >
-        <Field label="Joyingiz nomini kiriting">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Yozish" maxLength={255} className={inputCls} />
+        <Field label={tr("Joyingiz nomini kiriting")}>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("Yozish")} maxLength={255} className={inputCls} />
         </Field>
         <div className="flex flex-col gap-2.5">
-          <span className="text-base font-semibold text-black dark:text-white">Faoliyat turini tanlang</span>
-          <div role="radiogroup" aria-label="Faoliyat turi" className="flex flex-wrap gap-3">
+          <span className="text-base font-semibold text-black dark:text-white">{tr("Faoliyat turini tanlang")}</span>
+          <div role="radiogroup" aria-label={tr("Faoliyat turi")} className="flex flex-wrap gap-3">
             {(["restoran", "toyxona"] as const).map((k) => (
               <ChoiceChip
                 key={k}
@@ -345,8 +346,8 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
           </div>
         </div>
         <div className="flex flex-col gap-2.5">
-          <span className="text-base font-semibold text-black dark:text-white">Manzilni kiritish</span>
-          <RowButton value={addressLabel} placeholder="Manzilni kiriting" onClick={() => go("address")} />
+          <span className="text-base font-semibold text-black dark:text-white">{tr("Manzilni kiritish")}</span>
+          <RowButton value={addressLabel} placeholder={tr("Manzilni kiriting")} onClick={() => go("address")} />
         </div>
       </Screen>
     );
@@ -358,21 +359,21 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
     const valid = picked && street.trim() && house.trim();
     return (
       <Screen
-        title="Manzil"
+        title={tr("Manzil")}
         onBack={() => go("venue")}
         error={error}
         footer={
           picked ? (
             <PrimaryButton onClick={() => go("venue")} disabled={!valid}>
-              Tasdiqlash
+              {tr("Tasdiqlash")}
             </PrimaryButton>
           ) : (
-            <PrimaryButton onClick={() => go("venue")}>Ortga</PrimaryButton>
+            <PrimaryButton onClick={() => go("venue")}>{tr("Ortga")}</PrimaryButton>
           )
         }
       >
         <Dropdown
-          label={picked ? "Viloyat" : "Qaysi viloyat"}
+          label={picked ? tr("Viloyat") : tr("Qaysi viloyat")}
           value={regionId}
           options={regions.map((r) => ({ value: r.id, label: r.name }))}
           onChange={(id) => {
@@ -383,7 +384,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
           }}
         />
         <Dropdown
-          label={picked ? "Shahar" : "Tumanni kiriting"}
+          label={picked ? tr("Shahar") : tr("Tumanni kiriting")}
           value={districtId}
           options={districts.map((d) => ({ value: d.id, label: d.name }))}
           onChange={setDistrictId}
@@ -391,11 +392,11 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
         />
         {picked && (
           <>
-            <Field label="Ko‘cha">
-              <input value={street} onChange={(e) => setStreet(e.target.value)} placeholder="Ko‘cha nomini yozing" className={inputCls} />
+            <Field label={tr("Ko‘cha")}>
+              <input value={street} onChange={(e) => setStreet(e.target.value)} placeholder={tr("Ko‘cha nomini yozing")} className={inputCls} />
             </Field>
-            <Field label="Uy">
-              <input value={house} onChange={(e) => setHouse(e.target.value)} placeholder="Uy raqamini yozing" className={inputCls} />
+            <Field label={tr("Uy")}>
+              <input value={house} onChange={(e) => setHouse(e.target.value)} placeholder={tr("Uy raqamini yozing")} className={inputCls} />
             </Field>
           </>
         )}
@@ -405,7 +406,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
             onClick={detectLocation}
             className="flex min-h-11 items-center gap-4 px-2 text-[20px] font-semibold tracking-[-0.01em] text-black cursor-pointer dark:text-white"
           >
-            {coords ? "Joylashuv belgilandi" : "Xarita orqali belgilash"}
+            {coords ? tr("Joylashuv belgilandi") : tr("Xarita orqali belgilash")}
             {locating ? (
               <Loader2 className="size-7 animate-spin" />
             ) : coords ? (
@@ -417,7 +418,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
           <span className="text-center text-[13px] text-[#667085] dark:text-white/55">
             {coords
               ? `${coords.lat}, ${coords.lng}`
-              : "Muassasada turib bosing — joriy joylashuv belgilanadi. Belgilanmasa, tuman markazi olinadi"}
+              : tr("Muassasada turib bosing — joriy joylashuv belgilanadi. Belgilanmasa, tuman markazi olinadi")}
           </span>
         </div>
       </Screen>
@@ -428,9 +429,9 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
   const big = positiveInt(bigHall);
   const capacityLabel =
     kind === "toyxona"
-      ? [small && `Kichik zal ${small}`, big && `Katta zal ${big}`].filter(Boolean).join(" · ") || null
+      ? [small && tr("Kichik zal {0}", small), big && tr("Katta zal {0}", big)].filter(Boolean).join(" · ") || null
       : positiveInt(seats)
-        ? `${positiveInt(seats)} o‘rindiq`
+        ? tr("{0} o‘rindiq", positiveInt(seats))
         : null;
 
   // ---------- 2) Vaqt & Zal sozlamalari ----------
@@ -438,19 +439,19 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
     const valid = capacityLabel !== null && Boolean(opens && closes) && days.length > 0;
     return (
       <Screen
-        title={kind === "toyxona" ? "Vaqt & Zal sozlamalari" : "Vaqt & Stol sozlamalari"}
+        title={kind === "toyxona" ? tr("Vaqt & Zal sozlamalari") : tr("Vaqt & Stol sozlamalari")}
         subtitle={SUBTITLE}
         onBack={() => go("venue")}
         error={error}
         footer={
           <PrimaryButton onClick={() => go("media")} disabled={!valid}>
-            Keyingisi
+            {tr("Keyingisi")}
           </PrimaryButton>
         }
       >
         <div className="flex flex-col gap-2.5">
           <span className="text-base font-semibold text-black dark:text-white">
-            {kind === "toyxona" ? "To‘yxonadagi zallar sig‘imini belgilang" : "Restorandagi o‘rindiqlar sonini belgilang"}
+            {kind === "toyxona" ? tr("To‘yxonadagi zallar sig‘imini belgilang") : tr("Restorandagi o‘rindiqlar sonini belgilang")}
           </span>
           <RowButton
             value={capacityLabel}
@@ -462,7 +463,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
           />
         </div>
         <div className="flex flex-col gap-2.5">
-          <span className="text-base font-semibold text-black dark:text-white">Ish vaqtini belgilang</span>
+          <span className="text-base font-semibold text-black dark:text-white">{tr("Ish vaqtini belgilang")}</span>
           <RowButton
             value={opens && closes ? `${opens} – ${closes}` : null}
             placeholder="00 : 00"
@@ -473,10 +474,10 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
           />
         </div>
         <div className="flex flex-col gap-2.5">
-          <span className="text-base font-semibold text-black dark:text-white">Ish kunlarini belgilang</span>
+          <span className="text-base font-semibold text-black dark:text-white">{tr("Ish kunlarini belgilang")}</span>
           <RowButton
             value={daysLabel(days) || null}
-            placeholder="Dush / Yak"
+            placeholder={tr("Dush / Yak")}
             onClick={() => {
               if (days.length) setDaysDraft(days);
               go("days");
@@ -484,8 +485,8 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
           />
         </div>
         <div className="flex flex-col gap-2.5">
-          <span className="text-base font-semibold text-black dark:text-white">Minimal oldindan band qilish vaqti</span>
-          <div role="radiogroup" aria-label="Minimal oldindan band qilish vaqti" className="flex gap-2.5">
+          <span className="text-base font-semibold text-black dark:text-white">{tr("Minimal oldindan band qilish vaqti")}</span>
+          <div role="radiogroup" aria-label={tr("Minimal oldindan band qilish vaqti")} className="flex gap-2.5">
             {text.advance.map((a) => (
               <ChoiceChip key={a.value} size="sm" label={a.label} selected={minAdvance === a.value} onClick={() => setMinAdvance(a.value)} />
             ))}
@@ -499,7 +500,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
   if (step === "capacity") {
     const dSmall = positiveInt(capDraft.small);
     const dBig = positiveInt(capDraft.big);
-    const capError = kind === "toyxona" && dSmall && dBig && dSmall > dBig ? "Kichik zal sig‘imi kattasidan oshmasin" : null;
+    const capError = kind === "toyxona" && dSmall && dBig && dSmall > dBig ? tr("Kichik zal sig‘imi kattasidan oshmasin") : null;
     const valid = kind === "restoran" ? positiveInt(capDraft.seats) !== null : (dSmall !== null || dBig !== null) && !capError;
     const save = () => {
       setSeats(capDraft.seats);
@@ -509,13 +510,13 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
     };
     return (
       <Screen
-        title={kind === "toyxona" ? "Zallar" : "Stollar"}
+        title={kind === "toyxona" ? tr("Zallar") : tr("Stollar")}
         subtitle={SUBTITLE}
         onBack={() => go("details")}
         error={error || capError}
         footer={
           <PrimaryButton onClick={save} disabled={!valid}>
-            Keyingisi
+            {tr("Keyingisi")}
           </PrimaryButton>
         }
       >
@@ -526,7 +527,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
               value={capDraft.small}
               onChange={(v) => setCapDraft({ ...capDraft, small: v })}
               icon={<Rows2 className="size-6" />}
-              hint="Necha kishi sig‘adi. Kichik zal bo‘lmasa — bo‘sh qoldiring"
+              hint={tr("Necha kishi sig‘adi. Kichik zal bo‘lmasa — bo‘sh qoldiring")}
               autoFocus
             />
             <NumberField
@@ -534,16 +535,16 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
               value={capDraft.big}
               onChange={(v) => setCapDraft({ ...capDraft, big: v })}
               icon={<Users className="size-6" />}
-              hint="Necha kishi sig‘adi. Narxlar va dasturxon paketlari keyin panelda kiritiladi"
+              hint={tr("Necha kishi sig‘adi. Narxlar va dasturxon paketlari keyin panelda kiritiladi")}
             />
           </>
         ) : (
           <NumberField
-            label="O‘rindiqlar soni"
+            label={tr("O‘rindiqlar soni")}
             value={capDraft.seats}
             onChange={(v) => setCapDraft({ ...capDraft, seats: v })}
             icon={<Users className="size-6" />}
-            hint="Stollar va menyu keyin hamkor panelida qo‘shiladi"
+            hint={tr("Stollar va menyu keyin hamkor panelida qo‘shiladi")}
             autoFocus
           />
         )}
@@ -556,7 +557,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
     const valid = /^\d{2}:\d{2}$/.test(hoursDraft.opens) && /^\d{2}:\d{2}$/.test(hoursDraft.closes) && hoursDraft.opens !== hoursDraft.closes;
     return (
       <Screen
-        title="Vaqt sozlamalari"
+        title={tr("Vaqt sozlamalari")}
         subtitle={SUBTITLE}
         onBack={() => go("details")}
         error={error}
@@ -569,14 +570,14 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
             }}
             disabled={!valid}
           >
-            Tasdiqlash
+            {tr("Tasdiqlash")}
           </PrimaryButton>
         }
       >
         {(
           [
-            ["opens", "Ish boshlash vaqti"],
-            ["closes", "Ish tugash vaqti"],
+            ["opens", tr("Ish boshlash vaqti")],
+            ["closes", tr("Ish tugash vaqti")],
           ] as const
         ).map(([key, label]) => (
           <Field key={key} label={label}>
@@ -584,7 +585,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
           </Field>
         ))}
         {hoursDraft.closes && hoursDraft.closes < hoursDraft.opens && (
-          <p className="text-[13px] text-[#667085] dark:text-white/55">Yopilish vaqti ertasi kunga o‘tadi (tungi ish vaqti).</p>
+          <p className="text-[13px] text-[#667085] dark:text-white/55">{tr("Yopilish vaqti ertasi kunga o‘tadi (tungi ish vaqti).")}</p>
         )}
       </Screen>
     );
@@ -599,24 +600,24 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
     };
     return (
       <Screen
-        title="Vaqt sozlamalari"
+        title={tr("Vaqt sozlamalari")}
         subtitle={SUBTITLE}
         onBack={() => go("details")}
         error={error}
         footer={
           <PrimaryButton onClick={confirm} disabled={daysDraft.length === 0}>
-            Tasdiqlash
+            {tr("Tasdiqlash")}
           </PrimaryButton>
         }
       >
         <div className="flex flex-col gap-2.5">
-          <span className="text-base font-semibold text-black dark:text-white">Hafta davomidagi ish kunlarini kiriting</span>
+          <span className="text-base font-semibold text-black dark:text-white">{tr("Hafta davomidagi ish kunlarini kiriting")}</span>
           <div className="flex h-[55px] items-center justify-between rounded-[20px] border-2 border-[#E85102] bg-white px-4 text-lg font-medium text-black dark:bg-white/5 dark:text-white">
-            <span className={daysDraft.length ? "" : "text-[#98A2B3]"}>{daysLabel(daysDraft) || "Kunlarni tanlang"}</span>
+            <span className={daysDraft.length ? "" : "text-[#98A2B3]"}>{daysLabel(daysDraft) || tr("Kunlarni tanlang")}</span>
             <CalendarDays className="size-6 stroke-[1.5]" aria-hidden="true" />
           </div>
           <div className="flex flex-col gap-3 rounded-[16px] border border-[#D0D5DD] p-3 dark:border-white/10">
-            <div role="group" aria-label="Ish kunlari" className="grid grid-cols-5 gap-2.5">
+            <div role="group" aria-label={tr("Ish kunlari")} className="grid grid-cols-5 gap-2.5">
               {WEEKDAYS.map((label, d) => {
                 const on = daysDraft.includes(d);
                 return (
@@ -638,10 +639,10 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
             </div>
             <div className="flex gap-2 text-[13px] font-semibold">
               <button type="button" onClick={() => setDaysDraft([0, 1, 2, 3, 4, 5, 6])} className="h-9 rounded-full px-3 text-[#E85102] cursor-pointer">
-                Har kuni
+                {tr("Har kuni")}
               </button>
               <button type="button" onClick={() => setDaysDraft([0, 1, 2, 3, 4])} className="h-9 rounded-full px-3 text-[#E85102] cursor-pointer">
-                Dush–Jum
+                {tr("Dush–Jum")}
               </button>
             </div>
           </div>
@@ -651,7 +652,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
             disabled={daysDraft.length === 0}
             className="self-end h-11 rounded-[14px] bg-[#E85102] px-4 text-[16px] font-semibold text-white cursor-pointer disabled:opacity-40"
           >
-            Belgilash
+            {tr("Belgilash")}
           </button>
         </div>
       </Screen>
@@ -680,18 +681,18 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
     };
     return (
       <Screen
-        title="Media va vizual"
+        title={tr("Media va vizual")}
         onBack={() => go("details")}
         error={error}
         footer={
-          <PrimaryButton onClick={next}>{logo || photos.length ? "Keyingisi" : "O‘tkazib yuborish"}</PrimaryButton>
+          <PrimaryButton onClick={next}>{logo || photos.length ? tr("Keyingisi") : tr("O‘tkazib yuborish")}</PrimaryButton>
         }
       >
         <div className="flex items-center gap-5">
           <button
             type="button"
             onClick={() => logoInput.current?.click()}
-            aria-label="Logo tanlash"
+            aria-label={tr("Logo tanlash")}
             className="grid size-[116px] shrink-0 place-items-center overflow-hidden rounded-full border-2 border-[#D0D5DD] bg-white text-[#98A2B3] cursor-pointer dark:border-white/15 dark:bg-white/5"
           >
             {logo ? (
@@ -702,10 +703,10 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
             )}
           </button>
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="text-[20px] font-semibold text-black dark:text-white">Logo</span>
-            <span className="text-[13px] leading-[18px] text-[#667085] dark:text-white/60">Tavsiya: 500×500px. Xaritada va profil rasmida ko‘rinadi.</span>
+            <span className="text-[20px] font-semibold text-black dark:text-white">{tr("Logo")}</span>
+            <span className="text-[13px] leading-[18px] text-[#667085] dark:text-white/60">{tr("Tavsiya: 500×500px. Xaritada va profil rasmida ko‘rinadi.")}</span>
             <button type="button" onClick={() => logoInput.current?.click()} className="self-start py-1 text-[15px] font-semibold text-[#E85102] cursor-pointer">
-              {logo ? "Boshqa fayl tanlash" : "Fayl tanlash"}
+              {logo ? tr("Boshqa fayl tanlash") : tr("Fayl tanlash")}
             </button>
           </div>
         </div>
@@ -725,18 +726,18 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
                 className="flex aspect-square flex-col items-center justify-center gap-1 rounded-[12px] border-2 border-[#D0D5DD] bg-white text-[13px] font-medium text-[#475467] cursor-pointer active:scale-[0.98] dark:border-white/15 dark:bg-white/5 dark:text-white/70"
               >
                 {photos.length ? <ImagePlus className="size-6 stroke-[1.5]" /> : <Plus className="size-6 stroke-[1.5]" />}
-                Qo‘shish
+                {tr("Qo‘shish")}
               </button>
             )}
             {photos.map((p, i) => (
               <div key={p.preview} className="relative aspect-square overflow-hidden rounded-[12px] bg-[#F2F4F7] dark:bg-white/5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.preview} alt={`${i + 1}-rasm`} className="size-full object-cover" />
-                {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-md bg-[#E85102] px-1.5 py-0.5 text-[10px] font-semibold text-white">Muqova</span>}
+                <img src={p.preview} alt={tr("{0}-rasm", i + 1)} className="size-full object-cover" />
+                {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-md bg-[#E85102] px-1.5 py-0.5 text-[10px] font-semibold text-white">{tr("Muqova")}</span>}
                 <button
                   type="button"
                   onClick={() => removePhoto(i)}
-                  aria-label={`${i + 1}-rasmni olib tashlash`}
+                  aria-label={tr("{0}-rasmni olib tashlash", i + 1)}
                   className="absolute right-0.5 top-0.5 grid size-9 place-items-center text-white cursor-pointer"
                 >
                   <span className="grid size-6 place-items-center rounded-full bg-black/55">
@@ -746,7 +747,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
               </div>
             ))}
           </div>
-          <span className="text-[13px] text-[#667085] dark:text-white/55">Birinchi rasm — muqova. Rasmlarni keyin panelda ham qo‘shish mumkin.</span>
+          <span className="text-[13px] text-[#667085] dark:text-white/55">{tr("Birinchi rasm — muqova. Rasmlarni keyin panelda ham qo‘shish mumkin.")}</span>
         </div>
 
         <input ref={logoInput} type="file" accept="image/*" hidden onChange={(e) => (pickLogo(e.target.files?.[0]), (e.target.value = ""))} />
@@ -783,7 +784,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
       try {
         res = await authService.checkPhone(toE164(phone));
       } catch (err) {
-        setError(authError(err, "Raqamni tekshirib bo‘lmadi"));
+        setError(authError(err, tr("Raqamni tekshirib bo‘lmadi")));
         setBusy(false);
         return;
       }
@@ -797,7 +798,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
           } catch (err) {
             if (isApiError(err) && (err.status === 401 || err.status === 400)) {
               throw new UserFacingError(
-                `+998 ${formatPhone(phone)} raqami allaqachon ro‘yxatdan o‘tgan va unga boshqa parol o‘rnatilgan. Shu raqamga avval qo‘ygan parolingizni kiriting yoki boshqa raqam bilan oching.`,
+                tr("+998 {0} raqami allaqachon ro‘yxatdan o‘tgan va unga boshqa parol o‘rnatilgan. Shu raqamga avval qo‘ygan parolingizni kiriting yoki boshqa raqam bilan oching.", formatPhone(phone)),
               );
             }
             throw err;
@@ -807,7 +808,7 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
       }
       // Yangi akkaunt yoki parolsiz akkaunt: parol shu yerda o'rnatiladi
       if (password.length < MIN_PASSWORD) {
-        setError(`Parol kamida ${MIN_PASSWORD} ta belgidan iborat bo‘lsin`);
+        setError(tr("Parol kamida {0} ta belgidan iborat bo‘lsin", MIN_PASSWORD));
         return;
       }
       if (res.verification_required) return go("code");
@@ -815,20 +816,20 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
     };
     return (
       <Screen
-        title="Muassasa egasi"
-        subtitle="Hamkor paneliga shu telefon raqami va parol bilan kirasiz"
+        title={tr("Muassasa egasi")}
+        subtitle={tr("Hamkor paneliga shu telefon raqami va parol bilan kirasiz")}
         onBack={() => go("media")}
         error={error}
         footer={
           <PrimaryButton onClick={submit} disabled={!valid} loading={busy}>
-            Davom etish
+            {tr("Davom etish")}
           </PrimaryButton>
         }
       >
-        <Field label="Telefon raqami">
+        <Field label={tr("Telefon raqami")}>
           <PhoneInput value={phone} onChange={setPhone} autoFocus />
         </Field>
-        <Field label="Parol" hint={`Yangi akkaunt uchun kamida ${MIN_PASSWORD} ta belgi. Akkauntingiz bo‘lsa — joriy parolingiz`}>
+        <Field label={tr("Parol")} hint={tr("Yangi akkaunt uchun kamida {0} ta belgi. Akkauntingiz bo‘lsa — joriy parolingiz", MIN_PASSWORD)}>
           <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" onEnter={() => valid && !busy && submit()} />
         </Field>
       </Screen>
@@ -853,23 +854,23 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
     const submit = () => finish(() => authService.setPassword({ new_password: password }), "password");
     return (
       <Screen
-        title="Parol o‘rnating"
-        subtitle="Hamkor paneliga telefon raqami va shu parol bilan kirasiz"
+        title={tr("Parol o‘rnating")}
+        subtitle={tr("Hamkor paneliga telefon raqami va shu parol bilan kirasiz")}
         onBack={() => go("media")}
         error={error}
         footer={
           <PrimaryButton onClick={submit} disabled={!valid} loading={busy}>
-            {kind === "toyxona" ? "To‘yxonani yaratish" : "Restoranni yaratish"}
+            {kind === "toyxona" ? tr("To‘yxonani yaratish") : tr("Restoranni yaratish")}
           </PrimaryButton>
         }
       >
-        <Field label="Parol" hint={`Kamida ${MIN_PASSWORD} ta belgi`}>
+        <Field label={tr("Parol")} hint={tr("Kamida {0} ta belgi", MIN_PASSWORD)}>
           <PasswordInput value={password} onChange={setPassword} autoFocus autoComplete="new-password" />
         </Field>
-        <Field label="Parolni takrorlang">
+        <Field label={tr("Parolni takrorlang")}>
           <PasswordInput value={password2} onChange={setPassword2} autoComplete="new-password" onEnter={() => valid && submit()} />
         </Field>
-        {password2 && password !== password2 && <p className="text-sm text-red-500 font-medium">Parollar bir xil emas</p>}
+        {password2 && password !== password2 && <p className="text-sm text-red-500 font-medium">{tr("Parollar bir xil emas")}</p>}
       </Screen>
     );
   }
@@ -878,9 +879,9 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
   if (mediaWarning) {
     return (
       <Screen
-        title={kind === "toyxona" ? "To‘yxona yaratildi" : "Restoran yaratildi"}
+        title={kind === "toyxona" ? tr("To‘yxona yaratildi") : tr("Restoran yaratildi")}
         subtitle={name.trim()}
-        footer={<PrimaryButton onClick={onDone}>Panelga o‘tish</PrimaryButton>}
+        footer={<PrimaryButton onClick={onDone}>{tr("Panelga o‘tish")}</PrimaryButton>}
       >
         <p role="status" className="rounded-2xl border border-[#E85102]/25 bg-[#FFF5EF] p-3 text-[15px] font-medium text-[#B03D00] dark:bg-[#E85102]/10 dark:text-[#FF8A4C]">
           {mediaWarning}
@@ -892,21 +893,23 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
   // ---------- 5) Yaratish (kirgan akkaunt yoki xatodan keyin qayta urinish) ----------
   return (
     <Screen
-      title={kind === "toyxona" ? "To‘yxonani yaratish" : "Restoranni yaratish"}
+      title={kind === "toyxona" ? tr("To‘yxonani yaratish") : tr("Restoranni yaratish")}
       subtitle={`${name.trim()} · ${[street.trim(), house.trim()].filter(Boolean).join(", ")}`}
       onBack={() => go("media")}
       error={error}
       footer={
         <PrimaryButton onClick={() => finish()} loading={busy}>
-          {error ? "Qayta urinish" : "Yaratish"}
+          {error ? tr("Qayta urinish") : tr("Yaratish")}
         </PrimaryButton>
       }
     >
       <p className="text-base text-[#667085] dark:text-white/70">
         {user
-          ? `${kind === "toyxona" ? "To‘yxona" : "Restoran"} ${user.first_name} ${user.last_name} akkauntiga qo‘shiladi.`
-          : `Akkaunt ochildi (+998 ${formatPhone(phone)}).`}
-        {" "}Yaratilgach, mijozlar ilovasida ko‘rinadi.
+          ? kind === "toyxona"
+            ? tr("To‘yxona {0} {1} akkauntiga qo‘shiladi.", user.first_name, user.last_name)
+            : tr("Restoran {0} {1} akkauntiga qo‘shiladi.", user.first_name, user.last_name)
+          : tr("Akkaunt ochildi (+998 {0}).", formatPhone(phone))}
+        {" "}{tr("Yaratilgach, mijozlar ilovasida ko‘rinadi.")}
       </p>
     </Screen>
   );

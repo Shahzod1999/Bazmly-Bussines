@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import React from "react";
 import { ChevronLeft, Loader2 } from "lucide-react";
 import { isApiError } from "@/lib/api";
@@ -37,7 +38,7 @@ export function Screen({
               <button
                 type="button"
                 onClick={onBack}
-                aria-label="Orqaga"
+                aria-label={tr("Orqaga")}
                 className="p-1 rounded-lg cursor-pointer text-zinc-950 dark:text-white hover:opacity-75"
               >
                 <ChevronLeft className="h-7 w-7 stroke-[2.5px]" />
@@ -154,13 +155,13 @@ export function authError(err: unknown, fallback: string): string {
   if (isApiError(err)) {
     switch (err.code) {
       case "phone_has_no_telegram":
-        return "Bu raqamda Telegram yo‘q. Tasdiqlash kodi Telegram orqali yuboriladi — Telegram ulangan raqamni kiriting.";
+        return tr("Bu raqamda Telegram yo‘q. Tasdiqlash kodi Telegram orqali yuboriladi — Telegram ulangan raqamni kiriting.");
       case "too_many_requests":
       case "rate_limited":
-        return "Juda ko‘p urinish. Birozdan keyin qayta urinib ko‘ring.";
+        return tr("Juda ko‘p urinish. Birozdan keyin qayta urinib ko‘ring.");
     }
-    if (err.status === 429) return "Juda ko‘p urinish. Birozdan keyin qayta urinib ko‘ring.";
-    if (err.status === 0) return "Internet aloqasini tekshiring.";
+    if (err.status === 429) return tr("Juda ko‘p urinish. Birozdan keyin qayta urinib ko‘ring.");
+    if (err.status === 0) return tr("Internet aloqasini tekshiring.");
     return err.message || fallback;
   }
   return fallback;

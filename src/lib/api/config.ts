@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import { ApiErrorResponse, TokenPair } from "./types";
 
 export const API_BASE_URL =
@@ -20,7 +21,7 @@ export class BazmlyApiError extends Error {
     } else if (!msg && typeof data?.detail === "string") {
       msg = data.detail;
     }
-    super(msg || `So'rov bajarilmadi (${status})`);
+    super(msg || tr("So'rov bajarilmadi ({0})", status));
     this.name = "BazmlyApiError";
     this.status = status;
     this.code = data?.code || "unknown_error";
@@ -182,7 +183,7 @@ export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}):
     } catch {
       errorData = {
         code: "http_error",
-        message: `HTTP xatosi: ${response.status} ${response.statusText}`,
+        message: tr("HTTP xatosi: {0} {1}", response.status, response.statusText),
       };
     }
     throw new BazmlyApiError(response.status, errorData);

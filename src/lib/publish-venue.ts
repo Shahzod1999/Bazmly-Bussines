@@ -1,6 +1,7 @@
+import { tr } from "@/lib/i18n";
 import { isApiError, partnerService, venueService, type VenueRead } from "@/lib/api";
 
-const message = (err: unknown) => (err instanceof Error ? err.message : "Noma'lum xatolik");
+const message = (err: unknown) => (err instanceof Error ? err.message : tr("Noma'lum xatolik"));
 
 /**
  * Qoralama (`draft`) muassasani mijozlar katalogiga chiqaradi.
@@ -15,12 +16,12 @@ export async function publishVenue(venueId: number): Promise<VenueRead["status"]
   const { venue, working_hours } = await venueService.getVenueDetail(venueId);
   if (venue.status !== "draft") return venue.status;
   if (!working_hours.some((h) => !h.is_closed && h.opens_at)) {
-    throw new Error("Ish vaqti kiritilmagan. Sozlamalarda kiriting va panelni qayta oching.");
+    throw new Error(tr("Ish vaqti kiritilmagan. Sozlamalarda kiriting va panelni qayta oching."));
   }
 
   const steps: [string, () => Promise<unknown>][] = [
     [
-      "manzil",
+      tr("manzil"),
       () =>
         partnerService.onboardingAddress(venueId, {
           district_id: venue.district_id,
@@ -31,9 +32,9 @@ export async function publishVenue(venueId: number): Promise<VenueRead["status"]
           phone: venue.phone,
         }),
     ],
-    ["stollar", () => partnerService.onboardingTablesDone(venueId)],
-    ["xizmatlar", () => partnerService.onboardingServicesDone(venueId)],
-    ["media", () => partnerService.onboardingMediaDone(venueId)],
+    [tr("stollar"), () => partnerService.onboardingTablesDone(venueId)],
+    [tr("xizmatlar"), () => partnerService.onboardingServicesDone(venueId)],
+    [tr("media"), () => partnerService.onboardingMediaDone(venueId)],
   ];
   const failed: string[] = [];
   for (const [name, run] of steps) {
@@ -52,6 +53,6 @@ export async function publishVenue(venueId: number): Promise<VenueRead["status"]
   } catch (err) {
     throw new Error([message(err), ...failed].join(" · "));
   }
-  if (published.status === "draft") throw new Error(["Server muassasani nashr qilmadi.", ...failed].join(" · "));
+  if (published.status === "draft") throw new Error([tr("Server muassasani nashr qilmadi."), ...failed].join(" · "));
   return published.status;
 }

@@ -3,6 +3,7 @@
 // Figma (hamkor, telefon) — "Buyurtmalar" 3318:13758:
 // tepada 45px avatar + muassasa nomi (20/SemiBold) + 31px qo'ng'iroqcha,
 // pastda 5 tabli menyu: 98px oq panel, soya 0 -4 12 #933D00/10%, elementlar 57px, yozuvlar 12/Bold.
+import { tr } from "@/lib/i18n";
 import { Building2, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { BellIcon, CutleryIcon, HomeIcon, ReceiptIcon, SettingIcon, UserIcon } from "./icons";
@@ -10,11 +11,11 @@ import { BellIcon, CutleryIcon, HomeIcon, ReceiptIcon, SettingIcon, UserIcon } f
 export type PanelTab = "home" | "bookings" | "menu" | "staff" | "settings";
 
 const TABS: { key: PanelTab; label: string; icon: (p: { className?: string; active?: boolean }) => ReactNode }[] = [
-  { key: "home", label: "Asosiy", icon: HomeIcon },
-  { key: "bookings", label: "Buyurtmalar", icon: ReceiptIcon },
-  { key: "menu", label: "Menyu", icon: CutleryIcon },
-  { key: "staff", label: "Hodimlar", icon: UserIcon },
-  { key: "settings", label: "Sozlamalar", icon: SettingIcon },
+  { key: "home", label: tr("Asosiy"), icon: HomeIcon },
+  { key: "bookings", label: tr("Buyurtmalar"), icon: ReceiptIcon },
+  { key: "menu", label: tr("Menyu"), icon: CutleryIcon },
+  { key: "staff", label: tr("Hodimlar"), icon: UserIcon },
+  { key: "settings", label: tr("Sozlamalar"), icon: SettingIcon },
 ];
 
 export function PanelTopBar({
@@ -53,7 +54,7 @@ export function PanelTopBar({
       <button
         type="button"
         onClick={onBellClick}
-        aria-label="Kutilayotgan buyurtmalar"
+        aria-label={tr("Kutilayotgan buyurtmalar")}
         className="relative grid size-[31px] shrink-0 place-items-center rounded-[14.5px] bg-[#F2F2F2] text-[#292D32] dark:bg-white/10 dark:text-white"
       >
         <BellIcon className="size-[19px]" />
@@ -66,7 +67,7 @@ export function PanelTopBar({
 export function PanelBottomNav({ active, onChange, dark }: { active: PanelTab; onChange: (t: PanelTab) => void; dark: boolean }) {
   return (
     <nav
-      aria-label="Panel menyusi"
+      aria-label={tr("Panel menyusi")}
       className={`fixed inset-x-0 bottom-0 z-50 mx-auto flex max-w-md items-start justify-between px-[18px] pt-7 pb-[max(28px,var(--tg-safe-bottom))] shadow-[0_-4px_12px_rgba(147,61,0,0.1)] ${
         dark ? "bg-[#1E1E1E]" : "bg-white"
       }`}

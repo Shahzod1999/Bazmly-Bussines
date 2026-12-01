@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import React, { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
 
@@ -75,7 +76,7 @@ export function Dropdown<T extends string | number>({
   value,
   options,
   onChange,
-  placeholder = "Belgilash",
+  placeholder = tr("Belgilash"),
   disabled,
 }: {
   label: string;
@@ -129,7 +130,7 @@ export function Dropdown<T extends string | number>({
           aria-label={label}
           className="absolute inset-x-0 top-full z-30 mt-1 max-h-[280px] overflow-y-auto rounded-[16px] bg-white shadow-[0_12px_32px_rgba(0,0,0,0.14)] animate-fade-in dark:bg-[#3A3A3A]"
         >
-          {options.length === 0 && <li className="px-4 py-4 text-base text-[#667085]">Yuklanmoqda…</li>}
+          {options.length === 0 && <li className="px-4 py-4 text-base text-[#667085]">{tr("Yuklanmoqda…")}</li>}
           {options.map((o) => (
             <li key={o.value} role="option" aria-selected={o.value === value} className="border-b border-[#F2F4F7] last:border-0 dark:border-white/5">
               <button
@@ -190,13 +191,13 @@ export function NumberField({
 }
 
 /** Hafta kunlari: 0 = Dushanba … 6 = Yakshanba (backend weekday bilan bir xil) */
-export const WEEKDAYS = ["Dush", "Sesh", "Chor", "Pay", "Jum", "Shan", "Yak"] as const;
+export const WEEKDAYS = [tr("Dush"), tr("Sesh"), tr("Chor"), tr("Pay"), tr("Jum"), tr("Shan"), tr("Yak")] as const;
 
 /** Tanlangan kunlar matni: ketma-ket bo'lsa "Dush/Jum", aks holda "Dush, Chor, Jum" */
 export function daysLabel(days: number[]): string {
   const d = [...days].sort((a, b) => a - b);
   if (d.length === 0) return "";
-  if (d.length === 7) return "Har kuni";
+  if (d.length === 7) return tr("Har kuni");
   const contiguous = d.every((x, i) => i === 0 || x === d[i - 1] + 1);
   if (contiguous && d.length > 2) return `${WEEKDAYS[d[0]]}/${WEEKDAYS[d[d.length - 1]]}`;
   return d.map((x) => WEEKDAYS[x]).join(", ");

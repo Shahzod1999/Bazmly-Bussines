@@ -3,6 +3,7 @@
 // Figma (hamkor, telefon) "Settings" 3299:10567: markazda 150px avatar, nom, joylashuv, ikki tugma,
 // ro'yxat kartasi (Xabarlar, Mode, Tillar, Yordam, Akkauntdan chiqish).
 // Tahrirlash 3303:12732; vaqt 3305:13031, ish kunlari 3305:13275, joylar 3305:13061, til 3314:10875.
+import { lang, setLang, tr, type Lang } from "@/lib/i18n";
 import React, { useState } from "react";
 import type { VenueTypeSlug } from "@/lib/api";
 import { Building2 } from "lucide-react";
@@ -21,16 +22,21 @@ export type VenueSettings = {
   address: VenueAddress;
 };
 
-const DAYS = ["Dush", "Sesh", "Chor", "Pay", "Jum", "Shan", "Yak"];
+const LANGS: { code: Lang; label: string }[] = [
+  { code: "uz", label: "O‘zbek tili" },
+  { code: "en", label: "English" },
+  { code: "ru", label: "Русский" },
+];
+const DAYS = [tr("Dush"), tr("Sesh"), tr("Chor"), tr("Pay"), tr("Jum"), tr("Shan"), tr("Yak")];
 const TYPES: { id: VenueTypeSlug; label: string }[] = [
-  { id: "restoran", label: "Restoran" },
-  { id: "toyxona", label: "To‘yxona" },
-  { id: "katering", label: "Katering" },
+  { id: "restoran", label: tr("Restoran") },
+  { id: "toyxona", label: tr("To‘yxona") },
+  { id: "katering", label: tr("Katering") },
 ];
 export function daysLabel(w: boolean[]): string {
   const on = w.map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
-  if (on.length === 0) return "Belgilanmagan";
-  if (on.length === 7) return "Har kuni";
+  if (on.length === 0) return tr("Belgilanmagan");
+  if (on.length === 7) return tr("Har kuni");
   const contiguous = on.every((d, k) => k === 0 || d === on[k - 1] + 1);
   return contiguous && on.length > 1 ? `${DAYS[on[0]]} / ${DAYS[on[on.length - 1]]}` : on.map((i) => DAYS[i]).join(", ");
 }
@@ -55,7 +61,7 @@ function Choice({ on, label, onClick }: { on: boolean; label: string; onClick: (
 }
 
 /** Kichik ekran (vaqt / kunlar / joylar / til): orqaga + 24/Bold sarlavha, izoh, pastda "Tasdiqlash" */
-function SubScreen({ title, hint, onBack, onConfirm, confirmLabel = "Tasdiqlash", children }: { title: string; hint: string; onBack: () => void; onConfirm: () => void; confirmLabel?: string; children: React.ReactNode }) {
+function SubScreen({ title, hint, onBack, onConfirm, confirmLabel = tr("Tasdiqlash"), children }: { title: string; hint: string; onBack: () => void; onConfirm: () => void; confirmLabel?: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-110px)] flex-col px-[18px] pt-[38px] pb-[calc(110px+var(--tg-safe-bottom))] text-left animate-fade-in">
       <div className="flex flex-col gap-4">
@@ -109,6 +115,7 @@ export function SettingsTab({
   const [sub, setSub] = useState<null | "time" | "days" | "seats" | "lang" | "address">(null);
   const [form, setForm] = useState<VenueSettings | null>(null);
   const [draft, setDraft] = useState<VenueSettings | null>(null);
+  const [langDraft, setLangDraft] = useState<Lang>(lang);
   const [error, setError] = useState("");
   const set = (p: Partial<VenueSettings>) => setForm((f) => (f ? { ...f, ...p } : f));
 
@@ -130,8 +137,8 @@ export function SettingsTab({
   if (editing && form && sub && draft) {
     const back = () => setSub(null);
     const apply = () => {
-      if (sub === "time" && (!draft.opens || !draft.closes)) return setError("Ikkala vaqtni ham tanlang");
-      if (sub === "days" && !draft.workdays.some(Boolean)) return setError("Kamida bitta ish kunini belgilang");
+      if (sub === "time" && (!draft.opens || !draft.closes)) return setError(tr("Ikkala vaqtni ham tanlang"));
+      if (sub === "days" && !draft.workdays.some(Boolean)) return setError(tr("Kamida bitta ish kunini belgilang"));
       setError("");
       setForm(draft);
       setSub(null);
@@ -149,8 +156,8 @@ export function SettingsTab({
       );
     if (sub === "time")
       return (
-        <SubScreen title="Vaqt sozlamalari" hint="Ma‘lumotlarni to‘g‘ri kiritilishiga e‘tiborli bo‘ling!" onBack={back} onConfirm={apply}>
-          {([["opens", "Ish boshlash vaqti"], ["closes", "Ish tugash vaqti"]] as const).map(([k, l]) => (
+        <SubScreen title={tr("Vaqt sozlamalari")} hint={tr("Ma‘lumotlarni to‘g‘ri kiritilishiga e‘tiborli bo‘ling!")} onBack={back} onConfirm={apply}>
+          {([["opens", tr("Ish boshlash vaqti")], ["closes", tr("Ish tugash vaqti")]] as const).map(([k, l]) => (
             <label key={k} className="flex flex-col gap-3.5">
               <span className="text-[16px] font-semibold text-black dark:text-white">{l}</span>
               <input type="time" value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} className={input} />
@@ -161,9 +168,9 @@ export function SettingsTab({
       );
     if (sub === "days")
       return (
-        <SubScreen title="Vaqt sozlamalari" hint="Ma‘lumotlarni to‘g‘ri kiritilishiga e‘tiborli bo‘ling!" onBack={back} onConfirm={apply} confirmLabel="Belgilash">
+        <SubScreen title={tr("Vaqt sozlamalari")} hint={tr("Ma‘lumotlarni to‘g‘ri kiritilishiga e‘tiborli bo‘ling!")} onBack={back} onConfirm={apply} confirmLabel={tr("Belgilash")}>
           <div className="flex flex-col gap-3.5">
-            <span className="text-[16px] font-semibold text-black dark:text-white">Hafta davomidagi ish kunlarini kiriting</span>
+            <span className="text-[16px] font-semibold text-black dark:text-white">{tr("Hafta davomidagi ish kunlarini kiriting")}</span>
             <div className="flex h-[55px] items-center rounded-lg border-2 border-[#E85102] px-4 text-[20px] text-black dark:text-white">{daysLabel(draft.workdays)}</div>
           </div>
           <div className="grid grid-cols-5 gap-2.5 rounded-2xl border border-[#D0D5DD] p-2.5 dark:border-white/15">
@@ -187,9 +194,9 @@ export function SettingsTab({
       );
     if (sub === "seats")
       return (
-        <SubScreen title="Joylar soni" hint="Ma‘lumotlarni to‘g‘ri kiritilishiga e‘tiborli bo‘ling!" onBack={back} onConfirm={apply}>
+        <SubScreen title={tr("Joylar soni")} hint={tr("Ma‘lumotlarni to‘g‘ri kiritilishiga e‘tiborli bo‘ling!")} onBack={back} onConfirm={apply}>
           <label className="flex flex-col gap-3.5">
-            <span className="text-[16px] font-semibold text-black dark:text-white">Restorandagi umumiy joylar soni</span>
+            <span className="text-[16px] font-semibold text-black dark:text-white">{tr("Restorandagi umumiy joylar soni")}</span>
             <input
               inputMode="numeric"
               value={draft.totalSeats ?? ""}
@@ -211,10 +218,10 @@ export function SettingsTab({
     return (
       <div className="flex flex-col pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
         <div className="relative flex h-8 items-center justify-center px-5 pt-[38px] box-content">
-          <button type="button" onClick={() => setEditing(false)} aria-label="Orqaga" className="absolute left-5 text-black dark:text-white">
+          <button type="button" onClick={() => setEditing(false)} aria-label={tr("Orqaga")} className="absolute left-5 text-black dark:text-white">
             <ArrowLeftIcon className="size-8" />
           </button>
-          <h1 className="text-[20px] font-bold text-black dark:text-white">Sozlamalar</h1>
+          <h1 className="text-[20px] font-bold text-black dark:text-white">{tr("Sozlamalar")}</h1>
         </div>
         <div className="mt-6 flex flex-col items-center gap-3">
           {avatar}
@@ -222,7 +229,7 @@ export function SettingsTab({
             <input
               value={form.name}
               onChange={(e) => set({ name: e.target.value })}
-              aria-label="Muassasa nomi"
+              aria-label={tr("Muassasa nomi")}
               size={Math.max(6, form.name.length)}
               className="min-w-0 bg-transparent text-center text-[18px] font-semibold text-black outline-none dark:text-white"
             />
@@ -241,16 +248,16 @@ export function SettingsTab({
 
         <div className="mt-6 flex flex-col gap-5 px-[18px] text-left">
           <div className="flex flex-col gap-3.5">
-            <span className="text-[16px] font-medium text-black dark:text-white">Faoliyat turini tanlang</span>
+            <span className="text-[16px] font-medium text-black dark:text-white">{tr("Faoliyat turini tanlang")}</span>
             <div role="radiogroup" className="-mx-[18px] flex gap-4 overflow-x-auto px-[18px] scrollbar-none">
               {TYPES.map((t) => <Choice key={t.id} on={form.venueType === t.id} label={t.label} onClick={() => set({ venueType: t.id })} />)}
             </div>
           </div>
           {([
-            ["address", "Manzil", [form.address.street, form.address.house].filter(Boolean).join(", ") || "Kiritilmagan"],
-            ["seats", "Restorandagi umumiy joylar sonini kiriting", form.totalSeats ? `${form.totalSeats} ta` : "Kiritilmagan"],
-            ["time", "Ish vaqtini belgilang", form.opens && form.closes ? `${form.opens} - ${form.closes}` : "Belgilanmagan"],
-            ["days", "Ish kunlarini belgilang", daysLabel(form.workdays)],
+            ["address", tr("Manzil"), [form.address.street, form.address.house].filter(Boolean).join(", ") || tr("Kiritilmagan")],
+            ["seats", tr("Restorandagi umumiy joylar sonini kiriting"), form.totalSeats ? tr("{0} ta", form.totalSeats) : tr("Kiritilmagan")],
+            ["time", tr("Ish vaqtini belgilang"), form.opens && form.closes ? `${form.opens} - ${form.closes}` : tr("Belgilanmagan")],
+            ["days", tr("Ish kunlarini belgilang"), daysLabel(form.workdays)],
           ] as const).map(([k, l, v]) => (
             <div key={k} className="flex flex-col gap-3.5">
               <span className="text-[16px] font-medium text-black dark:text-white">{l}</span>
@@ -261,9 +268,9 @@ export function SettingsTab({
             </div>
           ))}
           <div className="flex flex-col gap-3.5">
-            <span className="text-[16px] font-medium text-black dark:text-white">Minimal oldindan band qilish vaqti</span>
+            <span className="text-[16px] font-medium text-black dark:text-white">{tr("Minimal oldindan band qilish vaqti")}</span>
             <div role="radiogroup" className="flex gap-5">
-              {[1, 2, 3].map((d) => <Choice key={d} on={form.minAdvanceDays === d} label={`${d} kun`} onClick={() => set({ minAdvanceDays: d })} />)}
+              {[1, 2, 3].map((d) => <Choice key={d} on={form.minAdvanceDays === d} label={tr("{0} kun", d)} onClick={() => set({ minAdvanceDays: d })} />)}
             </div>
           </div>
           {error && <p role="alert" className="text-center text-[14px] text-[#EF4444]">{error}</p>}
@@ -271,13 +278,13 @@ export function SettingsTab({
             type="button"
             disabled={!dirty || saving}
             onClick={async () => {
-              if (!form.name.trim()) return setError("Muassasa nomini kiriting");
+              if (!form.name.trim()) return setError(tr("Muassasa nomini kiriting"));
               setError("");
               if (await onSave({ ...form, name: form.name.trim() })) setEditing(false);
             }}
             className="mt-2 h-14 rounded-[20px] bg-[#E85102] text-[24px] font-semibold text-[#FCFCFD] disabled:bg-[#FADCCC] active:scale-[0.99]"
           >
-            {saving ? "Saqlanmoqda..." : "Saqlash"}
+            {saving ? tr("Saqlanmoqda...") : tr("Saqlash")}
           </button>
         </div>
       </div>
@@ -287,38 +294,56 @@ export function SettingsTab({
   // ---- Til sozlamalari (3314:10875) ----
   if (sub === "lang")
     return (
-      <SubScreen title="Til sozlamalari" hint="Ilovani o‘zingizga qulay tilda boshqaring" onBack={() => setSub(null)} onConfirm={() => setSub(null)}>
-        {[
-          { code: "UZ", label: "O‘zbek tili", on: true },
-          { code: "EN", label: "Ingliz tili", on: false },
-          { code: "RU", label: "Rus tili", on: false },
-        ].map((l) => (
-          <div key={l.code} aria-disabled={!l.on} className={`flex h-[65px] items-center gap-5 rounded-[20px] px-5 ${l.on ? "bg-[#E85102] text-white shadow-[0_4px_12px_rgba(232,81,2,0.25)]" : "bg-[#F2F2F2] text-black dark:bg-white/10 dark:text-white"}`}>
-            <span className={`grid size-[35px] place-items-center rounded-full text-[12px] font-bold ${l.on ? "bg-white text-[#E85102]" : "bg-white text-[#8D8D8D] dark:bg-white/20 dark:text-white"}`}>{l.code}</span>
-            <span className="text-[24px] font-semibold">{l.label}</span>
-            {!l.on && <span className="ml-auto text-[12px] font-medium text-[#8D8D8D]">tez orada</span>}
-          </div>
-        ))}
+      <SubScreen
+        title={tr("Til sozlamalari")}
+        hint={tr("Ilovani o‘zingizga qulay tilda boshqaring")}
+        onBack={() => setSub(null)}
+        onConfirm={() => {
+          // Til almashsa sahifa qayta yuklanadi
+          if (!setLang(langDraft)) setSub(null);
+        }}
+      >
+        <div role="radiogroup" aria-label={tr("Til")} className="flex flex-col gap-5">
+          {LANGS.map((l) => {
+            const on = l.code === langDraft;
+            return (
+              <button
+                key={l.code}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setLangDraft(l.code)}
+                className={`flex h-[65px] items-center gap-5 rounded-[20px] px-5 text-left ${on ? "bg-[#E85102] text-white shadow-[0_4px_12px_rgba(232,81,2,0.25)]" : "bg-[#F2F2F2] text-black dark:bg-white/10 dark:text-white"}`}
+              >
+                <span className={`grid size-[35px] place-items-center rounded-full text-[12px] font-bold uppercase ${on ? "bg-white text-[#E85102]" : "bg-white text-[#8D8D8D] dark:bg-white/20 dark:text-white"}`}>{l.code}</span>
+                <span className="text-[24px] font-semibold">{l.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </SubScreen>
     );
 
   const rows: { label: string; icon: React.ReactNode; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void; toggle?: boolean }[] = [
-    { label: "Xabarlar", icon: <BellIcon className="size-6 text-[#8D8D8D]" />, onClick: onMessages },
-    { label: "Mode", icon: <SunIcon className="size-6 text-[#8D8D8D]" />, onClick: (e) => {
+    { label: tr("Xabarlar"), icon: <BellIcon className="size-6 text-[#8D8D8D]" />, onClick: onMessages },
+    { label: tr("Mode"), icon: <SunIcon className="size-6 text-[#8D8D8D]" />, onClick: (e) => {
         // Doira almashtirgichning o'zidan tarqaladi (klaviaturadan bosilganda ham)
         const box = (e.currentTarget.querySelector('[role="switch"]') ?? e.currentTarget).getBoundingClientRect();
         onToggleTheme({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
       }, toggle: true },
-    { label: "Tillar", icon: <LanguageIcon className="size-6 text-[#8D8D8D]" />, onClick: () => setSub("lang") },
-    { label: "Yordam", icon: <HelpIcon className="size-[25px] text-[#8D8D8D]" />, onClick: onHelp },
-    { label: "Akkauntdan chiqish", icon: <LogoutIcon className="size-6 text-[#8D8D8D]" />, onClick: onLogout },
+    { label: tr("Tillar"), icon: <LanguageIcon className="size-6 text-[#8D8D8D]" />, onClick: () => {
+        setLangDraft(lang);
+        setSub("lang");
+      } },
+    { label: tr("Yordam"), icon: <HelpIcon className="size-[25px] text-[#8D8D8D]" />, onClick: onHelp },
+    { label: tr("Akkauntdan chiqish"), icon: <LogoutIcon className="size-6 text-[#8D8D8D]" />, onClick: onLogout },
   ];
 
   // Asosiy ekran (Figma 3299:10567): butun ekranga sig'adi, aylantirilmaydi — o'lchamlar ekran balandligiga
   // qarab kichrayadi (Telegram to'liq ekran: yuqori zona va pastki menyu chiqarib tashlanadi)
   return (
     <div className="flex h-[calc(var(--tg-viewport-height)-var(--tg-safe-top))] flex-col items-center overflow-hidden pb-[calc(110px+var(--tg-safe-bottom))] animate-fade-in">
-      <h1 className="flex shrink-0 items-center pt-[clamp(8px,3dvh,38px)] text-[clamp(18px,2.4dvh,20px)] font-bold text-black dark:text-white">Sozlamalar</h1>
+      <h1 className="flex shrink-0 items-center pt-[clamp(8px,3dvh,38px)] text-[clamp(18px,2.4dvh,20px)] font-bold text-black dark:text-white">{tr("Sozlamalar")}</h1>
 
       <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-evenly">
         <div className="flex flex-col items-center text-center">
@@ -339,10 +364,10 @@ export function SettingsTab({
           )}
           <div className="mt-[clamp(10px,1.8dvh,17px)] flex gap-[14px]">
             <button type="button" disabled={!venue} onClick={() => { if (venue) { setForm(venue); setSub(null); setError(""); setEditing(true); } }} className="h-[35px] min-w-[124px] rounded-[11px] border border-[#E85102] bg-white px-3 text-[15px] text-[#E85102] disabled:opacity-50 dark:bg-transparent">
-              Tahrirlash
+              {tr("Tahrirlash")}
             </button>
             <button type="button" onClick={onAddBranch} className="h-[35px] min-w-[124px] rounded-[11px] bg-[#E85102] px-3 text-[15px] text-white">
-              Filial qo‘shish
+              {tr("Filial qo‘shish")}
             </button>
           </div>
         </div>

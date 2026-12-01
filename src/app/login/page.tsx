@@ -1,5 +1,6 @@
 "use client";
 
+import { LANG_KEY, lang as activeLang, setLang as applyLang, tr, type Lang } from "@/lib/i18n";
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Loader2, Search } from "lucide-react";
@@ -19,8 +20,7 @@ import { PartnerSignup, type VenueKind } from "@/components/auth/partner-signup"
 
 type View = "language" | "welcome" | "login" | VenueKind;
 
-const LANG_KEY = "bazmly-lang";
-const LANGUAGES = [
+const LANGUAGES: { code: Lang; name: string; flag: string }[] = [
   { code: "uz", name: "O‘zbekcha", flag: "/icons/uzb.png" },
   { code: "ru", name: "Русский", flag: "/icons/ru.png" },
   { code: "en", name: "English", flag: "/icons/eng.png" },
@@ -33,7 +33,7 @@ export default function LoginPage() {
   const [checking, setChecking] = useState(false);
   /** Kirgan, lekin muassasasi yo'q */
   const [noVenue, setNoVenue] = useState(false);
-  const [lang, setLang] = useState("uz");
+  const [lang, setLang] = useState<Lang>(activeLang);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -42,7 +42,6 @@ export default function LoginPage() {
       if (saved) {
         // localStorage faqat brauzerda — saqlangan til bo'lsa til ekrani o'tkaziladi
         // eslint-disable-next-line react-hooks/set-state-in-effect
-        setLang(saved);
         setView("welcome");
       }
     } catch {
@@ -80,7 +79,7 @@ export default function LoginPage() {
 
   if (loading || checking) {
     return (
-      <div className="flex flex-1 items-center justify-center py-24" aria-label="Yuklanmoqda">
+      <div className="flex flex-1 items-center justify-center py-24" aria-label={tr("Yuklanmoqda")}>
         <Loader2 className="h-8 w-8 animate-spin text-[#FF6A00]" />
       </div>
     );
@@ -96,18 +95,18 @@ export default function LoginPage() {
           {view === "language" && (
             <div className="flex-1 flex flex-col justify-between gap-6 min-h-[calc(var(--tg-viewport-height)-var(--tg-safe-top)-140px)]">
               <div className="space-y-4">
-                <h2 className="text-xl font-bold enter-up">Tizim tilini tanlang</h2>
+                <h2 className="text-xl font-bold enter-up">{tr("Tizim tilini tanlang")}</h2>
                 <div className="relative enter-up" style={enterDelay(1)}>
                   <Search className="absolute inset-y-0 left-3.5 h-5 w-5 my-auto text-zinc-400" aria-hidden="true" />
                   <input
                     type="search"
-                    placeholder="Qidirish"
+                    placeholder={tr("Qidirish")}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     className="w-full pl-10 pr-4 py-3 rounded-[18px] border bg-transparent text-sm outline-none focus:border-[#FF5A00] border-zinc-200 dark:border-white/10"
                   />
                 </div>
-                <div role="radiogroup" aria-label="Til" className="space-y-2.5">
+                <div role="radiogroup" aria-label={tr("Til")} className="space-y-2.5">
                   {languages.map((l, i) => {
                     const active = l.code === lang;
                     return (
@@ -142,17 +141,13 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => {
-                  try {
-                    localStorage.setItem(LANG_KEY, lang);
-                  } catch {
-                    // saqlab bo'lmasa ham davom etamiz
-                  }
-                  setView("welcome");
+                  // Til almashsa sahifa qayta yuklanadi va til saqlangani uchun "welcome" dan davom etadi
+                  if (!applyLang(lang)) setView("welcome");
                 }}
                 style={enterDelay(5)}
                 className="enter-up w-full flex items-center justify-center gap-2 rounded-[20px] bg-[#FF5A00] hover:bg-[#E04F00] py-4 text-sm font-bold text-white active:scale-[0.99] cursor-pointer"
               >
-                Keyingisi <ArrowRight className="h-4 w-4" />
+                {tr("Keyingisi")}{" "}<ArrowRight className="h-4 w-4" />
               </button>
             </div>
           )}
@@ -162,36 +157,36 @@ export default function LoginPage() {
               {noVenue && user ? (
                 <div className="flex flex-col gap-3 text-center enter-up">
                   <p className="text-base font-semibold">
-                    {user.first_name}, akkauntingizda hali muassasa yo‘q
+                    {user.first_name}{tr(", akkauntingizda hali muassasa yo‘q")}
                   </p>
-                  <p className="text-sm text-[#667085] dark:text-white/60">Restoran yoki to‘yxona oching — u shu akkauntga qo‘shiladi.</p>
+                  <p className="text-sm text-[#667085] dark:text-white/60">{tr("Restoran yoki to‘yxona oching — u shu akkauntga qo‘shiladi.")}</p>
                   <button type="button" onClick={() => logout().then(() => setNoVenue(false))} className="text-sm font-semibold text-[#E85102] cursor-pointer">
-                    Boshqa akkaunt bilan kirish
+                    {tr("Boshqa akkaunt bilan kirish")}
                   </button>
                 </div>
               ) : (
                 <>
                   <div className="flex flex-col gap-4 enter-up">
-                    <p className="text-center text-base font-semibold">Akkauntingiz allaqachon mavjudmi?</p>
+                    <p className="text-center text-base font-semibold">{tr("Akkauntingiz allaqachon mavjudmi?")}</p>
                     <button
                       type="button"
                       onClick={() => setView("login")}
                       className="w-full h-[55px] rounded-[20px] bg-[#FF6A00] text-white text-lg font-semibold active:scale-[0.99] cursor-pointer"
                     >
-                      Kirish
+                      {tr("Kirish")}
                     </button>
                   </div>
                   <div className="enter-line border-b border-[#B6B6B6] dark:border-white/20" style={enterDelay(1)} />
                 </>
               )}
               <div className="flex flex-col gap-5">
-                {!noVenue && <p className="text-center text-base font-semibold enter-up" style={enterDelay(2)}>Akkaunt ochmoqchimisiz?</p>}
+                {!noVenue && <p className="text-center text-base font-semibold enter-up" style={enterDelay(2)}>{tr("Akkaunt ochmoqchimisiz?")}</p>}
                 {(
                   [
-                    ["restoran", "Restoran uchun akkaunt"],
-                    ["toyxona", "To‘yxona uchun akkaunt"],
+                    ["restoran", tr("Restoran uchun akkaunt"), tr("Restoran ochish")],
+                    ["toyxona", tr("To‘yxona uchun akkaunt"), tr("To‘yxona ochish")],
                   ] as const
-                ).map(([kind, label], i) => (
+                ).map(([kind, label, openLabel], i) => (
                   <button
                     key={kind}
                     type="button"
@@ -199,7 +194,7 @@ export default function LoginPage() {
                     style={enterDelay(3 + i)}
                     className="enter-up w-full h-[55px] rounded-[20px] border-2 border-[#FF6A00] text-[#FF6A00] text-lg font-semibold active:scale-[0.99] cursor-pointer bg-transparent"
                   >
-                    {noVenue ? label.replace("uchun akkaunt", "ochish") : label}
+                    {noVenue ? openLabel : label}
                   </button>
                 ))}
               </div>

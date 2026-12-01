@@ -1,6 +1,7 @@
 "use client";
 
 // Figma (hamkor, telefon) "Menyu" 3318:14454 va bo'sh holat 3197:9246.
+import { tr } from "@/lib/i18n";
 import { useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import type { MenuCategoryRead, MenuItemListItem } from "@/lib/api";
@@ -8,7 +9,7 @@ import { BellIcon, CutleryIcon } from "./icons";
 
 const price = (v: string | null) => {
   const n = Math.round(Number(v) || 0);
-  return `${n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} so‘m`;
+  return tr("{0} so‘m", n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " "));
 };
 
 const SearchIcon = ({ className }: { className?: string }) => (
@@ -56,8 +57,8 @@ export function MenuTab({
 
   const header = (
     <div className="flex h-[31px] items-center justify-between px-5 pt-[37px] box-content">
-      <h1 className="text-[20px] font-bold text-[#0F172A] dark:text-white">Menyu</h1>
-      <button type="button" onClick={onBell} aria-label="Kutilayotgan buyurtmalar" className="relative grid size-[31px] place-items-center rounded-[14.5px] bg-[#F2F2F2] text-[#292D32] dark:bg-white/10 dark:text-white">
+      <h1 className="text-[20px] font-bold text-[#0F172A] dark:text-white">{tr("Menyu")}</h1>
+      <button type="button" onClick={onBell} aria-label={tr("Kutilayotgan buyurtmalar")} className="relative grid size-[31px] place-items-center rounded-[14.5px] bg-[#F2F2F2] text-[#292D32] dark:bg-white/10 dark:text-white">
         <BellIcon className="size-[19px]" />
         {hasNotice && <span className="absolute right-[4px] top-[1px] size-1 rounded-full bg-[#FF6A00]" aria-hidden="true" />}
       </button>
@@ -87,11 +88,11 @@ export function MenuTab({
             <CutleryIcon className="size-[69px]" />
           </span>
           <div className="relative flex flex-col gap-3">
-            <h2 className="text-[24px] font-bold text-[#111827] dark:text-white">Hozircha menyu yo‘q</h2>
-            <p className="text-[14px] text-[#6B7280]">Buyurtmalarni oson belgilash uchun<br />menyuingizni kiriting</p>
+            <h2 className="text-[24px] font-bold text-[#111827] dark:text-white">{tr("Hozircha menyu yo‘q")}</h2>
+            <p className="text-[14px] text-[#6B7280]">{tr("Buyurtmalarni oson belgilash uchun")}<br />{tr("menyuingizni kiriting")}</p>
           </div>
           <button type="button" onClick={onAddItem} className="relative flex h-14 w-full items-center justify-center gap-2 rounded-[60px] bg-[#FF6A00] text-[16px] font-medium text-white active:scale-[0.99]">
-            Menyuni kiritish <Plus className="size-5" />
+            {tr("Menyuni kiritish")}{" "}<Plus className="size-5" />
           </button>
         </div>
       </div>
@@ -104,9 +105,9 @@ export function MenuTab({
 
       <div className="mt-[35px] flex flex-col gap-[30px] px-[18px]">
         {/* Toifalar */}
-        <div role="tablist" aria-label="Toifalar" className="-mx-[18px] flex gap-3 overflow-x-auto px-[18px] scrollbar-none">
+        <div role="tablist" aria-label={tr("Toifalar")} className="-mx-[18px] flex gap-3 overflow-x-auto px-[18px] scrollbar-none">
           <button type="button" role="tab" aria-selected={selected === "all"} onClick={() => onSelectCategory("all")} className={chip(selected === "all")}>
-            Barchasi
+            {tr("Barchasi")}
           </button>
           {categories.map((c) => (
             <button key={c.id} type="button" role="tab" aria-selected={selected === c.id} onClick={() => onSelectCategory(c.id)} className={chip(selected === c.id)}>
@@ -117,29 +118,29 @@ export function MenuTab({
             </button>
           ))}
           <button type="button" onClick={onAddCategory} className="flex h-[38px] shrink-0 items-center gap-1 rounded-full border border-dashed border-[#E2E8F0] px-4 text-[14px] font-medium text-[#475569]">
-            <Plus className="size-4" /> Toifa
+            <Plus className="size-4" />{" "}{tr("Toifa")}
           </button>
         </div>
 
         <div className="flex flex-col gap-[30px]">
           <div className="flex flex-col gap-4">
             <span className="text-[16px] font-medium text-black dark:text-white">
-              Menu <span className="text-[#FF6A00]">({totalCount} mahsulot)</span>
+              {tr("Menu")}{" "}<span className="text-[#FF6A00]">({totalCount}{" "}{tr("mahsulot)")}</span>
             </span>
             <label className="flex h-11 items-center gap-2.5 rounded-[14px] bg-[#F3F3F3] px-3.5 dark:bg-white/10">
               <SearchIcon className="size-6 shrink-0 text-[#FF6A00]" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Qidirish" className="min-w-0 flex-1 bg-transparent text-[16px] text-black outline-none placeholder:text-[#7A7A7A] dark:text-white" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Qidirish")} className="min-w-0 flex-1 bg-transparent text-[16px] text-black outline-none placeholder:text-[#7A7A7A] dark:text-white" />
             </label>
           </div>
 
           <button type="button" onClick={onAddItem} className="flex h-[58px] items-center justify-center gap-1.5 rounded-[20px] bg-[#FF6A00] text-[20px] font-medium text-white active:scale-[0.99]">
-            Taom qo‘shish <Plus className="size-5" />
+            {tr("Taom qo‘shish")}{" "}<Plus className="size-5" />
           </button>
 
           {loading ? (
             <div className="flex justify-center py-10"><Loader2 className="size-7 animate-spin text-[#FF6A00]" /></div>
           ) : shown.length === 0 ? (
-            <p className="py-8 text-center text-[14px] text-[#94A3B8]">{q ? "Hech narsa topilmadi" : "Bu toifada taomlar yo‘q"}</p>
+            <p className="py-8 text-center text-[14px] text-[#94A3B8]">{q ? tr("Hech narsa topilmadi") : tr("Bu toifada taomlar yo‘q")}</p>
           ) : (
             <ul className="grid grid-cols-2 gap-x-[13px] gap-y-5">
               {shown.map((item) => (
@@ -154,7 +155,7 @@ export function MenuTab({
                     <button
                       type="button"
                       onClick={() => onDeleteItem(item)}
-                      aria-label={`${item.name} — menyudan olib tashlash`}
+                      aria-label={tr("{0} — menyudan olib tashlash", item.name)}
                       className="absolute bottom-1.5 right-1.5 grid size-[45px] place-items-center rounded-full bg-white text-black active:scale-95"
                     >
                       <Trash2 className="size-5" />
