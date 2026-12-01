@@ -85,7 +85,6 @@ function generateStaffPassword(length = 14): string {
 
 /** Mijozlarga ko'rinmaydigan holatlar (katalog faqat `active` muassasalarni ko'rsatadi) */
 const VENUE_STATUS_NOTE: Record<string, { title: string; text: string }> = {
-  draft: { title: "Muassasa hali nashr qilinmagan", text: "Mijozlar ilovasida ko‘rinmaydi va bron qilib bo‘lmaydi." },
   pending: { title: "Muassasa tekshirilmoqda", text: "Tasdiqlangach, mijozlar ilovasida ko‘rinadi." },
   blocked: { title: "Muassasa bloklangan", text: "Mijozlar ilovasida ko‘rinmaydi." },
 };
@@ -110,7 +109,9 @@ export default function AdminPage() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [showVenueDropdown, setShowVenueDropdown] = useState(false);
   // Asosiy ichidagi ekranlar (Figma): "Kutilayotgan mijozlar" 3150:10417, "Filiallar" 3148:8941
-  const [publishing, setPublishing] = useState(false);
+  /** Avtomatik nashr o'tmagan muassasalar: id → sabab */
+  const [publishErrors, setPublishErrors] = useState<Record<number, string>>({});
+  const publishTried = React.useRef(new Set<number>());
   const [homeView, setHomeView] = useState<"main" | "queue" | "branches">("main");
   // Bronlar qaysi kunlar uchun yuklanadi (backend: bitta so'rov — bitta kun). OrdersTab tanlovidan keladi.
   const [bookingDays, setBookingDays] = useState<string[]>(() => {
@@ -612,19 +613,27 @@ export default function AdminPage() {
     }
   };
 
-  // Qoralama muassasani nashr qilish: status `active` bo'ladi va mijozlar katalogida ko'rinadi
-  const publishVenue = async (venueId: number) => {
-    setPublishing(true);
-    try {
-      const published = await partnerService.onboardingFinish(venueId);
-      setVenuesList((prev) => prev.map((v) => (v.id === venueId ? { ...v, status: published.status } : v)));
-      showToast(published.status === "active" ? "Muassasa nashr qilindi" : "So'rov yuborildi");
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : "Nashr qilib bo'lmadi");
-    } finally {
-      setPublishing(false);
+  // Qoralama (`draft`) muassasalar avtomatik nashr qilinadi: egasi alohida tugma bosmaydi.
+  // Ish vaqtisiz (chala yaratilgan) muassasa nashr qilinmaydi. Har biri panel ochilganda bir marta uriniladi.
+  useEffect(() => {
+    for (const { id, status } of venuesList) {
+      if (status !== "draft" || publishTried.current.has(id)) continue;
+      publishTried.current.add(id);
+      (async () => {
+        try {
+          const detail = await venueService.getVenueDetail(id);
+          if (!detail.working_hours.some((h) => !h.is_closed && h.opens_at)) {
+            throw new Error("Ish vaqti kiritilmagan. Sozlamalarda kiriting va panelni qayta oching.");
+          }
+          const published = await partnerService.onboardingFinish(id);
+          setVenuesList((prev) => prev.map((v) => (v.id === id ? { ...v, status: published.status } : v)));
+          if (published.status === "draft") throw new Error("Server muassasani nashr qilmadi.");
+        } catch (err: unknown) {
+          setPublishErrors((prev) => ({ ...prev, [id]: err instanceof Error ? err.message : "Noma'lum xatolik" }));
+        }
+      })();
     }
-  };
+  }, [venuesList]);
 
   const detectVenueLocation = () => {
     if (!navigator.geolocation) return showToast("Qurilma joylashuvni aniqlay olmaydi");
@@ -865,6 +874,11 @@ export default function AdminPage() {
   }
 
   const activeStatus: string | undefined = venuesList.find((v) => v.id === activeVenueId)?.status;
+  const publishError = activeVenueId ? publishErrors[activeVenueId] : undefined;
+  const statusNote =
+    activeStatus === "draft"
+      ? publishError && { title: "Muassasa mijozlar ilovasida ko‘rinmayapti", text: publishError }
+      : activeStatus && VENUE_STATUS_NOTE[activeStatus];
   const pendingCount = bookings.filter((b) => b.status === "pending").length;
 
   return (
@@ -983,20 +997,10 @@ export default function AdminPage() {
         />
       )}
 
-      {activeTab === "home" && homeView === "main" && activeStatus && VENUE_STATUS_NOTE[activeStatus] && (
+      {activeTab === "home" && homeView === "main" && statusNote && (
         <div role="status" className="mx-[18px] mt-3 rounded-2xl border border-[#FFE1CC] bg-[#FFF0E5] px-4 py-3 text-left text-[14px] text-[#0F172A]">
-          <p className="font-bold">{VENUE_STATUS_NOTE[activeStatus].title}</p>
-          <p className="mt-1 text-[13px] text-[#475569]">{VENUE_STATUS_NOTE[activeStatus].text}</p>
-          {activeStatus === "draft" && activeVenueId && (
-            <button
-              type="button"
-              disabled={publishing}
-              onClick={() => publishVenue(activeVenueId)}
-              className="mt-3 h-10 rounded-xl bg-[#FF6A00] px-4 text-[14px] font-medium text-white disabled:opacity-60 active:scale-[0.98]"
-            >
-              {publishing ? "Nashr qilinmoqda..." : "Nashr qilish"}
-            </button>
-          )}
+          <p className="font-bold">{statusNote.title}</p>
+          <p className="mt-1 text-[13px] text-[#475569]">{statusNote.text}</p>
         </div>
       )}
 

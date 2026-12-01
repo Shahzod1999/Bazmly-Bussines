@@ -172,7 +172,7 @@ export function PartnerSignup({ kind, onBack, onDone }: { kind: VenueKind; onBac
       await hallService.saveSettings(venueId, current, { halls });
     }
     // Yangi muassasa backend'da `draft` — mijozlar katalogida ko'rinmaydi. Nashr qilinmasa ham akkaunt va
-    // muassasa tayyor: panel bosh sahifasi holatni ko'rsatib, "Nashr qilish" ni taklif qiladi.
+    // muassasa tayyor: panel ochilganda qayta uriniladi va o'tmasa, sababi ko'rsatiladi.
     await partnerService.onboardingFinish(venueId).catch(() => undefined);
   };
 
