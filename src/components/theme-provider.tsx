@@ -1,8 +1,9 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useSyncExternalStore } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { THEME_KEY } from "@/lib/theme-script";
+import { getTelegramWebApp } from "@/lib/telegram";
+import { THEME_CHOICE_KEY } from "@/lib/theme-script";
 
 type Theme = "light" | "dark";
 
@@ -33,6 +34,33 @@ function applyTheme(theme: Theme) {
   root.classList.toggle("light", theme === "light");
   root.style.colorScheme = theme;
   listeners.forEach((listener) => listener());
+}
+
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+/** Qurilma mavzusi: Telegram ichida Telegram'niki (u tizimga ergashadi), tashqarida tizim sozlamasi */
+function deviceTheme(): Theme {
+  const webApp = getTelegramWebApp();
+  if (webApp?.initData && webApp.colorScheme) return webApp.colorScheme;
+  return window.matchMedia(DARK_QUERY).matches ? "dark" : "light";
+}
+
+/** Qo'lda tanlangan mavzu; qurilma mavzusi tanlangandan keyin o'zgargan bo'lsa, tanlov bekor qilinadi */
+function manualChoice(device: Theme): Theme | null {
+  try {
+    const [theme, chosenOn] = (localStorage.getItem(THEME_CHOICE_KEY) ?? "").split("@");
+    if (chosenOn === device && (theme === "dark" || theme === "light")) return theme;
+    localStorage.removeItem(THEME_CHOICE_KEY);
+  } catch {
+    // localStorage yo'q — qurilma mavzusi
+  }
+  return null;
+}
+
+function syncWithDevice() {
+  const device = deviceTheme();
+  const next = manualChoice(device) ?? device;
+  if (next !== currentTheme()) applyTheme(next);
 }
 
 function revealTheme(next: Theme, origin?: ThemeOrigin) {
@@ -75,12 +103,35 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const toggleTheme = useCallback((origin?: ThemeOrigin) => {
     const next: Theme = currentTheme() === "dark" ? "light" : "dark";
+    const device = deviceTheme();
     try {
-      localStorage.setItem(THEME_KEY, next);
+      if (next === device) localStorage.removeItem(THEME_CHOICE_KEY);
+      else localStorage.setItem(THEME_CHOICE_KEY, `${next}@${device}`);
     } catch {
       // Saqlab bo'lmasa ham mavzu joriy sessiyada almashadi
     }
     revealTheme(next, origin);
+  }, []);
+
+  // Qurilmada mavzu almashsa panel ham almashadi. Ilova yig'ilgan paytda almashgan bo'lsa — qayta ochilganda
+  useEffect(() => {
+    syncWithDevice();
+    const media = window.matchMedia(DARK_QUERY);
+    const webApp = getTelegramWebApp();
+    const onVisible = () => {
+      if (!document.hidden) syncWithDevice();
+    };
+    // Eski Safari (14 gacha) addEventListener'siz
+    if (media.addEventListener) media.addEventListener("change", syncWithDevice);
+    else media.addListener(syncWithDevice);
+    document.addEventListener("visibilitychange", onVisible);
+    webApp?.onEvent?.("themeChanged", syncWithDevice);
+    return () => {
+      if (media.removeEventListener) media.removeEventListener("change", syncWithDevice);
+      else media.removeListener(syncWithDevice);
+      document.removeEventListener("visibilitychange", onVisible);
+      webApp?.offEvent?.("themeChanged", syncWithDevice);
+    };
   }, []);
 
   return <ThemeContext.Provider value={{ theme, toggleTheme }}>{children}</ThemeContext.Provider>;

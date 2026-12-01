@@ -39,6 +39,7 @@ interface TelegramWebApp {
   /** Imzolangan xom satr; Telegram'dan tashqarida bo'sh */
   initData?: string;
   initDataUnsafe?: { user?: TelegramUser };
+  colorScheme?: "light" | "dark";
   viewportHeight?: number;
   viewportStableHeight?: number;
   /** Qurilmaning xavfsiz zonasi (status bar, home indicator) — Bot API 8.0+ */
