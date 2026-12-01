@@ -96,8 +96,6 @@ html {
 
 /* ===== Kirish ekrani (splash) ===== */
 .splash {
-  --splash-glow: rgba(255, 122, 43, 0.2);
-  --splash-ring: rgba(232, 81, 2, 0.3);
   position: fixed;
   inset: 0;
   z-index: 9999;
@@ -110,8 +108,6 @@ html {
   background: #FFFFFF;
 }
 .dark .splash {
-  --splash-glow: rgba(255, 106, 0, 0.3);
-  --splash-ring: rgba(255, 138, 61, 0.4);
   background: #2B2B2B;
 }
 .splash-center {
@@ -123,16 +119,31 @@ html {
   justify-content: center;
   gap: 6px;
 }
+/* Logo: logo.png ning 6 ta bo'lagi (B | a | z | m | l | y), bir-birining ustida */
 .splash-logo {
   position: relative;
   width: 289px;
-  max-width: 80vw;
-  height: auto;
-  animation: splashLogoIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  height: 71px;
 }
-.splash-letter {
+.splash-mark,
+.splash-piece {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.splash-mark {
+  z-index: 1;
+  animation: splashMark 0.75s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+/* filter ishlatilmaydi: dark rejimdagi oq rang (brightness-0 invert) shu xususiyatda */
+.splash-piece {
+  animation: splashPiece 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.splash-word {
   position: relative;
-  animation: splashLetter 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: splashWord 0.6s cubic-bezier(0.65, 0, 0.35, 1) 1.05s both;
 }
 .splash-tag {
   position: relative;
@@ -140,7 +151,7 @@ html {
   font-size: 18px;
   font-weight: 500;
   color: #4B4B4B;
-  animation: splashTag 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.9s both;
+  animation: splashTag 0.5s ease-out 1.5s both;
 }
 .dark .splash-tag {
   color: rgba(255, 255, 255, 0.75);
@@ -148,23 +159,33 @@ html {
 .splash-glow,
 .splash-ring {
   position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+/* Aniq chegarali nur: markazi to'q, 64% da tugaydi */
+.splash-glow {
   top: 50%;
   left: 50%;
-  border-radius: 9999px;
+  width: 300px;
+  height: 300px;
+  margin: -150px 0 0 -150px;
+  background: radial-gradient(circle, #FFD3B8 0%, #FFE4D3 42%, rgba(255, 236, 224, 0.9) 58%, rgba(255, 240, 231, 0) 64%);
+  animation: splashGlowIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) both, splashGlow 2.4s ease-in-out 0.9s infinite;
 }
-.splash-glow {
-  width: 420px;
-  height: 420px;
-  margin: -210px 0 0 -210px;
-  background: radial-gradient(circle, var(--splash-glow) 0%, transparent 68%);
-  animation: splashGlow 1.9s ease-in-out infinite alternate;
+.dark .splash-glow {
+  background: radial-gradient(circle, rgba(232, 81, 2, 0.55) 0%, rgba(232, 81, 2, 0.3) 42%, rgba(232, 81, 2, 0.16) 58%, rgba(232, 81, 2, 0) 64%);
 }
+/* "B" markazidan bir marta tarqaladigan halqa (left/top — komponentda) */
 .splash-ring {
-  width: 220px;
-  height: 220px;
-  margin: -110px 0 0 -110px;
-  border: 1.5px solid var(--splash-ring);
-  animation: splashRing 2.2s cubic-bezier(0.2, 0.6, 0.35, 1) both infinite;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border: 2px solid #E85102;
+  opacity: 0;
+  animation: splashRing 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.dark .splash-ring {
+  border-color: #FF8A4C;
 }
 html[data-splash="off"] .splash {
   display: none;
@@ -201,25 +222,40 @@ html[data-splash="off"] .splash {
   }
 }
 
-@keyframes splashLogoIn {
-  from { clip-path: inset(0 100% 0 0); transform: translateX(-14px); opacity: 0; }
+/* "B": aylanib, sakrab chiqadi */
+@keyframes splashMark {
+  0% { transform: scale(0.3) rotate(-24deg); opacity: 0; }
+  55% { transform: scale(1.14) rotate(5deg); opacity: 1; }
+  78% { transform: scale(0.96) rotate(-1deg); }
+  100% { transform: none; opacity: 1; }
+}
+/* Harflar: "B" orqasidan chapdan o'ngga sirg'alib, ozgina o'tib qaytadi */
+@keyframes splashPiece {
+  0% { transform: translateX(var(--dx, 0)) scaleX(0.6); opacity: 0; }
+  35% { opacity: 1; }
+  75% { transform: translateX(3px) scaleX(1.03); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+/* "bussines": chapdan o'ngga ochiladi */
+@keyframes splashWord {
+  from { clip-path: inset(0 100% 0 0); transform: translateX(-8px); opacity: 0.4; }
   to { clip-path: inset(0 0 0 0); transform: none; opacity: 1; }
 }
-@keyframes splashLetter {
-  from { transform: translateY(18px) scale(0.7); opacity: 0; }
-  to { transform: none; opacity: 1; }
+@keyframes splashGlowIn {
+  from { transform: scale(0.2); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
 }
 @keyframes splashTag {
   from { transform: translateY(16px); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 @keyframes splashGlow {
-  from { transform: scale(0.75); opacity: 0.4; }
-  to { transform: scale(1.15); opacity: 1; }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
 }
 @keyframes splashRing {
-  from { transform: scale(0.5); opacity: 0.9; }
-  to { transform: scale(2.4); opacity: 0; }
+  from { transform: scale(0.4); opacity: 0.9; }
+  to { transform: scale(4.2); opacity: 0; }
 }
 @keyframes splashFlood {
   from { --splash-flood: -1%; }
@@ -253,8 +289,9 @@ html[data-splash="off"] .splash {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .splash-logo,
-  .splash-letter,
+  .splash-mark,
+  .splash-piece,
+  .splash-word,
   .splash-tag,
   .splash-glow {
     animation: none;
