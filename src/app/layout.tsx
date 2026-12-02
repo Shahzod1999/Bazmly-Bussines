@@ -36,7 +36,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
       </head>
-      <body className="min-h-full bg-[var(--background)] text-foreground transition-colors duration-300 flex justify-center items-stretch">
+      <body className="min-h-full bg-[var(--background)] text-foreground flex justify-center items-stretch">
         <ThemeProvider>
           <TelegramProvider />
           <AuthProvider>

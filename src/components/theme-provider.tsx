@@ -1,21 +1,16 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useSyncExternalStore } from "react";
-import { flushSync } from "react-dom";
 import { getTelegramWebApp } from "@/lib/telegram";
 import { THEME_CHOICE_KEY } from "@/lib/theme-script";
 
 type Theme = "light" | "dark";
 
-/** Bosilgan joy: yangi mavzu shu nuqtadan doira bo'lib ochiladi */
-export type ThemeOrigin = { x: number; y: number };
-
 type ThemeContextType = {
   theme: Theme;
-  toggleTheme: (origin?: ThemeOrigin) => void;
+  toggleTheme: () => void;
 };
 
-const REVEAL_MS = 620;
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 // Manba: <html> dagi `dark` klassi. Uni sahifa chizilishidan oldin themeInitScript (layout) qo'yadi.
@@ -30,10 +25,13 @@ const currentTheme = (): Theme => (document.documentElement.classList.contains("
 
 function applyTheme(theme: Theme) {
   const root = document.documentElement;
+  // Mavzu animatsiyasiz almashadi: hover uchun qo'yilgan transition'lar ranglarni sekin o'tkazmasin
+  root.classList.add("theme-switching");
   root.classList.toggle("dark", theme === "dark");
   root.classList.toggle("light", theme === "light");
   root.style.colorScheme = theme;
   listeners.forEach((listener) => listener());
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching")));
 }
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
@@ -63,45 +61,10 @@ function syncWithDevice() {
   if (next !== currentTheme()) applyTheme(next);
 }
 
-function revealTheme(next: Theme, origin?: ThemeOrigin) {
-  const root = document.documentElement;
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  if (reduced || typeof document.startViewTransition !== "function") {
-    // Eski WebView: doira yo'q, ranglar ohista almashadi
-    if (!reduced) {
-      root.classList.add("theme-fade");
-      window.setTimeout(() => root.classList.remove("theme-fade"), 450);
-    }
-    applyTheme(next);
-    return;
-  }
-
-  const x = origin?.x ?? window.innerWidth / 2;
-  const y = origin?.y ?? window.innerHeight / 2;
-  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-
-  root.classList.add("theme-reveal");
-  const transition = document.startViewTransition(() => {
-    flushSync(() => applyTheme(next));
-  });
-  transition.ready
-    .then(() => {
-      root.animate(
-        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-        { duration: REVEAL_MS, easing: "cubic-bezier(0.65, 0, 0.35, 1)", pseudoElement: "::view-transition-new(root)" }
-      );
-    })
-    .catch(() => {
-      // Brauzer animatsiyani o'tkazib yubordi — mavzu baribir almashgan
-    });
-  transition.finished.catch(() => {}).finally(() => root.classList.remove("theme-reveal"));
-}
-
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const theme = useSyncExternalStore<Theme>(subscribe, currentTheme, () => "light");
 
-  const toggleTheme = useCallback((origin?: ThemeOrigin) => {
+  const toggleTheme = useCallback(() => {
     const next: Theme = currentTheme() === "dark" ? "light" : "dark";
     const device = deviceTheme();
     try {
@@ -110,7 +73,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Saqlab bo'lmasa ham mavzu joriy sessiyada almashadi
     }
-    revealTheme(next, origin);
+    // Animatsiyasiz: mavzu darhol almashadi
+    applyTheme(next);
   }, []);
 
   // Qurilmada mavzu almashsa panel ham almashadi. Ilova yig'ilgan paytda almashgan bo'lsa — qayta ochilganda
