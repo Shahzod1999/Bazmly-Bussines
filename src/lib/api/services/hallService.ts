@@ -49,6 +49,11 @@ export interface HallSession {
   ends_at: string;
 }
 
+/** Ertalabki Nahor osh seansi (Figma: 06:00–10:00). Yangi to'yxonada va "Sanalar"da qo'shiladi */
+export const NAHOR_SESSION: HallSession = { key: "nahor", label: "Nahor osh", starts_at: "06:00", ends_at: "10:00" };
+/** Ertalabki (11:00 gacha boshlanadigan) seans bormi */
+export const hasMorningSession = (sessions: HallSession[]) => sessions.some((x) => x.starts_at < "11:00");
+
 export interface HallSettingsRead {
   halls: HallRoom[];
   sessions: HallSession[];

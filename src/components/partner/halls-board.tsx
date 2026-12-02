@@ -219,7 +219,7 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
         const bandCount = slots.filter((x) => x.st.kind === "band").length;
         const free = slots.filter((x) => x.st.kind === "bosh").length;
         const status =
-          slots.length === 0 ? null : free === slots.length ? { label: tr("Bo‘sh"), cls: "bg-[#ECFDF5] text-[#10B981] dark:bg-[#2DCD47] dark:text-white" } : free === 0 ? { label: bandCount ? tr("To‘liq band") : tr("Yopiq"), cls: "bg-[#FFF0E5] text-[#FF6A00] dark:bg-[#FF6A00] dark:text-white" } : { label: bandCount ? tr("Qisman band") : tr("Qisman yopiq"), cls: "bg-[#EFF6FF] text-[#3B82F6] dark:bg-[#3B82F6] dark:text-white" };
+          slots.length === 0 ? null : free === slots.length ? { label: tr("Bo‘sh"), cls: "bg-[#F1F5F9] text-[#475569] dark:bg-[#474747] dark:text-white" } : free === 0 ? { label: bandCount ? tr("To‘liq band") : tr("Yopiq"), cls: "bg-[#E5E7EB] text-[#64748B] dark:bg-[#474747] dark:text-white/70" } : { label: bandCount ? tr("Qisman band") : tr("Qisman yopiq"), cls: "bg-[#FFF0E5] text-[#FF6A00] dark:bg-[#664D3E] dark:text-white" };
         return (
           <button
             key={h.key}
@@ -245,7 +245,7 @@ export function HallsBoard({ venueId, days }: { venueId: number; days: string[] 
                   <span className="text-[13px] font-medium text-[#0F172A] dark:text-white">
                     {s.label} <span className="text-[#94A3B8] tabular-nums">{s.starts_at}–{s.ends_at}</span>
                   </span>
-                  <span className={`shrink-0 text-[12px] font-medium ${st.kind === "band" ? "text-[#FF6A00]" : st.kind === "yopiq" ? "text-[#94A3B8]" : "text-[#10B981]"}`}>
+                  <span className={`shrink-0 text-[12px] font-medium ${st.kind === "band" ? "text-[#FF6A00]" : st.kind === "yopiq" ? "text-[#94A3B8]" : "text-[#64748B] dark:text-white/70"}`}>
                     {st.kind === "band" ? tr("{0} mehmon · {1} stol", st.ev.guests, tablesFor(st.ev.guests)) : st.kind === "yopiq" ? tr("Yopiq") : tr("Bo‘sh")}
                   </span>
                 </div>

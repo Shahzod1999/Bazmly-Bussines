@@ -3,7 +3,7 @@
 import { tr } from "@/lib/i18n";
 import React, { useEffect, useRef, useState } from "react";
 import { CalendarDays, Check, ImagePlus, Loader2, MapPinned, Plus, Rows2, Store, Users, X } from "lucide-react";
-import { authService, geoService, getAccessToken, hallService, isApiError, partnerService, type DistrictRead, type RegionRead, type VenueCreate } from "@/lib/api";
+import { authService, geoService, getAccessToken, hallService, hasMorningSession, isApiError, NAHOR_SESSION, partnerService, type DistrictRead, type RegionRead, type VenueCreate } from "@/lib/api";
 import { getTelegramUser } from "@/lib/telegram";
 import { useAuth } from "@/contexts/AuthContext";
 import { VENUE_PHOTOS_MAX, uploadShrunk } from "@/lib/image-upload";
@@ -222,9 +222,10 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
       ),
     });
     if (kind === "toyxona") {
-      // Zallar: qolgan sozlamalar (seanslar, narxlar) backend standartidan o'zgarmaydi
+      // Zallar va seanslar: ertalabki Nahor osh + backend standartidagi kunduzgi va kechki seans; narxlar standartdan
       const current = await hallService.getSettings(venueId);
-      await hallService.saveSettings(venueId, current, { halls });
+      const sessions = hasMorningSession(current.sessions) ? current.sessions : [{ ...NAHOR_SESSION, label: tr(NAHOR_SESSION.label) }, ...current.sessions];
+      await hallService.saveSettings(venueId, current, { halls, sessions });
     }
     // Yangi muassasa `draft`: nashrni panelning o'zi yuboradi (admin/page.tsx) — bu yerda kutilmaydi
     return venueId;
