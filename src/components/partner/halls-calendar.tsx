@@ -3,12 +3,12 @@
 // Buyurtmalar → "Sanalar" (faqat to'yxona): har zal (sig'imi bilan) uchun oylik kalendar — bo'sh / qisman / to'liq band / yopiq kunlar.
 // Kun bosilganda seanslar ochiladi (Nahor osh, Kunduzi, Kechki): mijoz bilan band qilish, kunni yopish yoki qayta ochish.
 // Ranglar dizayn tizimidan: bo'sh — oddiy, qisman — orange nuqta, band — kulrang, yopiq — kulrang chizilgan (mini ilova bilan bir xil).
-// Seanslar ro'yxati "Seanslar" oynasida tahrirlanadi (hall/settings → sessions).
+// Seanslar ro'yxati "Seanslar" oynasida, zallar (nomi, sig'imi) "Zallar" oynasida tahrirlanadi (hall/settings → sessions, halls).
 // Ma'lumot: GET hall/settings (zallar, seanslar), hall/events (bronlar), hall/blocks (yopiq). Yozish: PUT hall/events, PUT/DELETE hall/blocks.
 import { tr } from "@/lib/i18n";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Trash2, X } from "lucide-react";
 import {
   HALL_ALL,
   NAHOR_SESSION,
@@ -63,6 +63,7 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
   const [hallKey, setHallKey] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [editSessions, setEditSessions] = useState(false);
+  const [editHalls, setEditHalls] = useState(false);
 
   const daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
   const { y, m } = view;
@@ -103,7 +104,28 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
     );
   }
   if (!settings) return null;
-  if (settings.halls.length === 0) return <p className="px-5 py-10 text-center text-[14px] text-[#94A3B8]">{tr("Zallar hali kiritilmagan")}</p>;
+  const hallsSheet = editHalls && (
+    <HallsSheet
+      halls={settings.halls}
+      onClose={() => setEditHalls(false)}
+      onSave={async (halls) => {
+        const next = await hallService.saveSettings(venueId, settings, { halls });
+        setSettings(next);
+        setEditHalls(false);
+      }}
+    />
+  );
+  if (settings.halls.length === 0) {
+    return (
+      <div className="mx-5 mt-5 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[#E2E8F0] px-6 py-8 text-center dark:border-[#5C5C5C]">
+        <p className="text-[14px] text-[#94A3B8]">{tr("Zallar hali kiritilmagan")}</p>
+        <button type="button" onClick={() => setEditHalls(true)} className="h-10 rounded-lg border border-[#FF6A00] px-5 text-[14px] text-[#FF6A00]">
+          {tr("Zallarni kiritish")}
+        </button>
+        {hallsSheet}
+      </div>
+    );
+  }
 
   const halls = [...settings.halls].sort((a, b) => a.capacity - b.capacity);
   const hall = halls.find((h) => h.key === hallKey) ?? halls[0];
@@ -135,7 +157,14 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
 
   return (
     <div className="mt-5 flex flex-col gap-4 px-5">
-      {/* Zallar: nomi va sig'imi */}
+      {/* Zallar: nomi va sig'imi; "Tahrirlash" — nom, sig'im, qo'shish/olib tashlash */}
+      <div className="-mb-1 flex items-center justify-between gap-3">
+        <span className="text-[16px] font-semibold text-[#0F172A] dark:text-white">{tr("Zallar")}</span>
+        <button type="button" onClick={() => setEditHalls(true)} className="flex h-10 items-center gap-1.5 rounded-lg px-3 text-[14px] font-medium text-[#FF6A00]">
+          <Pencil className="size-4" aria-hidden="true" />
+          {tr("Tahrirlash")}
+        </button>
+      </div>
       <div role="group" aria-label={tr("Zallar")} className="grid grid-cols-2 gap-3">
         {halls.map((h) => {
           const on = h.key === hall.key;
@@ -209,7 +238,8 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
       <div className="flex flex-col gap-3 rounded-2xl border border-[#F1F5F9] bg-white p-4 dark:border-[#3B3B3B] dark:bg-[#3B3B3B]">
         <div className="flex items-center justify-between gap-3">
           <span className="text-[16px] font-semibold text-[#0F172A] dark:text-white">{tr("Seanslar")}</span>
-          <button type="button" onClick={() => setEditSessions(true)} className="h-10 rounded-lg px-3 text-[14px] font-medium text-[#FF6A00]">
+          <button type="button" onClick={() => setEditSessions(true)} className="flex h-10 items-center gap-1.5 rounded-lg px-3 text-[14px] font-medium text-[#FF6A00]">
+            <Pencil className="size-4" aria-hidden="true" />
             {tr("Tahrirlash")}
           </button>
         </div>
@@ -237,6 +267,8 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
           </button>
         )}
       </div>
+
+      {hallsSheet}
 
       {editSessions && (
         <SessionsSheet
@@ -582,6 +614,130 @@ function SessionsSheet({
             setError("");
             try {
               await onSave(rows.map((r) => ({ key: r.key, label: r.label.trim(), starts_at: r.starts_at, ends_at: r.ends_at })).sort((a, b) => a.starts_at.localeCompare(b.starts_at)));
+            } catch (err) {
+              setError(err instanceof Error && err.message ? err.message : tr("Saqlab bo'lmadi"));
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="h-[52px] rounded-[14px] bg-[#FF6A00] text-[16px] font-semibold text-white disabled:bg-[#FADCCC] dark:disabled:bg-[#FF6A00]/40"
+        >
+          {busy ? tr("Saqlanmoqda...") : tr("Saqlash")}
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+const HALL_CAPACITY_MAX = 5000;
+
+/** Zallarni tahrirlash: nomi va sig'imi; Kichik / Katta zal yoki boshqa zal qo'shish, olib tashlash. Kalit o'zgarmaydi — bronlar zalga bog'liq qoladi */
+function HallsSheet({
+  halls,
+  onSave,
+  onClose,
+}: {
+  halls: HallRoom[];
+  onSave: (halls: HallRoom[]) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [rows, setRows] = useState(() =>
+    [...halls].sort((a, b) => a.capacity - b.capacity).map((h) => ({ key: h.key, name: h.name, capacity: String(h.capacity), isNew: false }))
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const cap = (v: string) => Number(v);
+  const bad = (r: (typeof rows)[number]) => !r.name.trim() || !Number.isInteger(cap(r.capacity)) || cap(r.capacity) < 1 || cap(r.capacity) > HALL_CAPACITY_MAX;
+  const small = rows.find((r) => r.key === "kichik");
+  const big = rows.find((r) => r.key === "katta");
+  const order = small && big && !bad(small) && !bad(big) && cap(small.capacity) > cap(big.capacity) ? tr("Kichik zal sig‘imi kattasidan oshmasin") : "";
+  const names = rows.map((r) => r.name.trim().toLowerCase());
+  const dupName = names.some((n, i) => n && names.indexOf(n) !== i) ? tr("Zal nomlari takrorlanmasin") : "";
+  const invalid = rows.length === 0 || rows.some(bad) || Boolean(order) || Boolean(dupName);
+  const keyFor = (base: string) => {
+    let k = base;
+    for (let i = 2; rows.some((r) => r.key === k); i++) k = `${base}-${i}`;
+    return k;
+  };
+  const update = (i: number, patch: Partial<(typeof rows)[number]>) => setRows(rows.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+  const add = (key: string, name: string) => setRows([...rows, { key: keyFor(key), name, capacity: "", isNew: true }]);
+  const input = "h-11 w-full rounded-xl border border-[#D0D5DD] bg-white px-3 text-[15px] text-black outline-none placeholder:text-[#98A2B3] focus:border-[#FF6A00] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white";
+  return createPortal(
+    <div className="fixed inset-0 z-[60] mx-auto flex max-w-md flex-col justify-end bg-black/60" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={tr("Zallar")}
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[calc(100%-var(--tg-safe-top)-24px)] flex-col gap-4 overflow-y-auto rounded-t-[24px] bg-white px-5 pt-5 pb-[calc(24px+var(--tg-safe-bottom))] dark:bg-[#2C2C2C]"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[20px] font-bold text-[#0F172A] dark:text-white">{tr("Zallar")}</h2>
+            <p className="text-[14px] text-[#64748B] dark:text-white/80">{tr("Zal nomi va sig‘imi mijoz ilovasida ko‘rinadi.")}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label={tr("Yopish")} className="grid size-11 shrink-0 place-items-center rounded-full bg-[#F1F5F9] text-[#0F172A] dark:bg-[#3B3B3B] dark:text-white">
+            <X className="size-5" />
+          </button>
+        </div>
+        {error && <p role="alert" className="rounded-xl bg-[#FEE2E2] p-3 text-[14px] text-[#B91C1C]">{error}</p>}
+        {rows.map((r, i) => (
+          <div key={r.key} className="flex flex-col gap-2 rounded-2xl border border-[#F1F5F9] bg-[#F9FBFD] p-3 dark:border-[#3B3B3B] dark:bg-[#3B3B3B]">
+            <div className="flex items-center gap-2">
+              <input value={r.name} maxLength={60} aria-label={tr("Zal nomi")} placeholder={tr("Zal nomi")} onChange={(e) => update(i, { name: e.target.value })} className={input} />
+              <button
+                type="button"
+                aria-label={tr("Zalni olib tashlash")}
+                disabled={rows.length === 1}
+                onClick={() => setRows(rows.filter((_, k) => k !== i))}
+                className="grid size-11 shrink-0 place-items-center rounded-xl text-[#64748B] disabled:opacity-30 dark:text-white/70"
+              >
+                <Trash2 className="size-5" />
+              </button>
+            </div>
+            <label className="flex items-center gap-2">
+              <GroupIcon className="size-5 shrink-0 text-[#64748B] dark:text-white/70" />
+              <input
+                inputMode="numeric"
+                value={r.capacity}
+                aria-label={tr("Sig‘imi (kishi)")}
+                placeholder={tr("Sig‘imi (kishi)")}
+                onChange={(e) => update(i, { capacity: e.target.value.replace(/\D/g, "").slice(0, 4) })}
+                className={input}
+              />
+              <span className="shrink-0 text-[14px] text-[#64748B] dark:text-white/70">{tr("kishi")}</span>
+            </label>
+            {r.capacity !== "" && cap(r.capacity) > HALL_CAPACITY_MAX && (
+              <p role="alert" className="text-[12px] text-[#EF4444]">{tr("Ko‘pi bilan {0} kishi", HALL_CAPACITY_MAX)}</p>
+            )}
+            {!r.isNew && <p className="text-[12px] text-[#94A3B8]">{tr("Olib tashlansa, shu zaldagi bronlar kalendarda ko‘rinmay qoladi")}</p>}
+          </div>
+        ))}
+        {(order || dupName) && <p role="alert" className="text-[13px] text-[#EF4444]">{order || dupName}</p>}
+        <div className="flex flex-wrap gap-2">
+          {!small && (
+            <button type="button" onClick={() => add("kichik", "Kichik zal")} className="h-10 rounded-full border border-[#FF6A00] px-4 text-[14px] text-[#FF6A00]">
+              + {tr("Kichik zal")}
+            </button>
+          )}
+          {!big && (
+            <button type="button" onClick={() => add("katta", "Katta zal")} className="h-10 rounded-full border border-[#FF6A00] px-4 text-[14px] text-[#FF6A00]">
+              + {tr("Katta zal")}
+            </button>
+          )}
+          <button type="button" onClick={() => add("zal", "")} className="h-10 rounded-full border border-[#E2E8F0] px-4 text-[14px] text-[#475569] dark:border-[#5C5C5C] dark:text-white">
+            + {tr("Boshqa zal")}
+          </button>
+        </div>
+        <button
+          type="button"
+          disabled={invalid || busy}
+          onClick={async () => {
+            setBusy(true);
+            setError("");
+            try {
+              await onSave(rows.map((r) => ({ key: r.key, name: r.name.trim(), capacity: cap(r.capacity) })).sort((a, b) => a.capacity - b.capacity));
             } catch (err) {
               setError(err instanceof Error && err.message ? err.message : tr("Saqlab bo'lmadi"));
             } finally {
