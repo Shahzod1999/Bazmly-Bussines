@@ -77,8 +77,9 @@ export const inputCls =
 /**
  * iOS (Telegram WebView ham) `type="time"` maydoniga o'z ichki kengligini beradi va u
  * katakdan chiqib ketadi — kenglik majburan cheklanadi, qiymat chapga tekislanadi.
+ * iOS qiymatni katak tepasiga qo'yadi: qator balandligi katak balandligiga (55 − 2 chegara) teng — vertikal markazda.
  */
-export const timeInputCls = `${inputCls} [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:min-h-[1.5em] [&::-webkit-calendar-picker-indicator]:opacity-60 dark:[color-scheme:dark]`;
+export const timeInputCls = `${inputCls} py-0 leading-[53px] [&::-webkit-date-and-time-value]:leading-[53px] [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:min-h-[1.5em] [&::-webkit-calendar-picker-indicator]:opacity-60 dark:[color-scheme:dark]`;
 
 /** Ikki ustunli qator: ustunlar kontent kengligiga qarab cho'zilmaydi */
 export const twoCols = "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3";
