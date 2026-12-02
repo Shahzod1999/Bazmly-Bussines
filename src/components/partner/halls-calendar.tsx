@@ -1,15 +1,19 @@
 "use client";
 
 // Buyurtmalar → "Sanalar" (faqat to'yxona): har zal (sig'imi bilan) uchun oylik kalendar — bo'sh / qisman / to'liq band / yopiq kunlar.
-// Kun bosilganda seanslar ochiladi: mijoz bilan band qilish, kunni yopish yoki qayta ochish.
+// Kun bosilganda seanslar ochiladi (Nahor osh, Kunduzi, Kechki): mijoz bilan band qilish, kunni yopish yoki qayta ochish.
+// Ranglar dizayn tizimidan: bo'sh — oddiy, qisman — orange nuqta, band — kulrang, yopiq — kulrang chizilgan (mini ilova bilan bir xil).
+// Seanslar ro'yxati "Seanslar" oynasida tahrirlanadi (hall/settings → sessions).
 // Ma'lumot: GET hall/settings (zallar, seanslar), hall/events (bronlar), hall/blocks (yopiq). Yozish: PUT hall/events, PUT/DELETE hall/blocks.
 import { tr } from "@/lib/i18n";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
 import {
   HALL_ALL,
+  NAHOR_SESSION,
   blockCovers,
+  hasMorningSession,
   hallService,
   holdsSlot,
   newHallUid,
@@ -32,11 +36,15 @@ type Slot = { kind: "free"; leads: HallEventRead[] } | { kind: "event"; ev: Hall
 type DayState = "free" | "partial" | "full" | "closed";
 
 const DAY_CLS: Record<DayState, string> = {
-  free: "bg-[#DCFCE7] text-[#15803D] dark:bg-[#2DCD47]/20 dark:text-[#4ADE80]",
-  partial: "bg-[#FFF0E5] text-[#FF6A00] dark:bg-[#664D3E] dark:text-white",
-  full: "bg-[#FF6A00] text-white",
-  closed: "bg-[#E5E7EB] text-[#9CA3AF] dark:bg-[#474747] dark:text-white/50",
+  free: "bg-white text-[#0F172A] border border-[#E2E8F0] dark:bg-[#2C2C2C] dark:border-[#5C5C5C] dark:text-white",
+  partial: "bg-white text-[#0F172A] border border-[#E2E8F0] dark:bg-[#2C2C2C] dark:border-[#5C5C5C] dark:text-white",
+  full: "bg-[#E5E7EB] text-[#64748B] dark:bg-[#474747] dark:text-white/60",
+  closed: "bg-[#E5E7EB] text-[#9CA3AF] line-through dark:bg-[#474747] dark:text-white/40",
 };
+/** Seans boshlanishiga qarab tadbir turi: ertalab — nahor osh, qolgani — nikoh to'yi */
+const defaultEventType = (s: HallSession): HallEventType => (s.starts_at < "11:00" ? "nahor" : "wedding");
+const NAHOR = NAHOR_SESSION;
+const hasMorning = hasMorningSession;
 const LEGEND: { state: DayState; label: string }[] = [
   { state: "free", label: tr("Bo‘sh") },
   { state: "partial", label: tr("Qisman band") },
@@ -54,6 +62,7 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
   const [error, setError] = useState("");
   const [hallKey, setHallKey] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
+  const [editSessions, setEditSessions] = useState(false);
 
   const daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
   const { y, m } = view;
@@ -143,7 +152,7 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
                 <GroupIcon className="size-[18px] shrink-0" />
                 {tr("{0} kishigacha", h.capacity)}
               </span>
-              <span className={`text-[13px] ${on ? "text-white/90" : "text-[#15803D] dark:text-[#4ADE80]"}`}>{current ? tr("{0} kun bo‘sh", freeDays(h)) : " "}</span>
+              <span className={`text-[13px] ${on ? "text-white/90" : "text-[#64748B] dark:text-white/70"}`}>{current ? tr("{0} kun bo‘sh", freeDays(h)) : " "}</span>
             </button>
           );
         })}
@@ -175,9 +184,10 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
                 disabled={past || !current}
                 onClick={() => setDay(d)}
                 aria-label={`${d.split("-").reverse().join(".")}${state ? `: ${LEGEND.find((l) => l.state === state)?.label}` : ""}`}
-                className={`grid aspect-square place-items-center rounded-xl text-[15px] font-medium tabular-nums ${state ? DAY_CLS[state] : "text-[#CBD5E1] dark:text-white/25"} ${d === today ? "ring-2 ring-[#0F172A] dark:ring-white" : ""}`}
+                className={`relative grid aspect-square place-items-center rounded-xl text-[15px] font-medium tabular-nums ${state ? DAY_CLS[state] : "text-[#CBD5E1] dark:text-white/25"} ${d === today ? "ring-2 ring-[#FF6A00]" : ""}`}
               >
                 {Number(d.slice(8))}
+                {state === "partial" && <i aria-hidden="true" className="absolute bottom-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-[#FF6A00]" />}
               </button>
             );
           })}
@@ -185,7 +195,9 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 px-1 text-[12px] text-[#475569] dark:text-white">
           {LEGEND.map((l) => (
             <span key={l.state} className="flex items-center gap-1.5">
-              <i className={`size-3 rounded ${DAY_CLS[l.state]}`} />
+              <i className={`relative grid size-4 place-items-center rounded ${DAY_CLS[l.state]}`}>
+                {l.state === "partial" && <b className="size-1.5 rounded-full bg-[#FF6A00]" />}
+              </i>
               {l.label}
             </span>
           ))}
@@ -193,13 +205,58 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
       </div>
       <p className="text-center text-[13px] text-[#64748B] dark:text-white/70">{tr("Band yoki yopiq kunni kiritish uchun sanani bosing")}</p>
 
+      {/* Seanslar: bir kunda zal necha marta band qilinadi */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#F1F5F9] bg-white p-4 dark:border-[#3B3B3B] dark:bg-[#3B3B3B]">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[16px] font-semibold text-[#0F172A] dark:text-white">{tr("Seanslar")}</span>
+          <button type="button" onClick={() => setEditSessions(true)} className="h-10 rounded-lg px-3 text-[14px] font-medium text-[#FF6A00]">
+            {tr("Tahrirlash")}
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {[...settings.sessions].sort((a, b) => a.starts_at.localeCompare(b.starts_at)).map((s) => (
+            <span key={s.key} className="rounded-full bg-[#F1F5F9] px-3 py-1.5 text-[13px] text-[#334155] dark:bg-[#2C2C2C] dark:text-white">
+              {s.label} <span className="tabular-nums text-[#64748B] dark:text-white/70">{s.starts_at}–{s.ends_at}</span>
+            </span>
+          ))}
+        </div>
+        {!hasMorning(settings.sessions) && (
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                const next = await hallService.saveSettings(venueId, settings, { sessions: [{ ...NAHOR, label: tr(NAHOR.label) }, ...settings.sessions] });
+                setSettings(next);
+              } catch (err) {
+                setError(err instanceof Error && err.message ? err.message : tr("Saqlab bo'lmadi"));
+              }
+            }}
+            className="flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-[#FF6A00] text-[14px] font-medium text-[#FF6A00]"
+          >
+            <Plus className="size-4" /> {tr("Nahor osh seansini qo‘shish (06:00–10:00)")}
+          </button>
+        )}
+      </div>
+
+      {editSessions && (
+        <SessionsSheet
+          sessions={settings.sessions}
+          onClose={() => setEditSessions(false)}
+          onSave={async (sessions) => {
+            const next = await hallService.saveSettings(venueId, settings, { sessions });
+            setSettings(next);
+            setEditSessions(false);
+          }}
+        />
+      )}
+
       {day && current && (
         <DaySheet
           key={`${hall.key}:${day}`}
           venueId={venueId}
           hall={hall}
           day={day}
-          sessions={settings.sessions}
+          sessions={[...settings.sessions].sort((a, b) => a.starts_at.localeCompare(b.starts_at))}
           slot={(s) => slot(hall, day, s)}
           onChanged={load}
           onClose={() => setDay(null)}
@@ -303,7 +360,7 @@ function DaySheet({
                     <span className="text-[16px] font-semibold text-[#0F172A] dark:text-white">
                       {s.label} <span className="font-normal text-[#64748B] tabular-nums dark:text-white/80">{s.starts_at}–{s.ends_at}</span>
                     </span>
-                    <span className={`shrink-0 rounded-lg px-2.5 py-1 text-[12px] font-bold text-white ${st.kind === "free" ? "bg-[#2DCD47]" : st.kind === "event" ? "bg-[#FF6A00]" : "bg-[#616161]"}`}>
+                    <span className={`shrink-0 rounded-lg px-2.5 py-1 text-[12px] font-bold text-white ${st.kind === "free" ? "bg-[#94A3B8]" : st.kind === "event" ? "bg-[#FF6A00]" : "bg-[#616161]"}`}>
                       {st.kind === "free" ? tr("Bo‘sh") : st.kind === "event" ? tr("Band") : tr("Yopiq")}
                     </span>
                   </div>
@@ -328,7 +385,7 @@ function DaySheet({
                         </p>
                       )}
                       {st.block.reason && <p className="text-[14px] text-[#64748B] dark:text-white">{st.block.reason}</p>}
-                      <button type="button" disabled={busy} onClick={() => run(() => hallService.deleteBlock(venueId, st.block.uid))} className={`${small} flex-none bg-[#2DCD47] text-white`}>{tr("Qayta ochish")}</button>
+                      <button type="button" disabled={busy} onClick={() => run(() => hallService.deleteBlock(venueId, st.block.uid))} className={`${small} flex-none border border-[#FF6A00] bg-white text-[#FF6A00] dark:bg-transparent`}>{tr("Qayta ochish")}</button>
                     </>
                   )}
                   {st.kind === "event" && (
@@ -369,7 +426,7 @@ function DaySheet({
                 type="button"
                 disabled={busy}
                 onClick={() => run(async () => { for (const uid of closed) await hallService.deleteBlock(venueId, uid); })}
-                className="h-12 rounded-xl border border-[#2DCD47] text-[15px] font-medium text-[#15803D] disabled:opacity-50 dark:text-[#4ADE80]"
+                className="h-12 rounded-xl border border-[#FF6A00] text-[15px] font-medium text-[#FF6A00] disabled:opacity-50"
               >
                 {tr("Kun bo‘yi ochish")}
               </button>
@@ -398,7 +455,7 @@ function BookForm({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [guests, setGuests] = useState("");
-  const [type, setType] = useState<HallEventType>("wedding");
+  const [type, setType] = useState<HallEventType>(() => defaultEventType(session));
   const count = Number(guests);
   const over = count > hall.capacity;
   const valid = name.trim() && phone.length === 9 && count > 0 && !over;
@@ -440,5 +497,101 @@ function BookForm({
         <button type="submit" disabled={!valid || busy} className="h-[52px] flex-1 rounded-[14px] bg-[#FF6A00] text-[16px] font-semibold text-white disabled:bg-[#FADCCC] dark:disabled:bg-[#FF6A00]/40">{tr("Saqlash")}</button>
       </div>
     </form>
+  );
+}
+
+/** Seanslarni tahrirlash: nomi, boshlanish va tugash vaqti; qo'shish va olib tashlash */
+function SessionsSheet({
+  sessions,
+  onSave,
+  onClose,
+}: {
+  sessions: HallSession[];
+  onSave: (sessions: HallSession[]) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [rows, setRows] = useState(() => [...sessions].sort((a, b) => a.starts_at.localeCompare(b.starts_at)).map((x) => ({ ...x, isNew: false })));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const time = /^\d{2}:\d{2}$/;
+  const invalid = rows.length === 0 || rows.some((r) => !r.label.trim() || !time.test(r.starts_at) || !time.test(r.ends_at) || r.starts_at === r.ends_at);
+  const keyFor = (base: string) => {
+    let k = base;
+    for (let i = 2; rows.some((r) => r.key === k); i++) k = `${base}-${i}`;
+    return k;
+  };
+  const update = (i: number, patch: Partial<HallSession>) => setRows(rows.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+  const input = "h-11 w-full rounded-xl border border-[#D0D5DD] bg-white px-3 text-[15px] text-black outline-none focus:border-[#FF6A00] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white";
+  return createPortal(
+    <div className="fixed inset-0 z-[60] mx-auto flex max-w-md flex-col justify-end bg-black/60" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={tr("Seanslar")}
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[calc(100%-var(--tg-safe-top)-24px)] flex-col gap-4 overflow-y-auto rounded-t-[24px] bg-white px-5 pt-5 pb-[calc(24px+var(--tg-safe-bottom))] dark:bg-[#2C2C2C]"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[20px] font-bold text-[#0F172A] dark:text-white">{tr("Seanslar")}</h2>
+            <p className="text-[14px] text-[#64748B] dark:text-white/80">{tr("Har bir seans alohida band qilinadi. Barcha zallar uchun bir xil.")}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label={tr("Yopish")} className="grid size-11 shrink-0 place-items-center rounded-full bg-[#F1F5F9] text-[#0F172A] dark:bg-[#3B3B3B] dark:text-white">
+            <X className="size-5" />
+          </button>
+        </div>
+        {error && <p role="alert" className="rounded-xl bg-[#FEE2E2] p-3 text-[14px] text-[#B91C1C]">{error}</p>}
+        {rows.map((r, i) => (
+          <div key={r.key} className="flex flex-col gap-2 rounded-2xl border border-[#F1F5F9] bg-[#F9FBFD] p-3 dark:border-[#3B3B3B] dark:bg-[#3B3B3B]">
+            <div className="flex items-center gap-2">
+              <input value={r.label} maxLength={60} aria-label={tr("Seans nomi")} placeholder={tr("Seans nomi")} onChange={(e) => update(i, { label: e.target.value })} className={input} />
+              <button
+                type="button"
+                aria-label={tr("Seansni olib tashlash")}
+                disabled={rows.length === 1}
+                onClick={() => setRows(rows.filter((_, k) => k !== i))}
+                className="grid size-11 shrink-0 place-items-center rounded-xl text-[#64748B] disabled:opacity-30 dark:text-white/70"
+              >
+                <Trash2 className="size-5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input type="time" value={r.starts_at} aria-label={tr("Boshlanishi")} onChange={(e) => update(i, { starts_at: e.target.value })} className={input} />
+              <input type="time" value={r.ends_at} aria-label={tr("Tugashi")} onChange={(e) => update(i, { ends_at: e.target.value })} className={input} />
+            </div>
+            {!r.isNew && <p className="text-[12px] text-[#94A3B8]">{tr("Olib tashlansa, shu seansdagi bronlar kalendarda ko‘rinmay qoladi")}</p>}
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          {!hasMorning(rows) && (
+            <button type="button" onClick={() => setRows([{ ...NAHOR, key: keyFor(NAHOR.key), label: tr(NAHOR.label), isNew: true }, ...rows])} className="h-10 rounded-full border border-[#FF6A00] px-4 text-[14px] text-[#FF6A00]">
+              + {tr("Nahor osh")}
+            </button>
+          )}
+          <button type="button" onClick={() => setRows([...rows, { key: keyFor("seans"), label: "", starts_at: "", ends_at: "", isNew: true }])} className="h-10 rounded-full border border-[#E2E8F0] px-4 text-[14px] text-[#475569] dark:border-[#5C5C5C] dark:text-white">
+            + {tr("Boshqa seans")}
+          </button>
+        </div>
+        <button
+          type="button"
+          disabled={invalid || busy}
+          onClick={async () => {
+            setBusy(true);
+            setError("");
+            try {
+              await onSave(rows.map((r) => ({ key: r.key, label: r.label.trim(), starts_at: r.starts_at, ends_at: r.ends_at })).sort((a, b) => a.starts_at.localeCompare(b.starts_at)));
+            } catch (err) {
+              setError(err instanceof Error && err.message ? err.message : tr("Saqlab bo'lmadi"));
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="h-[52px] rounded-[14px] bg-[#FF6A00] text-[16px] font-semibold text-white disabled:bg-[#FADCCC] dark:disabled:bg-[#FF6A00]/40"
+        >
+          {busy ? tr("Saqlanmoqda...") : tr("Saqlash")}
+        </button>
+      </div>
+    </div>,
+    document.body
   );
 }
