@@ -45,7 +45,6 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  transition: background-color 0.3s ease, color 0.3s ease;
   font-family: var(--font-jakarta-latin), var(--font-jakarta-latin-ext), var(--font-jakarta-vietnamese),
     var(--font-jakarta-cyrillic-ext), "Plus Jakarta Sans Fallback", system-ui, -apple-system, sans-serif;
 }
@@ -269,23 +268,12 @@ html[data-splash="off"] .splash {
   to { opacity: 0; }
 }
 
-/* ===== Mavzu almashishi (theme-provider.tsx) ===== */
-.theme-reveal::view-transition-old(root),
-.theme-reveal::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-/* Doira ichida yangi ranglar darhol tayyor bo'lsin */
-.theme-reveal,
-.theme-reveal *,
-.theme-reveal *::before,
-.theme-reveal *::after {
+/* Mavzu almashayotgan kadrda hech qanday rang animatsiyasi yo'q (theme-provider.tsx) */
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
   transition: none !important;
-}
-.theme-fade *,
-.theme-fade *::before,
-.theme-fade *::after {
-  transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -114,7 +114,7 @@ export function SettingsTab({
   onAddBranch: () => void;
   onMessages: () => void;
   /** Bosilgan nuqta — yangi mavzu shu yerdan ochiladi */
-  onToggleTheme: (origin?: { x: number; y: number }) => void;
+  onToggleTheme: () => void;
   onHelp: () => void;
   onLogout: () => void;
 }) {
@@ -335,11 +335,7 @@ export function SettingsTab({
 
   const rows: { label: string; icon: React.ReactNode; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void; toggle?: boolean }[] = [
     { label: tr("Xabarlar"), icon: <BellIcon className="size-6 text-[#8D8D8D] dark:text-white" />, onClick: onMessages },
-    { label: tr("Mode"), icon: dark ? <Moon className="size-6 fill-white text-white" aria-hidden="true" /> : <SunIcon className="size-6 text-[#8D8D8D]" />, onClick: (e) => {
-        // Doira almashtirgichning o'zidan tarqaladi (klaviaturadan bosilganda ham)
-        const box = (e.currentTarget.querySelector('[role="switch"]') ?? e.currentTarget).getBoundingClientRect();
-        onToggleTheme({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
-      }, toggle: true },
+    { label: tr("Mode"), icon: dark ? <Moon className="size-6 fill-white text-white" aria-hidden="true" /> : <SunIcon className="size-6 text-[#8D8D8D]" />, onClick: () => onToggleTheme(), toggle: true },
     { label: tr("Tillar"), icon: <LanguageIcon className="size-6 text-[#8D8D8D] dark:text-white" />, onClick: () => {
         setLangDraft(lang);
         setSub("lang");
@@ -389,8 +385,8 @@ export function SettingsTab({
                 <span className="text-[16px] font-medium text-black dark:text-white">{r.label}</span>
               </span>
               {r.toggle ? (
-                <span role="switch" aria-checked={dark} className={`relative h-5 w-[37px] rounded-[20px] transition-colors ${dark ? "bg-[#3B95FF]" : "bg-[#D9D9D9]"}`}>
-                  <span className={`absolute top-[3px] size-3.5 rounded-full bg-white transition-all ${dark ? "left-5" : "left-[3px]"}`} />
+                <span role="switch" aria-checked={dark} className={`relative h-5 w-[37px] rounded-[20px] ${dark ? "bg-[#3B95FF]" : "bg-[#D9D9D9]"}`}>
+                  <span className={`absolute top-[3px] size-3.5 rounded-full bg-white ${dark ? "left-5" : "left-[3px]"}`} />
                 </span>
               ) : (
                 <ArrowRightIcon className="size-6 text-black dark:text-white" />
