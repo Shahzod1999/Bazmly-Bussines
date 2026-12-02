@@ -32,6 +32,8 @@ const MONTHS = [tr("Yanvar"), tr("Fevral"), tr("Mart"), tr("Aprel"), tr("May"), 
 const WEEK = [tr("Dush"), tr("Sesh"), tr("Chor"), tr("Pay"), tr("Jum"), tr("Shan"), tr("Yak")];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+type MonthData = { key: string; events: HallEventRead[]; blocks: HallBlockRead[] };
+type Local = { addBlock: (b: HallBlockRead) => void; removeBlock: (uid: string) => void; putEvent: (ev: HallEventRead) => void };
 type Slot = { kind: "free"; leads: HallEventRead[] } | { kind: "event"; ev: HallEventRead } | { kind: "block"; block: HallBlockRead };
 type DayState = "free" | "partial" | "full" | "closed";
 
@@ -58,7 +60,7 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
   const today = iso(now);
   const [view, setView] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [settings, setSettings] = useState<HallSettingsRead | null>(null);
-  const [data, setData] = useState<{ key: string; events: HallEventRead[]; blocks: HallBlockRead[] } | null>(null);
+  const [data, setData] = useState<MonthData | null>(null);
   const [error, setError] = useState("");
   const [hallKey, setHallKey] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
@@ -70,26 +72,62 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
   const key = `${venueId}:${y}-${m}`;
   /** Oxirgi so'ralgan oy: tez almashtirilganda kechikkan eski javob yangisini bosib ketmasin */
   const wanted = useRef("");
+  /** Oylar keshi: qaytib kelinganda kalendar darhol chiziladi, yangilash orqa fonda */
+  const cache = useRef(new Map<string, MonthData>());
+  const settingsLoaded = useRef(false);
+
+  const fetchMonth = useCallback(
+    async (yy: number, mm: number): Promise<MonthData> => {
+      const from = iso(new Date(yy, mm, 1));
+      const to = iso(new Date(yy, mm + 1, 0));
+      const [events, blocks] = await Promise.all([hallService.getEvents(venueId, from, to), hallService.getBlocks(venueId, from, to)]);
+      const month = { key: `${venueId}:${yy}-${mm}`, events: events.filter((e) => e.stage !== "cancelled"), blocks };
+      cache.current.set(month.key, month);
+      return month;
+    },
+    [venueId]
+  );
 
   const load = useCallback(async () => {
     const mine = `${venueId}:${y}-${m}`;
     wanted.current = mine;
-    const from = iso(new Date(y, m, 1));
-    const to = iso(new Date(y, m + 1, 0));
+    const cached = cache.current.get(mine);
+    if (cached) setData(cached);
     try {
-      const [s, events, blocks] = await Promise.all([hallService.getSettings(venueId), hallService.getEvents(venueId, from, to), hallService.getBlocks(venueId, from, to)]);
+      const [s, month] = await Promise.all([settingsLoaded.current ? null : hallService.getSettings(venueId), fetchMonth(y, m)]);
+      if (s) {
+        settingsLoaded.current = true;
+        setSettings(s);
+      }
       if (wanted.current !== mine) return;
-      setSettings(s);
-      setData({ key: mine, events: events.filter((e) => e.stage !== "cancelled"), blocks });
+      setData(month);
       setError("");
+      // Keyingi oy oldindan: "›" bosilganda kutish bo'lmasin
+      const next = new Date(y, m + 1, 1);
+      if (!cache.current.has(`${venueId}:${next.getFullYear()}-${next.getMonth()}`)) fetchMonth(next.getFullYear(), next.getMonth()).catch(() => {});
     } catch (err) {
-      if (wanted.current === mine) setError(err instanceof Error && err.message ? err.message : tr("Zallar ma’lumotini yuklab bo‘lmadi"));
+      if (wanted.current === mine && !cached) setError(err instanceof Error && err.message ? err.message : tr("Zallar ma’lumotini yuklab bo‘lmadi"));
     }
-  }, [venueId, y, m]);
+  }, [venueId, y, m, fetchMonth]);
+
+  /** Kun oynasidagi o'zgarish darhol kalendarga (va keshga) yoziladi — butun oyni qayta yuklamasdan */
+  const mutate = useCallback((fn: (d: MonthData) => MonthData) => {
+    setData((d) => {
+      if (!d) return d;
+      const next = fn(d);
+      cache.current.set(next.key, next);
+      return next;
+    });
+  }, []);
+  const local = {
+    addBlock: (b: HallBlockRead) => mutate((d) => ({ ...d, blocks: [...d.blocks.filter((x) => x.uid !== b.uid), b] })),
+    removeBlock: (uid: string) => mutate((d) => ({ ...d, blocks: d.blocks.filter((x) => x.uid !== uid) })),
+    putEvent: (ev: HallEventRead) =>
+      mutate((d) => ({ ...d, events: [...d.events.filter((x) => x.uid !== ev.uid), ...(ev.stage === "cancelled" ? [] : [ev])] })),
+  };
 
   useEffect(() => {
-    // Holat faqat javob kelgach (await dan keyin) yangilanadi
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // Keshdagi oy darhol, yangisi javob kelgach
     load();
   }, [load]);
 
@@ -290,7 +328,7 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
           day={day}
           sessions={[...settings.sessions].sort((a, b) => a.starts_at.localeCompare(b.starts_at))}
           slot={(s) => slot(hall, day, s)}
-          onChanged={load}
+          local={local}
           onClose={() => setDay(null)}
         />
       )}
@@ -304,7 +342,7 @@ function DaySheet({
   day,
   sessions,
   slot,
-  onChanged,
+  local,
   onClose,
 }: {
   venueId: number;
@@ -312,7 +350,7 @@ function DaySheet({
   day: string;
   sessions: HallSession[];
   slot: (s: HallSession) => Slot;
-  onChanged: () => Promise<void>;
+  local: Local;
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -322,25 +360,42 @@ function DaySheet({
   /** Bekor qilish tasdig'i so'ralayotgan bron */
   const [confirmUid, setConfirmUid] = useState<string | null>(null);
 
-  const run = async (action: () => Promise<unknown>) => {
+  const fail = (err: unknown) => setError(err instanceof Error && err.message ? err.message : tr("Saqlab bo'lmadi"));
+  /** Bron: javob kelgach kalendarga yoziladi (butun oy qayta yuklanmaydi) */
+  const run = async (action: () => Promise<HallEventRead>) => {
     setBusy(true);
     setError("");
-    let ok = true;
     try {
-      await action();
+      local.putEvent(await action());
+      return true;
     } catch (err) {
-      ok = false;
-      setError(err instanceof Error && err.message ? err.message : tr("Saqlab bo'lmadi"));
+      fail(err);
+      return false;
+    } finally {
+      setBusy(false);
     }
-    // Xatoda ham: bir necha seansdan bir qismi yozilgan bo'lishi mumkin
-    await onChanged();
-    setBusy(false);
-    return ok;
   };
-  const block = (s: HallSession) => hallService.saveBlock(venueId, newHallUid(), { block_date: day, hall_key: hall.key, session_key: s.key, reason: "" });
+  // Yopish / ochish — darhol (optimistik): ekran kutmaydi, so'rov orqa fonda; xato bo'lsa holat qaytariladi
+  const block = (s: HallSession) => {
+    const b: HallBlockRead = { uid: newHallUid(), block_date: day, hall_key: hall.key, session_key: s.key, reason: "" };
+    setError("");
+    local.addBlock(b);
+    hallService.saveBlock(venueId, b.uid, { block_date: b.block_date, hall_key: b.hall_key, session_key: b.session_key, reason: "" }).catch((err) => {
+      local.removeBlock(b.uid);
+      fail(err);
+    });
+  };
+  const unblock = (b: HallBlockRead) => {
+    setError("");
+    local.removeBlock(b.uid);
+    hallService.deleteBlock(venueId, b.uid).catch((err) => {
+      local.addBlock(b);
+      fail(err);
+    });
+  };
   const free = sessions.filter((s) => slot(s).kind === "free");
   // Barcha zallarga tegishli yopiqlik bu yerda sanalmaydi: uni ochish boshqa zallarni ham ochadi (alohida tugma)
-  const closed = [...new Set(sessions.map(slot).flatMap((x) => (x.kind === "block" && x.block.hall_key !== HALL_ALL ? [x.block.uid] : [])))];
+  const closedBlocks = [...new Map(sessions.map(slot).flatMap((x) => (x.kind === "block" && x.block.hall_key !== HALL_ALL ? [[x.block.uid, x.block] as const] : []))).values()];
 
   const small = "h-11 flex-1 rounded-xl text-[14px] font-medium disabled:opacity-50";
   return createPortal(
@@ -406,7 +461,7 @@ function DaySheet({
                   {st.kind === "free" && (
                     <div className="flex gap-3">
                       <button type="button" disabled={busy} onClick={() => { setError(""); setBookFor(s); }} className={`${small} bg-[#FF6A00] text-white`}>{tr("Band qilish")}</button>
-                      <button type="button" disabled={busy} onClick={() => run(() => block(s))} className={`${small} border border-[#E2E8F0] bg-white text-[#475569] dark:border-[#2C2C2C] dark:bg-[#2C2C2C] dark:text-white`}>{tr("Yopish")}</button>
+                      <button type="button" disabled={busy} onClick={() => block(s)} className={`${small} border border-[#E2E8F0] bg-white text-[#475569] dark:border-[#2C2C2C] dark:bg-[#2C2C2C] dark:text-white`}>{tr("Yopish")}</button>
                     </div>
                   )}
                   {st.kind === "block" && (
@@ -417,7 +472,7 @@ function DaySheet({
                         </p>
                       )}
                       {st.block.reason && <p className="text-[14px] text-[#64748B] dark:text-white">{st.block.reason}</p>}
-                      <button type="button" disabled={busy} onClick={() => run(() => hallService.deleteBlock(venueId, st.block.uid))} className={`${small} flex-none border border-[#FF6A00] bg-white text-[#FF6A00] dark:bg-transparent`}>{tr("Qayta ochish")}</button>
+                      <button type="button" disabled={busy} onClick={() => unblock(st.block)} className={`${small} flex-none border border-[#FF6A00] bg-white text-[#FF6A00] dark:bg-transparent`}>{tr("Qayta ochish")}</button>
                     </>
                   )}
                   {st.kind === "event" && (
@@ -447,17 +502,17 @@ function DaySheet({
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => run(async () => { for (const s of free) await block(s); })}
+                onClick={() => free.forEach(block)}
                 className="h-12 rounded-xl border border-[#E2E8F0] text-[15px] font-medium text-[#475569] disabled:opacity-50 dark:border-[#5C5C5C] dark:text-white"
               >
                 {tr("Kun bo‘yi yopish")}
               </button>
             )}
-            {closed.length > 1 && (
+            {closedBlocks.length > 1 && (
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => run(async () => { for (const uid of closed) await hallService.deleteBlock(venueId, uid); })}
+                onClick={() => closedBlocks.forEach(unblock)}
                 className="h-12 rounded-xl border border-[#FF6A00] text-[15px] font-medium text-[#FF6A00] disabled:opacity-50"
               >
                 {tr("Kun bo‘yi ochish")}
