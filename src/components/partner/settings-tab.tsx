@@ -138,6 +138,8 @@ export function SettingsTab({
   );
 
   const box = "flex h-[55px] w-full items-center justify-between rounded-[20px] border border-[#D0D5DD] bg-white px-4 text-left text-[16px] font-medium text-black dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white";
+  // iOS: vaqt qiymati katak tepasida qolmasin — qator balandligi = katak balandligi (55 − 2 chegara)
+  const timeCenter = "block min-w-0 appearance-none py-0 leading-[53px] [&::-webkit-date-and-time-value]:leading-[53px] [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:min-h-[1.5em]";
   const input = "h-[55px] w-full rounded-lg border border-[#D0D5DD] bg-white px-4 text-[20px] text-black outline-none focus:border-[#E85102] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white";
 
   // ---- Kichik ekranlar ----
@@ -168,7 +170,7 @@ export function SettingsTab({
           {([["opens", tr("Ish boshlash vaqti")], ["closes", tr("Ish tugash vaqti")]] as const).map(([k, l]) => (
             <label key={k} className="flex flex-col gap-3.5">
               <span className="text-[16px] font-semibold text-black dark:text-white">{l}</span>
-              <input type="time" value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} className={input} />
+              <input type="time" value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} className={`${input} ${timeCenter}`} />
             </label>
           ))}
           {error && <p role="alert" className="text-[14px] text-[#EF4444]">{error}</p>}

@@ -1523,7 +1523,7 @@ export default function AdminPage() {
             {(() => {
               const label = "text-[14px] font-medium text-[#374151] dark:text-white";
               // iOS: time maydoni o'z ichki kengligi bilan katakdan chiqmasin
-              const timeFix = "block min-w-0 max-w-full appearance-none [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:min-h-[1.5em]";
+              const timeFix = "block min-w-0 max-w-full appearance-none py-0 leading-[50px] [&::-webkit-date-and-time-value]:leading-[50px] [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:min-h-[1.5em]";
               const inp = "h-[52px] w-full rounded-[12px] border border-[#C6C6C6] bg-white px-4 text-[16px] text-[#111827] outline-none placeholder:text-[#888B93] focus:border-[#FF6A00] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white";
               return (
                 <>

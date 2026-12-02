@@ -521,6 +521,8 @@ function SessionsSheet({
     return k;
   };
   const update = (i: number, patch: Partial<HallSession>) => setRows(rows.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+  // iOS: vaqt qiymati katak markazida (qator balandligi = 44 − 2 chegara)
+  const timeCenter = "block min-w-0 appearance-none py-0 leading-[42px] [&::-webkit-date-and-time-value]:leading-[42px] [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:min-h-[1.5em]";
   const input = "h-11 w-full rounded-xl border border-[#D0D5DD] bg-white px-3 text-[15px] text-black outline-none focus:border-[#FF6A00] dark:border-[#5C5C5C] dark:bg-[#3B3B3B] dark:text-white";
   return createPortal(
     <div className="fixed inset-0 z-[60] mx-auto flex max-w-md flex-col justify-end bg-black/60" onClick={onClose}>
@@ -556,8 +558,8 @@ function SessionsSheet({
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <input type="time" value={r.starts_at} aria-label={tr("Boshlanishi")} onChange={(e) => update(i, { starts_at: e.target.value })} className={input} />
-              <input type="time" value={r.ends_at} aria-label={tr("Tugashi")} onChange={(e) => update(i, { ends_at: e.target.value })} className={input} />
+              <input type="time" value={r.starts_at} aria-label={tr("Boshlanishi")} onChange={(e) => update(i, { starts_at: e.target.value })} className={`${input} ${timeCenter}`} />
+              <input type="time" value={r.ends_at} aria-label={tr("Tugashi")} onChange={(e) => update(i, { ends_at: e.target.value })} className={`${input} ${timeCenter}`} />
             </div>
             {!r.isNew && <p className="text-[12px] text-[#94A3B8]">{tr("Olib tashlansa, shu seansdagi bronlar kalendarda ko‘rinmay qoladi")}</p>}
           </div>
