@@ -98,6 +98,8 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
       if (s) {
         settingsLoaded.current = true;
         setSettings(s);
+        // Avval saqlangan zallar ham mijoz ilovasiga yetib borsin (o'zgarmagan bo'lsa so'rov yuborilmaydi)
+        if (!s.is_default) hallService.syncVenueHalls(venueId, s.halls).catch(() => {});
       }
       if (wanted.current !== mine) return;
       setData(month);
@@ -148,6 +150,8 @@ export function HallsCalendar({ venueId }: { venueId: number }) {
       onClose={() => setEditHalls(false)}
       onSave={async (halls) => {
         const next = await hallService.saveSettings(venueId, settings, { halls });
+        // Mijoz ilovasi uchun: sig'im va zallar ro'yxati venue'ga ham yoziladi
+        await hallService.syncVenueHalls(venueId, next.halls);
         setSettings(next);
         setEditHalls(false);
       }}
