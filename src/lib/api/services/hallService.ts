@@ -1,4 +1,5 @@
 import { apiFetch } from "../config";
+import { partnerService } from "./partnerService";
 
 // To'yxona sozlamalari (OpenAPI: HallSettingsRead / HallSettingsWrite), bronlar (hall/events)
 // va yopiq joylar (hall/blocks). PUT /hall/settings butun hujjatni qayta yozadi, shuning uchun
@@ -159,7 +160,43 @@ function toWrite(current: HallSettingsRead) {
   return rest;
 }
 
+/**
+ * Zallar mijoz ilovasida ko'rinishi uchun ochiq venue maydonlariga ham yoziladi: hall/settings faqat hamkorga ochiq,
+ * mijoz uchun zal endpointi backend'da hali yo'q (docs/backend-hall-availability.md).
+ *  - capacity_min / capacity_max — eng kichik va eng katta zal sig'imi
+ *  - tagline — "Kichik zal 150 · Katta zal 500" (mini ilova shu formatdan zallar ro'yxatini o'qiydi)
+ */
+export function hallsTagline(halls: HallRoom[]): string {
+  const sorted = [...halls].sort((a, b) => a.capacity - b.capacity);
+  let text = "";
+  for (const h of sorted) {
+    const part = `${h.name.replace(/\s*·\s*/g, " ").trim()} ${h.capacity}`;
+    const next = text ? `${text} · ${part}` : part;
+    if (next.length > 120) break;
+    text = next;
+  }
+  return text;
+}
+
+function hallsVenuePatch(halls: HallRoom[]) {
+  const caps = halls.map((h) => h.capacity);
+  return {
+    capacity_min: caps.length > 1 ? Math.min(...caps) : null,
+    capacity_max: caps.length ? Math.max(...caps) : null,
+    tagline: hallsTagline(halls) || null,
+  };
+}
+
 export const hallService = {
+  /** Zallarni mijoz ilovasi ko'radigan venue maydonlariga yozish (o'zgargan bo'lsagina) */
+  async syncVenueHalls(venueId: number, halls: HallRoom[]): Promise<void> {
+    if (halls.length === 0) return;
+    const want = hallsVenuePatch(halls);
+    const venue = await partnerService.getVenue(venueId);
+    if (venue.capacity_min === want.capacity_min && venue.capacity_max === want.capacity_max && (venue.tagline ?? null) === want.tagline) return;
+    await partnerService.updateVenue(venueId, want);
+  },
+
   async getSettings(venueId: number): Promise<HallSettingsRead> {
     return apiFetch<HallSettingsRead>("/api/v1/venue/hall/settings", { params: { venue_id: venueId } });
   },

@@ -226,6 +226,8 @@ export function PartnerSignup({ kind: initialKind, onBack, onDone }: { kind: Ven
       const current = await hallService.getSettings(venueId);
       const sessions = hasMorningSession(current.sessions) ? current.sessions : [{ ...NAHOR_SESSION, label: tr(NAHOR_SESSION.label) }, ...current.sessions];
       await hallService.saveSettings(venueId, current, { halls, sessions });
+      // Zallar mijoz ilovasida ko'rinsin (sig'im va zallar ro'yxati venue'ga)
+      await hallService.syncVenueHalls(venueId, halls).catch(() => {});
     }
     // Yangi muassasa `draft`: nashrni panelning o'zi yuboradi (admin/page.tsx) — bu yerda kutilmaydi
     return venueId;
